@@ -37,10 +37,15 @@ const customJestConfig = {
   // Files to ignore
   testPathIgnorePatterns: [
     '<rootDir>/.next/',
+    '<rootDir>/.worktrees/',
     '<rootDir>/node_modules/',
     '<rootDir>/out/',
     '<rootDir>/.vercel/'
   ],
+
+  // Worktrees contain complete copies of this repository. Excluding them from
+  // module discovery prevents duplicate package names and duplicate suites.
+  modulePathIgnorePatterns: ['<rootDir>/.worktrees/'],
   
   // Transform files
   transform: {
