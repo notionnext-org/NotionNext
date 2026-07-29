@@ -28,7 +28,8 @@ export const Team = () => {
 
         <div className='l-profile-copy'>
           <p>
-            叫我千逐。计算机背景，IGNAI / 洋来社发起者，也是一个在产品、技术与社区之间持续探索的年轻实践者。
+            叫我千逐。计算机背景，IGNAI /
+            洋来社发起者，也是一个在产品、技术与社区之间持续探索的年轻实践者。
           </p>
           <blockquote>
             看清问题，形成路径，连接资源，再把想法往前推进一点。
@@ -49,7 +50,9 @@ export const Team = () => {
           <div className='l-about-signature' aria-label='千逐的长期工作方向'>
             <span>LONG-TERM DESCRIPTION</span>
             <b>从问题出发，连接人、技术与可能性。</b>
-            <small>PRODUCT THINKING / COMMUNITY BUILDING / OPEN COLLABORATION</small>
+            <small>
+              PRODUCT THINKING / COMMUNITY BUILDING / OPEN COLLABORATION
+            </small>
           </div>
         </div>
       </div>
@@ -58,40 +61,74 @@ export const Team = () => {
         #theme-qianqian .l-about-prose {
           display: grid;
           gap: 0;
-          margin-top: 70px;
-          border-top: 1px solid var(--l-line-dark);
+          margin-top: 44px;
+          border-top: 1px solid var(--l-line);
         }
         #theme-qianqian .l-about-prose p {
           margin: 0;
-          padding: 24px 0;
-          border-bottom: 1px solid var(--l-line-dark);
-          color: rgba(8,8,8,.66);
-          font-size: 14px;
-          line-height: 1.95;
+          padding: 20px 0;
+          border-bottom: 1px solid var(--l-line);
+          color: rgba(255, 255, 255, 0.68);
+          font-size: 15px;
+          line-height: 1.85;
         }
         #theme-qianqian .l-about-signature {
           display: grid;
-          margin-top: 72px;
+          margin-top: 48px;
           padding: 32px;
-          border: 1px solid var(--l-line-dark);
+          border: 1px solid var(--l-line);
           background: var(--l-ink);
           color: var(--l-paper);
         }
         #theme-qianqian .l-about-signature span,
         #theme-qianqian .l-about-signature small {
           font: 8px/1.4 var(--l-mono);
-          letter-spacing: .14em;
-          opacity: .48;
+          letter-spacing: 0.14em;
+          opacity: 0.48;
         }
         #theme-qianqian .l-about-signature b {
           max-width: 640px;
           margin: 52px 0 58px;
-          font: 700 clamp(1.8rem,3vw,3.4rem)/1.08 var(--l-sans);
-          letter-spacing: -.045em;
+          font: 700 clamp(1.8rem, 3vw, 3.4rem) / 1.08 var(--l-sans);
+          letter-spacing: -0.045em;
         }
-        @media (max-width: 600px) {
-          #theme-qianqian .l-about-signature { padding: 24px 20px; }
-          #theme-qianqian .l-about-signature b { margin: 40px 0; }
+        @media (max-width: 767px) {
+          #theme-qianqian .l-profile {
+            padding-top: 56px;
+            padding-bottom: 56px;
+          }
+          #theme-qianqian .l-profile .l-section-head {
+            margin-bottom: 40px;
+          }
+          #theme-qianqian .l-profile-photo {
+            min-height: clamp(300px, 105vw, 400px);
+            margin-bottom: 32px;
+          }
+          #theme-qianqian .l-profile-copy > p {
+            font-size: 1.05rem;
+            line-height: 1.68;
+          }
+          #theme-qianqian .l-profile-copy blockquote {
+            margin: 32px 0;
+            padding: 18px 0 18px 20px;
+            font-size: 14px;
+            line-height: 1.75;
+          }
+          #theme-qianqian .l-about-prose {
+            margin-top: 32px;
+          }
+          #theme-qianqian .l-about-prose p {
+            padding: 18px 0;
+            font-size: 14px;
+            line-height: 1.8;
+          }
+          #theme-qianqian .l-about-signature {
+            margin-top: 36px;
+            padding: 24px 20px;
+          }
+          #theme-qianqian .l-about-signature b {
+            margin: 32px 0;
+          }
         }
       `}</style>
     </section>
