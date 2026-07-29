@@ -36,7 +36,6 @@ import { ArticleLock } from './components/ArticleLock'
 import { Banner } from './components/Banner'
 import { CTA } from './components/CTA'
 import CategoryGroup from './components/CategoryGroup'
-import FloatingWidgetDock from './components/FloatingWidgetDock'
 import AiChatDrawer from '@/components/Ai/AiChatDrawer'
 import AiFloatingButton from '@/components/Ai/AiFloatingButton'
 import SearchInput from './components/SearchInput'
@@ -294,9 +293,6 @@ const LayoutBase = props => {
 
       {/* 背景：HomePage 风格交互网格（固定全屏，不影响交互） */}
       {siteConfig('PROXIO_GRID_BG_ENABLE', true, CONFIG) && <GridBackground />}
-
-      {/* 悬浮按钮 */}
-      <FloatingWidgetDock />
 
       {/* 主题滚动与入场动效：桌面轻阻尼，触屏保留原生滚动 */}
       <QianqianMotion />
