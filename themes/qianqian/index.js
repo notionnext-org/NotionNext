@@ -29,15 +29,12 @@ import { Style } from './style'
 // import { MadeWithButton } from './components/MadeWithButton'
 import replaceSearchResult from '@/components/Mark'
 import { useGlobal } from '@/lib/global'
-import { useAiStore } from '@/lib/store/aiStore'
 import { loadWowJS } from '@/lib/plugins/wow'
 import Link from 'next/link'
 import { ArticleLock } from './components/ArticleLock'
 import { Banner } from './components/Banner'
 import { CTA } from './components/CTA'
 import CategoryGroup from './components/CategoryGroup'
-import AiChatDrawer from '@/components/Ai/AiChatDrawer'
-import AiFloatingButton from '@/components/Ai/AiFloatingButton'
 import SearchInput from './components/SearchInput'
 import { SVG404 } from './components/svg/SVG404'
 import Pagination from './components/Pagination'
@@ -73,10 +70,9 @@ const AlgoliaSearchModal = dynamic(
   () => import('@/components/AlgoliaSearchModal'),
   { ssr: false }
 )
-const QianqianMotion = dynamic(
-  () => import('./components/QianqianMotion'),
-  { ssr: false }
-)
+const QianqianMotion = dynamic(() => import('./components/QianqianMotion'), {
+  ssr: false
+})
 const GridBackground = dynamic(() => import('./components/GridBackground'), {
   ssr: false
 })
@@ -95,7 +91,6 @@ const LoadingCover = dynamic(() => import('./components/WelcomeOverlayHP'), {
 const LayoutBase = props => {
   const { children, categoryOptions } = props
   const searchModal = useRef(null)
-  const { isOpen } = useAiStore()
   const router = useRouter()
   const [mobileToolbarCompact, setMobileToolbarCompact] = useState(false)
   const [mobileCategoryPanelOpen, setMobileCategoryPanelOpen] = useState(false)
@@ -257,13 +252,7 @@ const LayoutBase = props => {
       className={`${siteConfig('FONT_STYLE')} min-h-screen flex flex-col dark:bg-dark scroll-smooth`}
     >
       <Style />
-      <AiFloatingButton />
-      <AiChatDrawer />
-      <div
-        className={`relative min-h-screen flex flex-col transition-[padding] duration-300 ease-[cubic-bezier(0.25,0.1,0.25,1.0)] ${
-          isOpen ? 'lg:pr-[400px]' : 'lg:pr-0'
-        }`}
-      >
+      <div className='relative min-h-screen flex flex-col'>
         {/* 页头 */}
         <Header
           {...props}
