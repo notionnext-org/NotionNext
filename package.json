@@ -65,6 +65,11 @@
     "translate:check": "node scripts/translate/index.js --check-drift",
     "translate:backfill": "node scripts/translate/index.js --backfill",
     "translate:diagnose": "node scripts/translate/index.js --diagnose",
+    "notion:check": "node scripts/notion-sync.js --check",
+    "notion:sync:profile:dry": "node scripts/notion-sync.js --source content/notion-sync/personal-profile.md --dry-run",
+    "notion:sync:profile": "node scripts/notion-sync.js --source content/notion-sync/personal-profile.md",
+    "notion:sync:dir:dry": "node scripts/notion-sync.js --dir content/notion-sync --dry-run",
+    "notion:sync:dir": "node scripts/notion-sync.js --dir content/notion-sync",
     "postinstall": "patch-package"
   },
   "dependencies": {

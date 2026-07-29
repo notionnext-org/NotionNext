@@ -41,7 +41,7 @@ export default function ArticleInfo(props) {
         <div className='text-xl text-center'>{post?.summary}</div>
       </div>
 
-      {post?.type && !post?.type !== 'Page' && post?.pageCover && (
+      {post?.type && post?.type !== 'Page' && post?.pageCover && (
         <div className='w-full relative md:flex-shrink-0 overflow-hidden'>
           <LazyImage
             alt={post?.title}

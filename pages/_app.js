@@ -1,5 +1,6 @@
 // import '@/styles/animate.css' // @see https://animate.style/
 import '@/styles/globals.css'
+import '../tokens.css'
 import '@/styles/utility-patterns.css'
 
 // core styles shared by all of react-notion-x (required)

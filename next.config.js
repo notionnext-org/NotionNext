@@ -266,6 +266,15 @@ const nextConfig = {
   rewrites: process.env.EXPORT
     ? undefined
     : () => {
+      const beforeFiles = [
+        // Ensure /rss/* always reaches the runtime handler before public/rss/*
+        // can short-circuit with a static 404 on platforms like Vercel.
+        {
+          source: '/rss/:artifact',
+          destination: '/_rss/:artifact'
+        }
+      ]
+
       // 处理多语言重定向
       const langsRewrites = []
       if (BLOG.NOTION_PAGE_ID.indexOf(',') > 0) {
@@ -300,27 +309,30 @@ const nextConfig = {
         )
       }
 
-      return [
-        ...langsRewrites,
-        // RSS fallback: when static file doesn't exist, route to API
-        {
-          source: '/rss/feed.xml',
-          destination: '/api/rss'
-        },
-        {
-          source: '/rss/atom.xml',
-          destination: '/api/rss?format=atom'
-        },
-        {
-          source: '/rss/feed.json',
-          destination: '/api/rss?format=json'
-        },
-        // 伪静态重写
-        {
-          source: '/:path*.html',
-          destination: '/:path*'
-        }
-      ]
+      return {
+        beforeFiles,
+        afterFiles: [
+          ...langsRewrites,
+          // RSS fallback: when static output is unavailable, use the API route.
+          {
+            source: '/rss/feed.xml',
+            destination: '/api/rss'
+          },
+          {
+            source: '/rss/atom.xml',
+            destination: '/api/rss?format=atom'
+          },
+          {
+            source: '/rss/feed.json',
+            destination: '/api/rss?format=json'
+          },
+          // 伪静态重写
+          {
+            source: '/:path*.html',
+            destination: '/:path*'
+          }
+        ]
+      }
     },
   headers: process.env.EXPORT
     ? undefined

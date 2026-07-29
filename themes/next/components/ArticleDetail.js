@@ -45,7 +45,7 @@ export default function ArticleDetail(props) {
             {/* 头图 */}
             {siteConfig('NEXT_POST_HEADER_IMAGE_VISIBLE', null, CONFIG) &&
               post?.type &&
-              !post?.type !== 'Page' &&
+              post?.type !== 'Page' &&
               post?.pageCover && (
                 <div className='w-full relative md:flex-shrink-0 overflow-hidden'>
                   <LazyImage

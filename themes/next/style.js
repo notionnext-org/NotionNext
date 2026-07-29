@@ -28,6 +28,20 @@ const Style = () => {
         background-size: 100% 2px;
         color: #4e80ee;
       }
+
+      #theme-next .notion-simple-table td,
+      #theme-next .notion-simple-table th {
+        border-color: rgba(148, 163, 184, 0.3) !important;
+      }
+
+      html.dark #theme-next .notion-table-header-inner,
+      html.dark #theme-next .notion-table-row,
+      html.dark #theme-next .notion-table-cell,
+      html.dark #theme-next .notion-table-view-header-cell-inner,
+      html.dark #theme-next .notion-simple-table td,
+      html.dark #theme-next .notion-simple-table th {
+        border-color: rgba(148, 163, 184, 0.38) !important;
+      }
     `}</style>
   )
 }
