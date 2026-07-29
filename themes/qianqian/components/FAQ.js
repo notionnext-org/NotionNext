@@ -59,7 +59,7 @@ export const FAQ = () => {
                   </div>
                   {/* 答案部分 */}
                   <div
-                    className={`mt-4 text-base text-body-color dark:text-dark-6 transition-all duration-300 overflow-hidden ${openIndex === index ? 'max-h-screen' : 'max-h-0'
+                    className={`mt-4 text-base text-body-color dark:text-dark-6 transition-opacity duration-300 overflow-hidden ${openIndex === index ? 'max-h-screen opacity-100' : 'max-h-0 opacity-0'
                       }`}
                     dangerouslySetInnerHTML={{ __html: faq.a }}
                   ></div>

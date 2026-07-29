@@ -1,0 +1,66 @@
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R5 V4 */
+/* Hallmark · genre: editorial · macrostructure: Index-First · design-system: DESIGN.md · designed-as-app */
+:root {
+  --color-paper: oklch(94.6% 0.006 95);
+  --color-paper-2: oklch(90.8% 0.007 95);
+  --color-ink: oklch(15.2% 0.004 95);
+  --color-carbon: oklch(18.5% 0.004 95);
+  --color-graphite: oklch(25% 0.005 95);
+  --color-smoke: oklch(52% 0.006 95);
+  --color-bone: oklch(80.5% 0.006 95);
+  --color-white: oklch(98% 0.004 95);
+  --color-rule: oklch(74% 0.006 95);
+  --color-rule-dark: oklch(32% 0.005 95);
+  --color-accent: oklch(67% 0.012 95);
+  --color-focus: oklch(82% 0.025 95);
+
+  --font-display: "Noto Sans SC", "Arial Narrow", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-outlier: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas,
+    monospace;
+  --font-wordmark: Georgia, "Times New Roman", serif;
+
+  --space-3xs: 0.125rem;
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+  --space-4xl: 9rem;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.25rem;
+  --text-lg: 1.5625rem;
+  --text-xl: 1.9531rem;
+  --text-2xl: 2.4414rem;
+  --text-3xl: 3.0518rem;
+  --text-4xl: 3.8147rem;
+  --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  --rule-hair: 1px;
+  --rule-strong: 2px;
+  --radius-card: 0;
+  --radius-pill: 0;
+  --radius-input: 0;
+
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+}

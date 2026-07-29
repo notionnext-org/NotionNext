@@ -1,72 +1,25 @@
-/* eslint-disable @next/next/no-img-element */
+/* eslint-disable react/no-array-index-key */
 
 import { siteConfig } from '@/lib/config'
-import { useEffect, useRef } from 'react'
 import CONFIG from '../config'
 
-/**
- * 合作伙伴滚动组件
- * @returns
- */
 export const Brand = () => {
   const brands = siteConfig('PROXIO_BRANDS', [], CONFIG) || []
 
-  const scrollContainerRef = useRef(null)
-
-  useEffect(() => {
-    const scrollContainer = scrollContainerRef.current
-
-    let scrollAmount = 0
-    const scrollSpeed = 1 // 滚动速度
-
-    const scroll = () => {
-      if (scrollContainer) {
-        scrollAmount += scrollSpeed
-        scrollContainer.scrollLeft = scrollAmount
-
-        // 如果滚动到内容的一半，立即重置滚动位置
-        if (scrollAmount >= scrollContainer.scrollWidth / 2) {
-          scrollAmount = 0
-        }
-      }
-      requestAnimationFrame(scroll)
-    }
-
-    scroll()
-
-    return () => cancelAnimationFrame(scroll)
-  }, [])
-
   return (
-    <>
-      {/* <!-- ====== Brands Section Start --> */}
-      <section id='brand' className='py-12 dark:bg-dark'>
-        <div
-          className='overflow-hidden whitespace-nowrap container mx-auto p-3 border rounded-2xl border-gray-200 dark:border-[#333333]'
-          ref={scrollContainerRef}
-        >
-          <div className='inline-block'>
-            {brands?.map((item, index) => (
-              <span
-                key={index}
-                className='mx-8 text-lg font-semibold text-gray-700 dark:text-gray-300'
-              >
-                {item}
-              </span>
-            ))}
-            {/* 克隆一份内容，用于无缝滚动 */}
+    <section id='brand' className='l-ticker' aria-label='实践领域'>
+      <div className='l-ticker-track'>
+        {[0, 1].map(group => (
+          <div key={group} className='l-ticker-group' aria-hidden={group === 1}>
             {brands.map((item, index) => (
-              <span
-                key={`clone-${index}`}
-                className='mx-8 text-lg font-semibold text-gray-700 dark:text-gray-300'
-              >
+              <span key={`${group}-${index}`}>
+                <i>{String(index + 1).padStart(2, '0')}</i>
                 {item}
               </span>
             ))}
           </div>
-        </div>
-      </section>
-      {/* <!-- ====== Brands Section End --> */}
-    </>
+        ))}
+      </div>
+    </section>
   )
 }

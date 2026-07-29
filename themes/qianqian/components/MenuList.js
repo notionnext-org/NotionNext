@@ -101,9 +101,9 @@ export const MenuList = props => {
         className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 block rounded-lg px-3 py-[6px] ring-primary focus:ring-2 lg:hidden ${
           showMenu ? 'navbarTogglerActive' : ''
         } ${isControlled ? 'hidden' : ''}`}>
-        <span className='relative my-[6px] block h-[2px] w-[30px] bg-white duration-200 transition-all'></span>
-        <span className='relative my-[6px] block h-[2px] w-[30px] bg-white duration-200 transition-all'></span>
-        <span className='relative my-[6px] block h-[2px] w-[30px] bg-white duration-200 transition-all'></span>
+        <span className='relative my-[6px] block h-[2px] w-[30px] bg-white duration-200 transition-transform'></span>
+        <span className='relative my-[6px] block h-[2px] w-[30px] bg-white duration-200 transition-transform'></span>
+        <span className='relative my-[6px] block h-[2px] w-[30px] bg-white duration-200 transition-transform'></span>
       </button>
 
       <nav

@@ -3,7 +3,6 @@ import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import Link from 'next/link'
 import SocialButton from './SocialButton'
-import CONFIG from '../config'
 
 const normalizeTags = tags => {
   if (!Array.isArray(tags)) return []
@@ -22,10 +21,7 @@ export const Aside = ({ post, siteInfo }) => {
   )
   const author = siteConfig('AUTHOR')
   const bio = siteConfig('BIO')
-  const avatar =
-    siteConfig('QIANQIAN_AVATAR_URL', siteInfo?.icon, CONFIG) ||
-    siteConfig('AVATAR') ||
-    siteInfo?.icon
+  const avatar = siteConfig('AVATAR') || siteInfo?.icon
 
   return (
     <div className='space-y-4'>
@@ -67,7 +63,7 @@ export const Aside = ({ post, siteInfo }) => {
             <Link
               key={tag.name}
               href={`/tag/${encodeURIComponent(tag.name)}`}
-              className='rounded-xl bg-white px-3 py-1.5 text-xs text-gray-600 shadow-sm transition-all hover:bg-indigo-500 hover:text-white dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-indigo-500'>
+              className='rounded-xl bg-white px-3 py-1.5 text-xs text-gray-600 shadow-sm transition-colors hover:bg-indigo-500 hover:text-white dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-indigo-500'>
               #{tag.name}
               {tag.count ? (
                 <span className='ml-1 opacity-50'>{tag.count}</span>

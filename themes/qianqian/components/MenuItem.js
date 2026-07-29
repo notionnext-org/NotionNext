@@ -90,7 +90,7 @@ export const MenuItem = ({ link, depth = 0 }) => {
 
           {/* 子菜单：移动端默认展开；桌面端点击展开 */}
           <div
-            className={`menus_item_child submenu transition-all duration-300 lg:absolute ${submenuPositionClass} lg:w-[280px] lg:rounded-xl lg:bg-white lg:p-4 lg:dark:bg-dark-2 lg:shadow-lg dark:border-gray-600 static w-full bg-transparent p-0 mt-1 ${isSubMenuOpen ? 'is-open' : ''}`}>
+            className={`menus_item_child submenu transition-[opacity,transform] duration-300 lg:absolute ${submenuPositionClass} lg:w-[280px] lg:rounded-xl lg:bg-white lg:p-4 lg:dark:bg-dark-2 lg:shadow-lg dark:border-gray-600 static w-full bg-transparent p-0 mt-1 ${isSubMenuOpen ? 'is-open' : ''}`}>
             <ul className='space-y-1'>
               {link.subMenus.map((sLink, index) => (
                 <MenuItem key={index} link={sLink} depth={depth + 1} />

@@ -44,7 +44,7 @@ const Pagination = ({ page = 1, totalPage = 1 }) => {
         legacyBehavior>
         <button
           disabled={!showPrev}
-          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 transition-all duration-200 shadow-sm ${
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 transition-colors duration-200 shadow-sm ${
             showPrev
               ? 'bg-white hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-700 text-emerald-700 dark:text-emerald-200 hover:border-emerald-400 dark:hover:border-emerald-400'
               : 'cursor-not-allowed opacity-40 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900'
@@ -62,7 +62,7 @@ const Pagination = ({ page = 1, totalPage = 1 }) => {
         legacyBehavior>
         <button
           disabled={!showNext}
-          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 transition-all duration-200 shadow-sm ${
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 transition-colors duration-200 shadow-sm ${
             showNext
               ? 'bg-white hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-700 text-emerald-700 dark:text-emerald-200 hover:border-emerald-400 dark:hover:border-emerald-400'
               : 'cursor-not-allowed opacity-40 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900'
@@ -128,7 +128,7 @@ function getPageElement(pagePrefix, page, currentPage, searchQuery) {
   return (
     <SmartLink key={page} href={href} passHref>
       <span
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-full border text-sm transition-all duration-200 ${
+        className={`inline-flex h-9 w-9 items-center justify-center rounded-full border text-sm transition-colors duration-200 ${
           isActive
             ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white border-transparent shadow-md'
             : 'border-gray-200 dark:border-gray-700 hover:border-emerald-400 dark:hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-200 bg-white dark:bg-gray-800'
