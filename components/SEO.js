@@ -1,6 +1,14 @@
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { loadExternalResource } from '@/lib/utils'
+import {
+  buildCanonicalUrl,
+  generateStructuredData,
+  shouldNoIndex,
+  serializeJsonLd,
+  toAbsoluteSeoUrl,
+  toIsoDate
+} from '@/lib/utils/seo'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
@@ -12,13 +20,27 @@ import { useEffect } from 'react'
  */
 const SEO = props => {
   const { children, siteInfo, post, NOTION_CONFIG } = props
-  const PATH = siteConfig('PATH')
-  const LINK = siteConfig('LINK')
-  const SUB_PATH = siteConfig('SUB_PATH', '')
-  let url = PATH?.length ? `${LINK}/${SUB_PATH}` : LINK
-  let image
   const router = useRouter()
   const meta = getSEOMeta(props, router, useGlobal()?.locale)
+  const LINK = siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
+  const SUB_PATH = siteConfig('SUB_PATH', '', NOTION_CONFIG)
+  const currentPath = router.asPath || (meta?.slug ? `/${meta.slug}` : '/')
+  const url = buildCanonicalUrl({
+    baseUrl: LINK,
+    subPath: SUB_PATH,
+    pathname: currentPath
+  })
+  const siteUrl = buildCanonicalUrl({
+    baseUrl: LINK,
+    subPath: SUB_PATH,
+    pathname: '/'
+  })
+  const imageSource =
+    meta?.image ||
+    siteInfo?.pageCover ||
+    siteConfig('HOME_BANNER_IMAGE') ||
+    '/bg_image.jpg'
+  const image = toAbsoluteSeoUrl(imageSource, LINK)
   const webFontUrl = siteConfig('FONT_URL')
 
   useEffect(() => {
@@ -47,23 +69,54 @@ const SEO = props => {
   }, [webFontUrl])
 
   // SEO关键词
-  const KEYWORDS = siteConfig('KEYWORDS')
+  const KEYWORDS = siteConfig('KEYWORDS', '', NOTION_CONFIG)
   let keywords = meta?.tags || KEYWORDS
   if (post?.tags && post?.tags?.length > 0) {
     keywords = post?.tags?.join(',')
   }
-  if (meta) {
-    url = `${url}/${meta.slug}`
-    image = meta.image || '/bg_image.jpg'
-  }
-  const TITLE = siteConfig('TITLE')
+  keywords = Array.isArray(keywords) ? keywords.join(',') : keywords
+  const TITLE = siteConfig(
+    'TITLE',
+    siteInfo?.title || 'Personal Blog',
+    NOTION_CONFIG
+  )
   const title = meta?.title || TITLE
-  const description = meta?.description || `${siteInfo?.description}`
-  const type = meta?.type || 'website'
-  const lang = siteConfig('LANG').replace('-', '_') // Facebook OpenGraph 要 zh_CN 這樣的格式才抓得到語言
-  const category = meta?.category || KEYWORDS // section 主要是像是 category 這樣的分類，Facebook 用這個來抓連結的分類
-  const favicon = siteConfig('BLOG_FAVICON')
+  const description = meta?.description || siteInfo?.description || ''
+  const type = meta?.type === 'Post' ? 'article' : 'website'
+  const lang = siteConfig('LANG', 'zh-CN', NOTION_CONFIG).replace('-', '_')
+  const category = meta?.category || KEYWORDS
+  const favicon = siteConfig('BLOG_FAVICON', '/favicon.ico', NOTION_CONFIG)
   const BACKGROUND_DARK = siteConfig('BACKGROUND_DARK', '', NOTION_CONFIG)
+  const ROBOTS_ALLOW = siteConfig('ROBOTS_ALLOW', true, NOTION_CONFIG)
+  const isArticleRoute = String(router.route || '').startsWith('/[prefix')
+  const noIndex = shouldNoIndex({
+    route: router.route,
+    pathname: currentPath,
+    isFallback: router.isFallback,
+    hasPost: !isArticleRoute || Boolean(post),
+    robotsAllow: ROBOTS_ALLOW
+  })
+  const robotsContent = noIndex
+    ? 'noindex, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
+    : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
+  const articlePublishedDate = toIsoDate(meta?.publishDate || meta?.publishDay)
+  const articleModifiedDate = toIsoDate(
+    meta?.lastEditedDate ||
+      meta?.lastEditedDay ||
+      meta?.publishDate ||
+      meta?.publishDay
+  )
+  const siteIcon = toAbsoluteSeoUrl(siteInfo?.icon || favicon, LINK)
+  const structuredData = generateStructuredData({
+    meta,
+    siteInfo,
+    url,
+    image,
+    publisherImage: siteIcon,
+    author: siteConfig('AUTHOR', '', NOTION_CONFIG),
+    language: siteConfig('LANG', 'zh-CN', NOTION_CONFIG),
+    siteUrl
+  })
 
   const SEO_BAIDU_SITE_VERIFICATION = siteConfig(
     'SEO_BAIDU_SITE_VERIFICATION',
@@ -76,8 +129,6 @@ const SEO = props => {
     null,
     NOTION_CONFIG
   )
-
-  const BLOG_FAVICON = siteConfig('BLOG_FAVICON', null, NOTION_CONFIG)
 
   const COMMENT_WEBMENTION_ENABLE = siteConfig(
     'COMMENT_WEBMENTION_ENABLE',
@@ -103,7 +154,7 @@ const SEO = props => {
 
   const FACEBOOK_PAGE = siteConfig('FACEBOOK_PAGE', null, NOTION_CONFIG)
 
-  const AUTHOR = siteConfig('AUTHOR')
+  const AUTHOR = siteConfig('AUTHOR', '', NOTION_CONFIG)
   return (
     <Head>
       <link rel='icon' href={favicon} />
@@ -114,7 +165,7 @@ const SEO = props => {
         name='viewport'
         content='width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0'
       />
-      <meta name='robots' content='follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1' />
+      <meta name='robots' content={robotsContent} />
       <meta charSet='UTF-8' />
       <meta name='format-detection' content='telephone=no' />
       <meta name='mobile-web-app-capable' content='yes' />
@@ -137,37 +188,43 @@ const SEO = props => {
       )}
 
       {/* 基础SEO元数据 */}
-      <meta name='keywords' content={keywords} />
+      {keywords && <meta name='keywords' content={keywords} />}
       <meta name='description' content={description} />
       <meta name='author' content={AUTHOR} />
       <meta name='generator' content='NotionNext' />
 
       {/* 语言和地区 */}
-      <meta httpEquiv='content-language' content={siteConfig('LANG')} />
+      <meta
+        httpEquiv='content-language'
+        content={siteConfig('LANG', 'zh-CN', NOTION_CONFIG)}
+      />
       <meta name='geo.region' content={siteConfig('GEO_REGION', 'CN')} />
       <meta name='geo.country' content={siteConfig('GEO_COUNTRY', 'CN')} />
+      {url && <link rel='canonical' href={url} />}
       {/* Open Graph 元数据 */}
       <meta property='og:locale' content={lang} />
       <meta property='og:title' content={title} />
       <meta property='og:description' content={description} />
-      <meta property='og:url' content={url} />
-      <meta property='og:image' content={image} />
-      <meta property='og:image:width' content='1200' />
-      <meta property='og:image:height' content='630' />
+      {url && <meta property='og:url' content={url} />}
+      {image && <meta property='og:image' content={image} />}
       <meta property='og:image:alt' content={title} />
-      <meta property='og:site_name' content={siteConfig('TITLE')} />
+      <meta property='og:site_name' content={TITLE} />
       <meta property='og:type' content={type} />
 
       {/* Twitter Card 元数据 */}
       <meta name='twitter:card' content='summary_large_image' />
-      <meta name='twitter:site' content={siteConfig('TWITTER_SITE', '@NotionNext')} />
-      <meta name='twitter:creator' content={siteConfig('TWITTER_CREATOR', '@NotionNext')} />
+      <meta
+        name='twitter:site'
+        content={siteConfig('TWITTER_SITE', '', NOTION_CONFIG)}
+      />
+      <meta
+        name='twitter:creator'
+        content={siteConfig('TWITTER_CREATOR', '', NOTION_CONFIG)}
+      />
       <meta name='twitter:title' content={title} />
       <meta name='twitter:description' content={description} />
-      <meta name='twitter:image' content={image} />
+      {image && <meta name='twitter:image' content={image} />}
       <meta name='twitter:image:alt' content={title} />
-
-      <link rel='icon' href={BLOG_FAVICON} />
 
       {COMMENT_WEBMENTION_ENABLE && (
         <>
@@ -191,12 +248,24 @@ const SEO = props => {
       {/* 文章特定元数据 */}
       {meta?.type === 'Post' && (
         <>
-          <meta property='article:published_time' content={meta.publishDay} />
-          <meta property='article:modified_time' content={meta.lastEditedDay} />
+          {articlePublishedDate && (
+            <meta
+              property='article:published_time'
+              content={articlePublishedDate}
+            />
+          )}
+          {articleModifiedDate && (
+            <meta
+              property='article:modified_time'
+              content={articleModifiedDate}
+            />
+          )}
           <meta property='article:author' content={AUTHOR} />
           <meta property='article:section' content={category} />
           <meta property='article:tag' content={keywords} />
-          <meta property='article:publisher' content={FACEBOOK_PAGE} />
+          {FACEBOOK_PAGE && (
+            <meta property='article:publisher' content={FACEBOOK_PAGE} />
+          )}
         </>
       )}
 
@@ -204,7 +273,7 @@ const SEO = props => {
       <script
         type='application/ld+json'
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(generateStructuredData(meta, siteInfo, url, image, AUTHOR))
+          __html: serializeJsonLd(structuredData)
         }}
       />
 
@@ -212,76 +281,15 @@ const SEO = props => {
       <link rel='dns-prefetch' href='//fonts.googleapis.com' />
       <link rel='dns-prefetch' href='//www.google-analytics.com' />
       <link rel='dns-prefetch' href='//www.googletagmanager.com' />
-      <link rel='preconnect' href='https://fonts.gstatic.com' crossOrigin='anonymous' />
+      <link
+        rel='preconnect'
+        href='https://fonts.gstatic.com'
+        crossOrigin='anonymous'
+      />
 
       {children}
     </Head>
   )
-}
-
-/**
- * 生成结构化数据
- * @param {*} meta
- * @param {*} siteInfo
- * @param {*} url
- * @param {*} image
- * @param {*} author
- * @returns
- */
-const generateStructuredData = (meta, siteInfo, url, image, author) => {
-  const baseData = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: siteInfo?.title,
-    description: siteInfo?.description,
-    url: siteConfig('LINK'),
-    author: {
-      '@type': 'Person',
-      name: author
-    },
-    publisher: {
-      '@type': 'Organization',
-      name: siteInfo?.title,
-      logo: {
-        '@type': 'ImageObject',
-        url: siteInfo?.icon
-      }
-    }
-  }
-
-  // 如果是文章页面，添加文章结构化数据
-  if (meta?.type === 'Post') {
-    return {
-      '@context': 'https://schema.org',
-      '@type': 'BlogPosting',
-      headline: meta.title,
-      description: meta.description,
-      image: image,
-      url: url,
-      datePublished: meta.publishDay,
-      dateModified: meta.lastEditedDay || meta.publishDay,
-      author: {
-        '@type': 'Person',
-        name: author
-      },
-      publisher: {
-        '@type': 'Organization',
-        name: siteInfo?.title,
-        logo: {
-          '@type': 'ImageObject',
-          url: siteInfo?.icon
-        }
-      },
-      mainEntityOfPage: {
-        '@type': 'WebPage',
-        '@id': url
-      },
-      keywords: meta.tags?.join(', '),
-      articleSection: meta.category
-    }
-  }
-
-  return baseData
 }
 
 /**
@@ -291,108 +299,147 @@ const generateStructuredData = (meta, siteInfo, url, image, author) => {
  */
 const getSEOMeta = (props, router, locale) => {
   const { post, siteInfo, tag, category, page } = props
-  const keyword = router?.query?.s
+  const keyword = router?.query?.s || router?.query?.keyword || ''
+  const siteTitle = siteInfo?.title || siteConfig('TITLE', 'Personal Blog')
+  const siteDescription = siteInfo?.description || ''
+  const siteImage = siteInfo?.pageCover || '/bg_image.jpg'
+  const nav = locale?.NAV || {}
+  const common = locale?.COMMON || {}
 
-  const TITLE = siteConfig('TITLE')
   switch (router.route) {
     case '/':
       return {
-        title: `${siteInfo?.title} | ${siteInfo?.description}`,
-        description: `${siteInfo?.description}`,
-        image: `${siteInfo?.pageCover}`,
+        title: siteTitle,
+        description: siteDescription,
+        image: siteImage,
         slug: '',
-        type: 'website'
+        type: 'website',
+        pageKind: 'home'
       }
     case '/archive':
       return {
-        title: `${locale.NAV.ARCHIVE} | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
-        image: `${siteInfo?.pageCover}`,
+        title: `${nav.ARCHIVE || 'Archive'} | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
         slug: 'archive',
-        type: 'website'
+        type: 'website',
+        pageKind: 'collection'
       }
     case '/page/[page]':
       return {
-        title: `${page} | Page | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
-        image: `${siteInfo?.pageCover}`,
+        title: `${page} | Page | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
         slug: 'page/' + page,
-        type: 'website'
+        type: 'website',
+        pageKind: 'collection'
       }
     case '/category/[category]':
       return {
-        title: `${category} | ${locale.COMMON.CATEGORY} | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
+        title: `${category} | ${common.CATEGORY || 'Category'} | ${siteTitle}`,
+        description: siteDescription,
         slug: 'category/' + category,
-        image: `${siteInfo?.pageCover}`,
-        type: 'website'
+        image: siteImage,
+        type: 'website',
+        pageKind: 'collection'
       }
     case '/category/[category]/page/[page]':
       return {
-        title: `${category} | ${locale.COMMON.CATEGORY} | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
-        slug: 'category/' + category,
-        image: `${siteInfo?.pageCover}`,
-        type: 'website'
+        title: `${category} ${page} | ${common.CATEGORY || 'Category'} | ${siteTitle}`,
+        description: siteDescription,
+        slug: `category/${category}/page/${page}`,
+        image: siteImage,
+        type: 'website',
+        pageKind: 'collection'
       }
     case '/tag/[tag]':
+      return {
+        title: `${tag} | ${common.TAGS || 'Tag'} | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
+        slug: 'tag/' + tag,
+        type: 'website',
+        pageKind: 'collection'
+      }
     case '/tag/[tag]/page/[page]':
       return {
-        title: `${tag} | ${locale.COMMON.TAGS} | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
-        image: `${siteInfo?.pageCover}`,
-        slug: 'tag/' + tag,
-        type: 'website'
+        title: `${tag} ${page} | ${common.TAGS || 'Tag'} | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
+        slug: `tag/${tag}/page/${page}`,
+        type: 'website',
+        pageKind: 'collection'
       }
     case '/search':
       return {
-        title: `${keyword || ''}${keyword ? ' | ' : ''}${locale.NAV.SEARCH} | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
-        image: `${siteInfo?.pageCover}`,
+        title: `${keyword || ''}${keyword ? ' | ' : ''}${nav.SEARCH || 'Search'} | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
         slug: 'search',
-        type: 'website'
+        type: 'website',
+        pageKind: 'search'
       }
     case '/search/[keyword]':
+      return {
+        title: `${keyword || ''}${keyword ? ' | ' : ''}${nav.SEARCH || 'Search'} | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
+        slug: 'search/' + (keyword || ''),
+        type: 'website',
+        pageKind: 'search'
+      }
     case '/search/[keyword]/page/[page]':
       return {
-        title: `${keyword || ''}${keyword ? ' | ' : ''}${locale.NAV.SEARCH} | ${siteInfo?.title}`,
-        description: TITLE,
-        image: `${siteInfo?.pageCover}`,
-        slug: 'search/' + (keyword || ''),
-        type: 'website'
+        title: `${keyword || ''} ${page} | ${nav.SEARCH || 'Search'} | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
+        slug: `search/${keyword || ''}/page/${page}`,
+        type: 'website',
+        pageKind: 'search'
       }
     case '/404':
       return {
-        title: `${siteInfo?.title} | ${locale.NAV.PAGE_NOT_FOUND}`,
-        image: `${siteInfo?.pageCover}`
+        title: `${siteTitle} | ${nav.PAGE_NOT_FOUND || 'Page not found'}`,
+        description: siteDescription,
+        image: siteImage,
+        pageKind: 'error'
       }
     case '/tag':
       return {
-        title: `${locale.COMMON.TAGS} | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
-        image: `${siteInfo?.pageCover}`,
+        title: `${common.TAGS || 'Tags'} | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
         slug: 'tag',
-        type: 'website'
+        type: 'website',
+        pageKind: 'collection'
       }
     case '/category':
       return {
-        title: `${locale.COMMON.CATEGORY} | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
-        image: `${siteInfo?.pageCover}`,
+        title: `${common.CATEGORY || 'Category'} | ${siteTitle}`,
+        description: siteDescription,
+        image: siteImage,
         slug: 'category',
-        type: 'website'
+        type: 'website',
+        pageKind: 'collection'
       }
     default:
       return {
         title: post
-          ? `${post?.title} | ${siteInfo?.title}`
-          : `${siteInfo?.title} | loading`,
-        description: post?.summary,
+          ? `${post?.title} | ${siteTitle}`
+          : `${siteTitle} | loading`,
+        description: post?.summary || siteDescription,
         type: post?.type,
+        pageKind: post ? 'article' : 'error',
         slug: post?.slug,
-        image: post?.pageCoverThumbnail || `${siteInfo?.pageCover}`,
-        category: post?.category?.[0],
-        tags: post?.tags
+        image: post?.pageCoverThumbnail || post?.pageCover || siteImage,
+        category: Array.isArray(post?.category)
+          ? post.category[0]
+          : post?.category,
+        tags: post?.tags,
+        publishDate: post?.publishDate,
+        publishDay: post?.publishDay,
+        lastEditedDate: post?.lastEditedDate,
+        lastEditedDay: post?.lastEditedDay
       }
   }
 }
