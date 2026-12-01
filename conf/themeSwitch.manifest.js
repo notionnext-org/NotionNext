@@ -142,6 +142,20 @@ export const THEME_SWITCH_MANIFEST = {
       { key: 'OPC_RECORDS_DESCRIPTION', label: '记录段说明', type: 'text', defaultValue: 'AI、产品、写作和一人公司实验的公开记录，按时间累积。' }
     ]
   },
+  tangly: {
+    name: 'Tangly',
+    summary: '极简编辑风个人主页：大字号首屏主张、代表作卡片、三条主线近况、精选文章与个人联系入口。',
+    settings: [
+      { key: 'TANGLY_KICKER', label: '首屏身份标签', type: 'text', defaultValue: '独立开发者 · AI 实践者' },
+      { key: 'TANGLY_TAGLINE', label: '首屏一句话主张', type: 'text', defaultValue: '一个人，用 AI 把想法做成真实跑起来的产品。' },
+      { key: 'TANGLY_DESCRIPTION', label: '首屏补充说明', type: 'text', defaultValue: '做过开源项目 NotionNext，现在一边打磨工具和内容产品，一边把一人公司踩过的坑和跑通的做法写下来。' },
+      { key: 'TANGLY_WORKS', label: '代表作（名称|一句话|数据|链接）', type: 'text', defaultValue: '' },
+      { key: 'TANGLY_NOW', label: '正在做（名称|一句话进展）', type: 'text', defaultValue: '' },
+      { key: 'TANGLY_FEATURED_TAG', label: '精选文章标签', type: 'text', defaultValue: '精选' },
+      { key: 'TANGLY_WRITING_COUNT', label: '首页文章篇数', type: 'number', defaultValue: 6 },
+      { key: 'TANGLY_ABOUT_BODY', label: '关于与联系自述', type: 'text', defaultValue: '' }
+    ]
+  },
   plog: {
     name: 'Plog',
     summary: '偏图片与轻量图文化展示。',
