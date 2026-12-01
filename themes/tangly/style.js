@@ -2,7 +2,7 @@ import { themeConsoleStyle } from '@/lib/themeConsoleStyle'
 import CONFIG from './config'
 
 /**
- * Tangly 主题全局样式（极简编辑风）
+ * Tangly 主题全局样式（AI 实践者的实验室笔记本）
  */
 const Style = ({ accentOverride = '' }) => (
   <style jsx global>{`
@@ -12,18 +12,37 @@ const Style = ({ accentOverride = '' }) => (
       --tangly-accent: ${accentOverride || 'var(--tangly-console-primary)'};
       --tangly-accent-soft: color-mix(
         in srgb,
-        var(--tangly-accent) 9%,
+        var(--tangly-accent) 11%,
+        transparent
+      );
+      --tangly-accent-glow: color-mix(
+        in srgb,
+        var(--tangly-accent) 20%,
         transparent
       );
       --tangly-hairline: var(--tangly-console-border);
-      --tangly-container: 67.5rem; /* 1080px */
+      --tangly-container: 70rem; /* 1120px */
       --tangly-prose: 45rem; /* 720px */
-      background: var(--tangly-console-bg);
-      color: var(--tangly-console-text);
-      font-family:
+      --tangly-serif: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+      --tangly-mono:
+        ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas,
+        monospace;
+      --tangly-sans:
         -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
         'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+      background: var(--tangly-console-bg);
+      color: var(--tangly-console-text);
+      font-family: var(--tangly-sans);
       -webkit-font-smoothing: antialiased;
+    }
+
+    #theme-tangly .tangly-serif {
+      font-family: var(--tangly-serif);
+    }
+
+    #theme-tangly .tangly-mono {
+      font-family: var(--tangly-mono);
+      font-variant-numeric: tabular-nums;
     }
 
     #theme-tangly .tangly-container {
@@ -62,24 +81,26 @@ const Style = ({ accentOverride = '' }) => (
     }
 
     #theme-tangly .tangly-nav-link:hover {
-      color: var(--tangly-console-text);
+      color: var(--tangly-accent);
     }
 
     #theme-tangly .tangly-status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.45rem;
       border: 1px solid var(--tangly-hairline);
       border-radius: 9999px;
-      padding: 0.2rem 0.65rem;
-      font-size: 0.75rem;
+      padding: 0.2rem 0.7rem;
+      font-family: var(--tangly-mono);
+      font-size: 0.72rem;
       color: var(--tangly-console-text-secondary);
+      background: var(--tangly-console-card);
       white-space: nowrap;
     }
 
     #theme-tangly .tangly-status-dot {
-      width: 0.4rem;
-      height: 0.4rem;
+      width: 0.42rem;
+      height: 0.42rem;
       border-radius: 9999px;
       background: var(--tangly-accent);
     }
@@ -93,52 +114,155 @@ const Style = ({ accentOverride = '' }) => (
       border: 1px solid var(--tangly-hairline);
       border-radius: 0.5rem;
       color: var(--tangly-console-text-secondary);
-      background: transparent;
+      background: var(--tangly-console-card);
       transition:
         border-color 0.16s ease,
         color 0.16s ease;
     }
 
     #theme-tangly .tangly-icon-btn:hover {
-      border-color: var(--tangly-console-text);
-      color: var(--tangly-console-text);
+      border-color: var(--tangly-accent);
+      color: var(--tangly-accent);
     }
 
     /* 首屏 */
     #theme-tangly .tangly-hero {
-      padding-top: clamp(3.5rem, 8vw, 6.5rem);
-      padding-bottom: clamp(3rem, 6vw, 5rem);
+      padding-top: clamp(3rem, 7vw, 5.5rem);
+      padding-bottom: clamp(3rem, 6vw, 4.75rem);
       border-bottom: 1px solid var(--tangly-hairline);
-    }
-
-    #theme-tangly .tangly-hero-title {
-      font-size: clamp(2.5rem, 6vw, 4.5rem);
-      line-height: 1.08;
-      letter-spacing: -0.03em;
-      font-weight: 700;
-      color: var(--tangly-console-text);
-    }
-
-    #theme-tangly .tangly-hero-tagline {
-      font-size: clamp(1.25rem, 2.6vw, 1.75rem);
-      line-height: 1.45;
-      letter-spacing: -0.015em;
-      font-weight: 500;
-      color: var(--tangly-console-text);
     }
 
     #theme-tangly .tangly-kicker {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.55rem;
+      font-family: var(--tangly-mono);
       font-size: 0.75rem;
       font-weight: 600;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: var(--tangly-accent);
+      color: var(--tangly-console-text-secondary);
     }
 
-    /* 按钮 */
+    #theme-tangly .tangly-kicker-box {
+      display: inline-block;
+      width: 0.5rem;
+      height: 0.5rem;
+      background: var(--tangly-accent);
+      flex-shrink: 0;
+    }
+
+    #theme-tangly .tangly-hero-title {
+      font-family: var(--tangly-serif);
+      font-size: clamp(2.75rem, 6.5vw, 5.25rem);
+      line-height: 1.06;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      color: var(--tangly-console-text);
+    }
+
+    #theme-tangly .tangly-hero-tagline {
+      font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+      line-height: 1.5;
+      font-weight: 500;
+      color: var(--tangly-console-text);
+    }
+
+    /* 实验日志面板（Hero 右侧） */
+    #theme-tangly .tangly-lab-wrap {
+      position: relative;
+      isolation: isolate;
+    }
+
+    #theme-tangly .tangly-lab-wrap::before {
+      content: '';
+      position: absolute;
+      inset: -12px 10px 10px -12px;
+      z-index: -1;
+      border-radius: 1.25rem;
+      background: radial-gradient(
+        circle at 75% 20%,
+        var(--tangly-accent-glow),
+        transparent 68%
+      );
+      filter: blur(22px);
+      pointer-events: none;
+    }
+
+    #theme-tangly .tangly-lab-panel {
+      border: 1px solid var(--tangly-hairline);
+      border-radius: 1rem;
+      background-color: var(--tangly-console-card);
+      background-image: radial-gradient(
+        color-mix(in srgb, var(--tangly-console-text) 14%, transparent) 1px,
+        transparent 1px
+      );
+      background-size: 16px 16px;
+      overflow: hidden;
+    }
+
+    #theme-tangly .tangly-lab-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.85rem 1.25rem;
+      border-bottom: 1px solid var(--tangly-hairline);
+      background: color-mix(in srgb, var(--tangly-console-card) 92%, transparent);
+    }
+
+    #theme-tangly .tangly-lab-item {
+      display: flex;
+      align-items: baseline;
+      gap: 0.85rem;
+      padding: 0.9rem 1.25rem;
+      border-bottom: 1px solid var(--tangly-hairline);
+      background: color-mix(in srgb, var(--tangly-console-card) 88%, transparent);
+      transition: background-color 0.16s ease;
+    }
+
+    #theme-tangly .tangly-lab-item:last-child {
+      border-bottom: 0;
+    }
+
+    #theme-tangly .tangly-lab-item:hover {
+      background: var(--tangly-console-card);
+    }
+
+    #theme-tangly .tangly-lab-item:hover .tangly-lab-title {
+      color: var(--tangly-accent);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    /* 跑马灯 */
+    #theme-tangly .tangly-marquee-band {
+      border-bottom: 1px solid var(--tangly-hairline);
+      background: var(--tangly-console-card);
+      overflow: hidden;
+    }
+
+    #theme-tangly .tangly-marquee-track {
+      display: flex;
+      width: max-content;
+      gap: 2rem;
+      padding: 0.75rem 0;
+      animation: tangly-marquee 32s linear infinite;
+    }
+
+    #theme-tangly .tangly-marquee-band:hover .tangly-marquee-track {
+      animation-play-state: paused;
+    }
+
+    @keyframes tangly-marquee {
+      from {
+        transform: translateX(0);
+      }
+      to {
+        transform: translateX(-50%);
+      }
+    }
+
+    /* 按钮：确保浅色白字 / 深色深字高对比度 */
     #theme-tangly .tangly-btn-primary {
       display: inline-flex;
       align-items: center;
@@ -151,15 +275,18 @@ const Style = ({ accentOverride = '' }) => (
       color: #ffffff;
       font-size: 0.875rem;
       font-weight: 600;
-      transition: opacity 0.16s ease;
+      transition:
+        opacity 0.16s ease,
+        transform 0.16s ease;
     }
 
     .dark #theme-tangly .tangly-btn-primary {
-      color: #0a0a0a;
+      color: #0c0c0c;
     }
 
     #theme-tangly .tangly-btn-primary:hover {
-      opacity: 0.88;
+      opacity: 0.9;
+      transform: translateY(-1px);
     }
 
     #theme-tangly .tangly-btn-secondary {
@@ -171,18 +298,18 @@ const Style = ({ accentOverride = '' }) => (
       padding: 0 1.25rem;
       border-radius: 0.5rem;
       border: 1px solid var(--tangly-hairline);
-      background: transparent;
+      background: var(--tangly-console-card);
       color: var(--tangly-console-text);
       font-size: 0.875rem;
       font-weight: 500;
       transition:
         border-color 0.16s ease,
-        background-color 0.16s ease;
+        color 0.16s ease;
     }
 
     #theme-tangly .tangly-btn-secondary:hover {
-      border-color: var(--tangly-console-text);
-      background: var(--tangly-console-card);
+      border-color: var(--tangly-accent);
+      color: var(--tangly-accent);
     }
 
     /* 区块通用 */
@@ -198,10 +325,11 @@ const Style = ({ accentOverride = '' }) => (
       align-items: flex-end;
       justify-content: space-between;
       gap: 1rem;
-      margin-bottom: 2rem;
+      margin-bottom: 2.25rem;
     }
 
     #theme-tangly .tangly-section-index {
+      font-family: var(--tangly-mono);
       font-size: 0.75rem;
       font-weight: 600;
       letter-spacing: 0.14em;
@@ -210,31 +338,61 @@ const Style = ({ accentOverride = '' }) => (
     }
 
     #theme-tangly .tangly-section-title {
-      margin-top: 0.5rem;
-      font-size: clamp(1.5rem, 3vw, 2rem);
-      line-height: 1.2;
+      font-family: var(--tangly-serif);
+      margin-top: 0.45rem;
+      font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+      line-height: 1.22;
       letter-spacing: -0.02em;
-      font-weight: 600;
+      font-weight: 700;
     }
 
-    /* 卡片：去阴影，仅细边框与留白 */
-    #theme-tangly .tangly-card {
+    /* Bento 卡片 + Spotlight 跟随 */
+    #theme-tangly .tangly-bento-card {
+      position: relative;
       border: 1px solid var(--tangly-hairline);
-      border-radius: 0.75rem;
+      border-radius: 1rem;
       background: var(--tangly-console-card);
       padding: 1.5rem;
+      overflow: hidden;
       transition:
-        border-color 0.16s ease,
-        transform 0.16s ease;
+        border-color 0.18s ease,
+        transform 0.18s ease;
     }
 
-    #theme-tangly .tangly-card:hover {
+    #theme-tangly .tangly-bento-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(
+        360px circle at var(--mx, 50%) var(--my, 50%),
+        var(--tangly-accent-soft),
+        transparent 70%
+      );
+      transition: opacity 0.22s ease;
+    }
+
+    #theme-tangly .tangly-bento-card:hover {
       border-color: color-mix(
         in srgb,
-        var(--tangly-console-text) 35%,
-        transparent
+        var(--tangly-accent) 45%,
+        var(--tangly-hairline)
       );
-      transform: translateY(-1px);
+      transform: translateY(-2px);
+    }
+
+    #theme-tangly .tangly-bento-card:hover::before {
+      opacity: 1;
+    }
+
+    #theme-tangly .tangly-bento-hero-metric {
+      font-family: var(--tangly-mono);
+      font-size: clamp(2rem, 4vw, 3rem);
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+      color: var(--tangly-accent);
     }
 
     #theme-tangly .tangly-metric-badge {
@@ -243,32 +401,99 @@ const Style = ({ accentOverride = '' }) => (
       border-radius: 0.375rem;
       background: var(--tangly-accent-soft);
       color: var(--tangly-accent);
-      padding: 0.18rem 0.55rem;
+      padding: 0.2rem 0.6rem;
+      font-family: var(--tangly-mono);
       font-size: 0.75rem;
       font-weight: 600;
-      font-variant-numeric: tabular-nums;
     }
 
-    /* 文章行 */
+    /* 正在做：时间线 */
+    #theme-tangly .tangly-timeline {
+      position: relative;
+      display: grid;
+      gap: 2rem;
+    }
+
+    @media (min-width: 768px) {
+      #theme-tangly .tangly-timeline {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 2.25rem;
+      }
+      #theme-tangly .tangly-timeline::before {
+        content: '';
+        position: absolute;
+        top: 0.95rem;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: var(--tangly-hairline);
+      }
+    }
+
+    #theme-tangly .tangly-timeline-item {
+      position: relative;
+      padding-left: 1.5rem;
+      border-left: 1px solid var(--tangly-hairline);
+    }
+
+    @media (min-width: 768px) {
+      #theme-tangly .tangly-timeline-item {
+        padding-left: 0;
+        border-left: 0;
+      }
+    }
+
+    #theme-tangly .tangly-timeline-node {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--tangly-console-bg);
+      padding-right: 0.75rem;
+      font-family: var(--tangly-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--tangly-accent);
+    }
+
+    #theme-tangly .tangly-timeline-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 9999px;
+      background: var(--tangly-accent);
+      box-shadow: 0 0 0 4px var(--tangly-accent-soft);
+    }
+
+    /* 精选文章行 */
     #theme-tangly .tangly-post-row {
       display: block;
-      padding: 1.25rem 0;
+      padding: 1.35rem 0;
       border-top: 1px solid var(--tangly-hairline);
-      transition: border-color 0.16s ease;
     }
 
     #theme-tangly .tangly-post-row:last-child {
       border-bottom: 1px solid var(--tangly-hairline);
     }
 
+    #theme-tangly .tangly-post-num {
+      font-family: var(--tangly-mono);
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--tangly-console-text-secondary);
+      transition: color 0.16s ease;
+    }
+
+    #theme-tangly .tangly-post-row:hover .tangly-post-num,
     #theme-tangly .tangly-post-row:hover .tangly-post-title {
       color: var(--tangly-accent);
+    }
+
+    #theme-tangly .tangly-post-row:hover .tangly-post-title {
       text-decoration: underline;
       text-underline-offset: 4px;
     }
 
     #theme-tangly .tangly-post-row:hover .tangly-arrow {
-      transform: translate(2px, -2px);
+      transform: translate(3px, -3px);
       color: var(--tangly-accent);
     }
 
@@ -277,6 +502,37 @@ const Style = ({ accentOverride = '' }) => (
       transition:
         transform 0.16s ease,
         color 0.16s ease;
+    }
+
+    /* 关于：引语样式 */
+    #theme-tangly .tangly-quote {
+      border-left: 3px solid var(--tangly-accent);
+      padding-left: 1.5rem;
+      font-family: var(--tangly-serif);
+      font-size: clamp(1.125rem, 2.2vw, 1.45rem);
+      line-height: 1.75;
+      color: var(--tangly-console-text);
+    }
+
+    /* 社交链接 */
+    #theme-tangly .tangly-social-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      border: 1px solid var(--tangly-hairline);
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.9rem;
+      font-size: 0.8125rem;
+      color: var(--tangly-console-text);
+      background: var(--tangly-console-card);
+      transition:
+        border-color 0.16s ease,
+        color 0.16s ease;
+    }
+
+    #theme-tangly .tangly-social-link:hover {
+      border-color: var(--tangly-accent);
+      color: var(--tangly-accent);
     }
 
     /* 文章详情页 */
@@ -296,27 +552,6 @@ const Style = ({ accentOverride = '' }) => (
       color: var(--tangly-console-text);
     }
 
-    /* 社交链接 pill */
-    #theme-tangly .tangly-social-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      border: 1px solid var(--tangly-hairline);
-      border-radius: 0.5rem;
-      padding: 0.45rem 0.85rem;
-      font-size: 0.8125rem;
-      color: var(--tangly-console-text);
-      background: var(--tangly-console-card);
-      transition:
-        border-color 0.16s ease,
-        color 0.16s ease;
-    }
-
-    #theme-tangly .tangly-social-link:hover {
-      border-color: var(--tangly-accent);
-      color: var(--tangly-accent);
-    }
-
     /* 页脚 */
     #theme-tangly .tangly-footer {
       padding-top: 2rem;
@@ -333,6 +568,37 @@ const Style = ({ accentOverride = '' }) => (
       color: var(--tangly-accent);
       text-decoration: underline;
       text-underline-offset: 4px;
+    }
+
+    /* 滚动出现动画：仅在 js-reveal 挂载后启用隐藏，保证 SSR 首屏可见 */
+    #theme-tangly.js-reveal [data-reveal] {
+      opacity: 0;
+      transform: translateY(16px);
+      transition:
+        opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+    }
+
+    #theme-tangly.js-reveal [data-reveal].is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #theme-tangly .tangly-marquee-track {
+        animation: none;
+        flex-wrap: wrap;
+        width: auto;
+        justify-content: flex-start;
+      }
+      #theme-tangly .tangly-marquee-dup {
+        display: none;
+      }
+      #theme-tangly.js-reveal [data-reveal] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
     }
   `}</style>
 )

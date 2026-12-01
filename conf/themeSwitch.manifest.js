@@ -144,11 +144,11 @@ export const THEME_SWITCH_MANIFEST = {
   },
   tangly: {
     name: 'Tangly',
-    summary: '极简编辑风个人主页：大字号首屏主张、代表作卡片、三条主线近况、精选文章与个人联系入口。',
+    summary: '实验室笔记本编辑风：非对称 Hero 实验日志、关键词跑马灯、Bento 代表作、编号时间线与精选文章。',
     settings: [
-      { key: 'TANGLY_KICKER', label: '首屏身份标签', type: 'text', defaultValue: '独立开发者 · AI 实践者' },
-      { key: 'TANGLY_TAGLINE', label: '首屏一句话主张', type: 'text', defaultValue: '一个人，用 AI 把想法做成真实跑起来的产品。' },
-      { key: 'TANGLY_DESCRIPTION', label: '首屏补充说明', type: 'text', defaultValue: '做过开源项目 NotionNext，现在一边打磨工具和内容产品，一边把一人公司踩过的坑和跑通的做法写下来。' },
+      { key: 'TANGLY_KICKER', label: '首屏身份标签', type: 'text', defaultValue: 'AI 实践者 · 一人公司实验室' },
+      { key: 'TANGLY_TAGLINE', label: '首屏一句话主张', type: 'text', defaultValue: '把 AI 变成手边的生产线，一个人做出能跑起来的产品。' },
+      { key: 'TANGLY_DESCRIPTION', label: '首屏补充说明', type: 'text', defaultValue: '做过开源框架 NotionNext，现在一边打磨 AI 工具和内容工作流，一边把踩过的坑和跑通的做法写进公开实验日志。' },
       { key: 'TANGLY_WORKS', label: '代表作（名称|一句话|数据|链接）', type: 'text', defaultValue: '' },
       { key: 'TANGLY_NOW', label: '正在做（名称|一句话进展）', type: 'text', defaultValue: '' },
       { key: 'TANGLY_FEATURED_TAG', label: '精选文章标签', type: 'text', defaultValue: '精选' },
