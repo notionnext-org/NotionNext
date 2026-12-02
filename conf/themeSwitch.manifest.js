@@ -142,6 +142,19 @@ export const THEME_SWITCH_MANIFEST = {
       { key: 'OPC_RECORDS_DESCRIPTION', label: '记录段说明', type: 'text', defaultValue: 'AI、产品、写作和一人公司实验的公开记录，按时间累积。' }
     ]
   },
+  tangly: {
+    name: 'Tangly',
+    summary: '暗色电影感海报首页：动态流体光影背景、逐字揭示、固定滚动问题叙事、横向实验长廊与大字思考清单。',
+    settings: [
+      { key: 'TANGLY_POSTER_KICKER', label: '首屏顶部标签', type: 'text', defaultValue: 'TANGLY · PUBLIC LAB · 2026' },
+      { key: 'TANGLY_POSTER_TITLE', label: '首屏主标题（支持 \\n 换行）', type: 'text', defaultValue: '在 AI 时代，\\n重新学习做事。' },
+      { key: 'TANGLY_POSTER_INTRO', label: '首屏说明', type: 'text', defaultValue: '我还没有拿得出手的 AI 作品。所以我把整个过程公开：一个普通开发者，怎样用 AI 重新学会做产品、写内容、跑生意。' },
+      { key: 'TANGLY_POSTER_QUESTIONS', label: '我在想的问题（问题|说明，逗号分隔）', type: 'text', defaultValue: '' },
+      { key: 'TANGLY_POSTER_LAB_TITLE', label: '实验长廊标题', type: 'text', defaultValue: '实验进行中' },
+      { key: 'TANGLY_POSTER_WRITING_TITLE', label: '思考清单标题', type: 'text', defaultValue: '最近的思考' },
+      { key: 'TANGLY_POSTER_OUTRO_TITLE', label: '收尾大标题', type: 'text', defaultValue: '一起把实验做下去。' }
+    ]
+  },
   plog: {
     name: 'Plog',
     summary: '偏图片与轻量图文化展示。',
