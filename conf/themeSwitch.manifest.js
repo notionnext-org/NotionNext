@@ -144,16 +144,15 @@ export const THEME_SWITCH_MANIFEST = {
   },
   tangly: {
     name: 'Tangly',
-    summary: '实验室笔记本编辑风：非对称 Hero 实验日志、关键词跑马灯、Bento 代表作、编号时间线与精选文章。',
+    summary: '暗色电影感海报首页：动态流体光影背景、逐字揭示、固定滚动问题叙事、横向实验长廊与大字思考清单。',
     settings: [
-      { key: 'TANGLY_KICKER', label: '首屏身份标签', type: 'text', defaultValue: 'AI 实践者 · 一人公司实验室' },
-      { key: 'TANGLY_TAGLINE', label: '首屏一句话主张', type: 'text', defaultValue: '把 AI 变成手边的生产线，一个人做出能跑起来的产品。' },
-      { key: 'TANGLY_DESCRIPTION', label: '首屏补充说明', type: 'text', defaultValue: '做过开源框架 NotionNext，现在一边打磨 AI 工具和内容工作流，一边把踩过的坑和跑通的做法写进公开实验日志。' },
-      { key: 'TANGLY_WORKS', label: '代表作（名称|一句话|数据|链接）', type: 'text', defaultValue: '' },
-      { key: 'TANGLY_NOW', label: '正在做（名称|一句话进展）', type: 'text', defaultValue: '' },
-      { key: 'TANGLY_FEATURED_TAG', label: '精选文章标签', type: 'text', defaultValue: '精选' },
-      { key: 'TANGLY_WRITING_COUNT', label: '首页文章篇数', type: 'number', defaultValue: 6 },
-      { key: 'TANGLY_ABOUT_BODY', label: '关于与联系自述', type: 'text', defaultValue: '' }
+      { key: 'TANGLY_POSTER_KICKER', label: '首屏顶部标签', type: 'text', defaultValue: 'TANGLY · PUBLIC LAB · 2026' },
+      { key: 'TANGLY_POSTER_TITLE', label: '首屏主标题（支持 \\n 换行）', type: 'text', defaultValue: '在 AI 时代，\\n重新学习做事。' },
+      { key: 'TANGLY_POSTER_INTRO', label: '首屏说明', type: 'text', defaultValue: '我还没有拿得出手的 AI 作品。所以我把整个过程公开：一个普通开发者，怎样用 AI 重新学会做产品、写内容、跑生意。' },
+      { key: 'TANGLY_POSTER_QUESTIONS', label: '我在想的问题（问题|说明，逗号分隔）', type: 'text', defaultValue: '' },
+      { key: 'TANGLY_POSTER_LAB_TITLE', label: '实验长廊标题', type: 'text', defaultValue: '实验进行中' },
+      { key: 'TANGLY_POSTER_WRITING_TITLE', label: '思考清单标题', type: 'text', defaultValue: '最近的思考' },
+      { key: 'TANGLY_POSTER_OUTRO_TITLE', label: '收尾大标题', type: 'text', defaultValue: '一起把实验做下去。' }
     ]
   },
   plog: {
