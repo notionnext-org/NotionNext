@@ -100,6 +100,26 @@ const PosterStyle = () => (
       box-shadow: 0 0 12px rgba(255, 90, 31, 0.75);
     }
 
+    /* 全局顶部实时滚动进度条 */
+    #theme-tangly .tangly-scroll-progress-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      z-index: 60;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    #theme-tangly .tangly-scroll-progress-bar {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #ff5a1f 0%, #ffb347 100%);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
     /* 光标跟随光晕 */
     #theme-tangly .tangly-cursor-glow {
       position: fixed;
@@ -284,58 +304,37 @@ const PosterStyle = () => (
       }
     }
 
-    /* 第 2 屏：我在想的问题 */
+    /* 第 2 屏：我在想的问题（左粘性标题 + 右侧流动放大卡片，不锁死整屏） */
     #theme-tangly .tangly-p-questions {
       position: relative;
-      min-height: 100svh;
-      display: flex;
-      align-items: center;
-      padding-top: clamp(4.5rem, 8vh, 6rem);
-      padding-bottom: clamp(4.5rem, 8vh, 6rem);
+      padding-top: clamp(5rem, 10vh, 8rem);
+      padding-bottom: clamp(5rem, 10vh, 8rem);
       border-bottom: 1px solid var(--p-line);
     }
 
-    #theme-tangly .tangly-q-rail {
+    #theme-tangly .tangly-q-card {
       position: relative;
-      padding-left: 1.75rem;
+      border: 1px solid var(--p-line);
+      border-left: 3px solid rgba(255, 255, 255, 0.14);
+      border-radius: 1rem;
+      background: rgba(255, 255, 255, 0.02);
+      padding: clamp(1.5rem, 3vw, 2.5rem);
+      transition:
+        border-color 0.25s ease,
+        background-color 0.25s ease;
+      will-change: transform, opacity;
     }
 
-    @media (min-width: 768px) {
-      #theme-tangly .tangly-q-rail {
-        padding-left: 2.75rem;
-      }
-    }
-
-    #theme-tangly .tangly-q-track-line {
-      position: absolute;
-      left: 0;
-      top: 0.5rem;
-      bottom: 0.5rem;
-      width: 2px;
-      background: rgba(255, 255, 255, 0.1);
-    }
-
-    #theme-tangly .tangly-q-progress {
-      position: absolute;
-      inset: 0;
-      background: var(--p-accent);
-      transform-origin: top center;
-      transform: scaleY(1);
-    }
-
-    #theme-tangly .tangly-q-item {
-      padding: 1.5rem 0;
-      border-bottom: 1px solid var(--p-line);
-    }
-
-    #theme-tangly .tangly-q-item:last-child {
-      border-bottom: 0;
+    #theme-tangly .tangly-q-card:hover {
+      border-color: rgba(255, 90, 31, 0.45);
+      border-left-color: var(--p-accent);
+      background: rgba(255, 90, 31, 0.04);
     }
 
     #theme-tangly .tangly-q-title {
       font-family: var(--tangly-serif);
-      font-size: clamp(1.75rem, 4.2vw, 4rem);
-      line-height: 1.18;
+      font-size: clamp(1.6rem, 3.2vw, 2.85rem);
+      line-height: 1.24;
       letter-spacing: -0.02em;
       font-weight: 700;
       color: var(--p-text);
@@ -346,16 +345,40 @@ const PosterStyle = () => (
       font-size: 0.85rem;
       font-weight: 700;
       letter-spacing: 0.14em;
-      color: var(--p-muted);
+      color: var(--p-accent);
     }
 
-    /* 第 3 屏：实验进行中横向长廊 */
+    /* 第 3 屏：实验进行中（不锁屏的横向长廊 + 左右控制 + 错位视差） */
     #theme-tangly .tangly-p-lab {
       position: relative;
-      padding-top: clamp(4.5rem, 8vh, 6rem);
-      padding-bottom: clamp(4.5rem, 8vh, 6rem);
+      padding-top: clamp(5rem, 10vh, 7.5rem);
+      padding-bottom: clamp(5rem, 10vh, 7.5rem);
       border-bottom: 1px solid var(--p-line);
       overflow: hidden;
+    }
+
+    #theme-tangly .tangly-lab-nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--p-text);
+      font-size: 1rem;
+      cursor: pointer;
+      transition:
+        border-color 0.2s ease,
+        background-color 0.2s ease,
+        transform 0.2s ease;
+    }
+
+    #theme-tangly .tangly-lab-nav-btn:hover {
+      border-color: var(--p-accent);
+      background: rgba(255, 90, 31, 0.14);
+      transform: scale(1.06);
     }
 
     #theme-tangly .tangly-lab-track {
@@ -363,21 +386,13 @@ const PosterStyle = () => (
       gap: 1.5rem;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
-      padding-bottom: 1rem;
+      scroll-behavior: smooth;
+      padding: 0.5rem 0 1.25rem;
       scrollbar-width: none;
     }
 
     #theme-tangly .tangly-lab-track::-webkit-scrollbar {
       display: none;
-    }
-
-    @media (min-width: 768px) {
-      #theme-tangly .tangly-poster.is-anim-ready .tangly-lab-track {
-        overflow: visible;
-        scroll-snap-type: none;
-        width: max-content;
-        padding-bottom: 0;
-      }
     }
 
     #theme-tangly .tangly-exp-card {

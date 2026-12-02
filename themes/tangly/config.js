@@ -7,7 +7,7 @@ const CONFIG = {
   TANGLY_POSTER_KICKER: 'TANGLY · PUBLIC LAB · 2026',
   TANGLY_POSTER_TITLE: '在 AI 时代，\\n重新学习做事。',
   TANGLY_POSTER_INTRO:
-    '我还没有拿得出手的 AI 作品。所以我把整个过程公开：一个普通开发者，怎样用 AI 重新学会做产品、写内容、跑生意。',
+    '一个普通开发者的公开实验室：用 AI 做产品、写内容、试错与复盘。',
   TANGLY_POSTER_PRIMARY_TEXT: '看正在做的实验',
   TANGLY_POSTER_PRIMARY_URL: '#lab',
   TANGLY_POSTER_SECONDARY_TEXT: '去博客读长文 ↗',
