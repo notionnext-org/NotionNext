@@ -1,13 +1,12 @@
 import Comment from '@/components/Comment'
-import { Moon, Sun } from '@/components/HeroIcons'
 import LazyImage from '@/components/LazyImage'
 import NotionPage from '@/components/NotionPage'
 import ShareBar from '@/components/ShareBar'
 import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
-import { useGlobal } from '@/lib/global'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
+import ArticleToc from './components/ArticleToc'
 import CursorGlow from './components/CursorGlow'
 import MagneticButton from './components/MagneticButton'
 import PosterCanvas from './components/PosterCanvas'
@@ -109,24 +108,6 @@ const FALLBACK_GRADIENTS = [
  * 顶栏与基础件
  * ------------------------------------------------------------------ */
 
-const DarkModeButton = () => {
-  const { isDarkMode, toggleDarkMode } = useGlobal()
-
-  return (
-    <button
-      type='button'
-      onClick={toggleDarkMode}
-      aria-label={isDarkMode ? '切换浅色模式' : '切换深色模式'}
-      title={isDarkMode ? '切换浅色模式' : '切换深色模式'}
-      className='tangly-icon-btn'
-    >
-      <span className='h-[18px] w-[18px]'>
-        {isDarkMode ? <Sun /> : <Moon />}
-      </span>
-    </button>
-  )
-}
-
 const SiteHeader = () => {
   const router = useRouter()
   const isHome = router.pathname === '/'
@@ -184,7 +165,6 @@ const SiteHeader = () => {
               {c('TANGLY_STATUS_TEXT')}
             </span>
           )}
-          {!isHome && <DarkModeButton />}
         </div>
       </div>
     </header>
@@ -776,33 +756,163 @@ const LayoutBase = ({ children }) => {
 
 const LayoutSlug = props => {
   const post = props?.post
-  const meta = [
-    post?.publishDay || post?.lastEditedDay,
-    post?.category,
-    ...(post?.tags || [])
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const prev = props?.prev
+  const next = props?.next
+  const toc = Array.isArray(post?.toc) ? post.toc : []
+  const hasToc = toc.length > 0
+  const cover = post?.pageCoverThumbnail || post?.pageCover
+  const [readProgress, setReadProgress] = useState(0)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onScroll = () => {
+      const doc = document.documentElement
+      const total = doc.scrollHeight - window.innerHeight
+      if (total <= 0) {
+        setReadProgress(0)
+        return
+      }
+      setReadProgress(Math.max(0, Math.min(1, window.scrollY / total)))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [post?.id])
+
+  if (!post) {
+    return (
+      <main className='tangly-prose py-16'>
+        <EmptyState title='没有找到内容' />
+      </main>
+    )
+  }
 
   return (
-    <main className='tangly-prose py-12'>
-      <div className='tangly-post-meta'>
-        <SmartLink href='/' className='tangly-nav-link'>
-          ← 返回首页
-        </SmartLink>
-        {meta && <span className='tangly-mono tangly-muted text-xs'>{meta}</span>}
+    <main>
+      {/* 顶部实时阅读进度条 */}
+      <div className='tangly-read-progress-wrap' aria-hidden='true'>
+        <div
+          className='tangly-read-progress-bar'
+          style={{ transform: `scaleX(${readProgress})` }}
+        />
       </div>
-      <article id='article-wrapper'>
-        {post ? (
-          <>
-            <NotionPage {...props} />
-            <ShareBar post={post} />
-            <Comment frontMatter={post} />
-          </>
-        ) : (
-          <EmptyState title='没有找到内容' />
+
+      {/* 沉浸式暗色文章头图 */}
+      <header className='tangly-article-hero'>
+        {cover && !String(cover).includes('bg_image') && (
+          <div className='tangly-article-cover'>
+            <LazyImage
+              src={cover}
+              alt={post?.title || '文章封面'}
+              className='h-full w-full object-cover'
+            />
+          </div>
         )}
-      </article>
+
+        <div className='tangly-container relative z-10'>
+          <div className='flex flex-wrap items-center justify-between gap-4'>
+            <SmartLink
+              href='/'
+              className='tangly-mono tangly-nav-link text-xs tracking-wider uppercase'
+            >
+              ← 返回实验室首页
+            </SmartLink>
+
+            <div className='tangly-mono tangly-muted flex flex-wrap items-center gap-3 text-xs'>
+              <span>{post?.publishDay || post?.lastEditedDay || '近期'}</span>
+              {post?.category && (
+                <>
+                  <span aria-hidden='true'>·</span>
+                  <SmartLink
+                    href={`/category/${post.category}`}
+                    className='tangly-nav-link'
+                  >
+                    {post.category}
+                  </SmartLink>
+                </>
+              )}
+            </div>
+          </div>
+
+          <h1 className='tangly-article-title mt-7 max-w-4xl'>
+            {post?.title}
+          </h1>
+
+          {post?.summary && (
+            <p className='tangly-muted mt-5 max-w-3xl text-base leading-7 sm:text-lg'>
+              {post.summary}
+            </p>
+          )}
+
+          {Array.isArray(post?.tags) && post.tags.length > 0 && (
+            <div className='mt-6 flex flex-wrap gap-2'>
+              {post.tags.map(tag => (
+                <SmartLink
+                  key={tag}
+                  href={`/tag/${encodeURIComponent(tag)}`}
+                  className='tangly-tag-pill'
+                >
+                  #{tag}
+                </SmartLink>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* 双栏正文 + 右侧粘性 TOC */}
+      <div
+        className={`tangly-container tangly-article-grid ${hasToc ? 'has-toc' : ''}`}
+      >
+        <article id='article-wrapper' className='min-w-0 max-w-3xl'>
+          <NotionPage {...props} />
+
+          <div className='mt-10 border-t border-[var(--tangly-hairline)] pt-6'>
+            <ShareBar post={post} />
+          </div>
+
+          {(prev || next) && (
+            <nav aria-label='上下篇导航' className='tangly-prev-next'>
+              {prev ? (
+                <SmartLink href={getPostHref(prev)} className='tangly-pn-card'>
+                  <span className='tangly-mono tangly-muted text-xs'>
+                    ← 上一篇
+                  </span>
+                  <span className='tangly-serif text-base font-bold'>
+                    {prev.title}
+                  </span>
+                </SmartLink>
+              ) : (
+                <div />
+              )}
+
+              {next && (
+                <SmartLink
+                  href={getPostHref(next)}
+                  className='tangly-pn-card sm:text-right'
+                >
+                  <span className='tangly-mono tangly-muted text-xs'>
+                    下一篇 →
+                  </span>
+                  <span className='tangly-serif text-base font-bold'>
+                    {next.title}
+                  </span>
+                </SmartLink>
+              )}
+            </nav>
+          )}
+
+          <div className='mt-10'>
+            <Comment frontMatter={post} />
+          </div>
+        </article>
+
+        {hasToc && (
+          <div className='hidden lg:block'>
+            <ArticleToc toc={toc} />
+          </div>
+        )}
+      </div>
     </main>
   )
 }
