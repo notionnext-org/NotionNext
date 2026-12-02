@@ -148,7 +148,7 @@ export const THEME_SWITCH_MANIFEST = {
     settings: [
       { key: 'TANGLY_POSTER_KICKER', label: '首屏顶部标签', type: 'text', defaultValue: 'TANGLY · PUBLIC LAB · 2026' },
       { key: 'TANGLY_POSTER_TITLE', label: '首屏主标题（支持 \\n 换行）', type: 'text', defaultValue: '在 AI 时代，\\n重新学习做事。' },
-      { key: 'TANGLY_POSTER_INTRO', label: '首屏说明', type: 'text', defaultValue: '我还没有拿得出手的 AI 作品。所以我把整个过程公开：一个普通开发者，怎样用 AI 重新学会做产品、写内容、跑生意。' },
+      { key: 'TANGLY_POSTER_INTRO', label: '首屏说明', type: 'text', defaultValue: '一个普通开发者的公开实验室：用 AI 做产品、写内容、试错与复盘。' },
       { key: 'TANGLY_POSTER_QUESTIONS', label: '我在想的问题（问题|说明，逗号分隔）', type: 'text', defaultValue: '' },
       { key: 'TANGLY_POSTER_LAB_TITLE', label: '实验长廊标题', type: 'text', defaultValue: '实验进行中' },
       { key: 'TANGLY_POSTER_WRITING_TITLE', label: '思考清单标题', type: 'text', defaultValue: '最近的思考' },
