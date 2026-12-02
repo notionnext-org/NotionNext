@@ -8,12 +8,10 @@
 
 ## 前言
 
-::: tip 提示
-本文将介绍如何配置一些基本的站点信息；例如作者名以及网站URL等。
-:::
+站点成功部署跑起来之后，第一步通常是把“你是谁、网站叫什么、大家怎么找到你”这些基本信息补齐。这一页把日常最常调整的基础配置集中到了一起，你可以按需对照修改。
 
 ::: tip 提示
-阅读本文前，请先确保已经部署好您的NotionNext站点，若您还没有自己的站点，请访问教程部署自己的站点: [/user-guide/intro](/user-guide/intro)
+如果还没有部署自己的 NotionNext 站点，可以先按这份教程把基础环境搭起来：[/user-guide/intro](/user-guide/intro)
 :::
 
 
@@ -22,7 +20,7 @@
 
 ### 1. 站点信息
 
-网站的社交地址，站点域名，作者信息，以及默认主题在站点的配置文件 [blog.config.js ](https://github.com/notionnext-org/NotionNext/blob/fd29df3b26211aad04a9e6462cae038d7006e826/blog.config.js#L20-L34)中可以找到，您可以在配置文件中修改配置。
+作者昵称、个人简介、站点域名、SEO 关键词以及建站年份，统一放在根目录的 [blog.config.js](https://github.com/notionnext-org/NotionNext/blob/fd29df3b26211aad04a9e6462cae038d7006e826/blog.config.js#L20-L34) 中，直接修改对应字段即可：
 
 ```JavaScript
 AUTHOR: process.env.NEXT_PUBLIC_AUTHOR || 'NotionNext', // 您的昵称 例如 tangly1024
@@ -33,10 +31,10 @@ SINCE: process.env.NEXT_SINCE || 2021, // 建站年份
 ```
 
 ::: tip 提示
-关于如何修改配置，请访问上一篇《[配置入门](/user-guide/config-site)》教程了解其他修改配置的方法。
+如果你想直接在 Notion 表格里在线改配置，而不想每次动代码仓库，可以先看上一篇《[配置入门](/user-guide/config-site)》。
 :::
 
-在配置文件中，添加了社交链接的地址后，将在Hexo、Next主题下显示一排联系方式按钮。
+把社交主页链接填进去之后，Hexo、Next 等主题的侧边栏就会自动渲染出一排联系方式图标：
 
 ```JavaScript
 // 社交链接，不需要可留空白，例如 CONTACT_WEIBO:''
@@ -51,14 +49,14 @@ CONTACT_BILIBILI: process.env.NEXT_PUBLIC_CONTACT_BILIBILI || '', // B站主页
 CONTACT_YOUTUBE: process.env.NEXT_PUBLIC_CONTACT_YOUTUBE || '', // Youtube主页
 ```
 
-在图中，我添加了github、telegram、邮件这三种联系方式，最后一个是rss的订阅图标 , 如果设置了 CONTACT_BILIBILI，则会在此处多出一个B站的图标链接
+比如下图里只填了 GitHub、Telegram 和邮箱这三项（最后一个是站内默认的 RSS 订阅图标）；如果后续补上 `CONTACT_BILIBILI`，这里就会自动多出一个 B 站图标：
 
 ![Untitled](/legacy/14e6e6a034876e68.png)
 
 
 #### 分享功能
 
-文章底部的分享条，需要配置您的站点地址，否则分享的路径都是默认地址，除此之外，LINK这个配置还用于feed订阅、sitemap站点地图生成的功能。
+别小看 `LINK` 这项配置——它不只是展示用，文章底部的分享链接、RSS 订阅（Feed）以及给搜索引擎看的站点地图（Sitemap）都会读取它。如果这里没填你自己的正式域名，分享出来的链接就会带着默认地址：
 
 ```JavaScript
 LINK: process.env.NEXT_PUBLIC_LINK || '/user-guide/intro', // 网站地址
@@ -69,9 +67,7 @@ LINK: process.env.NEXT_PUBLIC_LINK || '/user-guide/intro', // 网站地址
 
 #### 自定义社交图标按钮
 
-hexo主题的图标按钮在[此处修改](https://github.com/notionnext-org/NotionNext/blob/main/themes/hexo/components/SocialButton.js),
-
-例如github的图标是： `fab fa-github` ，可访问[fontawesome获取](https://fontawesome.com/search?o=r&m=free)其他图标
+如果想在 Hexo 主题里增删或替换社交图标，可以去 [SocialButton.js](https://github.com/notionnext-org/NotionNext/blob/main/themes/hexo/components/SocialButton.js) 里调整。图标使用的是 Font Awesome 图标库，比如 GitHub 对应 `fab fa-github`，其他免费图标名可以在 [fontawesome](https://fontawesome.com/search?o=r&m=free) 搜到：
 
 ```JavaScript
 return &lt;div className='w-full justify-center flex-wrap flex'&gt;
@@ -107,22 +103,22 @@ return &lt;div className='w-full justify-center flex-wrap flex'&gt;
 
 #### 站点多语言
 
-修改blog.config.js 的 LANG 即可切换站点的默认语言，
+修改 `blog.config.js` 里的 `LANG` 就能切换全站的默认界面语言：
 
 ```JavaScript
 LANG: 'zh-CN', // e.g 'zh-CN','en-US'  see /lib/lang.js for more.
 ```
 
 ::: tip 提示
-目前已支持的语言有 en-US、zh-CN、zh-HK、zh-TW、fr-FR、tr-TR、ja-JP；您也可以随时向项目发起PR、提交或完善更多的语言翻译。
-您也可以直接在站点链接后拼接语言参数，在线体验多语言：
-例如： [https://preview.tangly1024.com/?lang=en-US](https://preview.tangly1024.com/?lang=en-US)
+目前已支持的语言包括 `en-US`、`zh-CN`、`zh-HK`、`zh-TW`、`fr-FR`、`tr-TR`、`ja-JP`；如果你熟悉其他语种，也欢迎向仓库发起 PR 补充翻译。
+想先看效果的话，可以直接在站点链接后面拼上语言参数在线预览：
+例如：[https://preview.tangly1024.com/?lang=en-US](https://preview.tangly1024.com/?lang=en-US)
 :::
 
 
 #### 浏览器站点图标
 
-要修改站点在浏览器中的图标，替换 `/public` 文件夹里的  `favicon.ico` 文件即可。
+想把浏览器标签页上的默认小图标换成自己的 Logo，只需替换 `/public` 目录下的 `favicon.ico` 文件即可：
 
 ![Untitled](/legacy/70cb442041bca1b8.png)
 ![Untitled](/legacy/98ee5763e2255880.png)
@@ -132,26 +128,25 @@ LANG: 'zh-CN', // e.g 'zh-CN','en-US'  see /lib/lang.js for more.
 
 [favicon制作](https://tool.lu/favicon/)
 
-favicon在线制作,icon制作,网站图标,网站图标制作,ico图标制作
-使用上方的在线工具，上传图片，即可生成 ICO文件，您可以自行选择满意的分辨率，我这里选的是48x48：
+打开上面的在线工具，上传一张方形图片就能生成 ICO 图标文件；分辨率按需要选即可，我这里选的是 48x48：
 ![Untitled](/legacy/5f22d262cf0ac60f.png)
-下载后，请将ico重命名为`favicon.ico`
+下载到本地后，记得把文件名重命名为 `favicon.ico`。
 
 </details>
 
 <details>
 <summary>❓如何在Github中替换文件 (点击展开说明)</summary>
 
-  1. 在项目中点击public目录
+  1. 在你的 GitHub 仓库里点击进入 `public` 目录：
 ![Untitled](/legacy/911efecc29ff8950.png)
-  1. 在public目录中点击右上角 Add file ,再在下拉框中选择 Upload files
+  2. 点击右上角 **Add file**，在下拉菜单中选择 **Upload files**：
 ![Untitled](/legacy/2a8c17fffffea819.png)
-  1. 在上传页面中点击choose your files 上传您的图标
+  3. 在上传页面点击 **choose your files**，选中准备好的图标文件：
 ![Untitled](/legacy/046d39aa2b5868a2.png)
-::: warning 注意
-请先将文件重命名为`favicon.ico`
+::: tip 常见踩坑
+上传前先确认文件名已经是小写的 `favicon.ico`，否则浏览器不会自动识别。
 ![Untitled](/legacy/377bc212bc6fe1e3.png)
-**✅** 最后点击` Commit changes `提交这次上传。
+**✅** 最后点击 `Commit changes` 提交这次替换，等部署平台重新构建即可生效。
 :::
 
 </details>
@@ -159,46 +154,46 @@ favicon在线制作,icon制作,网站图标,网站图标制作,ico图标制作
 
 ### 4. 自定义样式、自定义脚本
 
-您可以自行决定站点的样式和执行的脚本，NotionNext支持两种方式引入您的css 和 js ：
+如果想在不改主题源码的前提下微调页面样式或加一段统计脚本，NotionNext 提供了两种引入 CSS 和 JS 的方式：
 
-- 方法一：外部文件引入
-[blog.config.js](https://github.com/notionnext-org/NotionNext/blob/main/blog.config.js#L34-L35) 中 配置:`CUSTOM_EXTERNAL_JS `和`CUSTOM_EXTERNAL_CSS `即可
+- **方式一：引入外部文件**
+在 [blog.config.js](https://github.com/notionnext-org/NotionNext/blob/main/blog.config.js#L34-L35) 中配置 `CUSTOM_EXTERNAL_JS` 和 `CUSTOM_EXTERNAL_CSS` 即可：
 ```Bash
 // 自定义外部脚本，外部样式
 CUSTOM_EXTERNAL_JS: [''], // e.g. ['http://xx.com/script.js','http://xx.com/script.js']
 CUSTOM_EXTERNAL_CSS: [''], // e.g. ['http://xx.com/style.css','http://xx.com/style.css']
 ```
 
-- 方法二：内部自定义
-  - [/public/css/custom.css](https://github.com/notionnext-org/NotionNext/blob/main/public/css/custom.css) 文件可以直接自定义样式。
-  - [/public/js/custom.js](https://github.com/notionnext-org/NotionNext/blob/main/public/js/custom.js) 文件中编写脚本将被自动引入页面。
-  - 每个主题的自定义css文件，例如 /public/css/theme-hexo.css
+- **方式二：编辑本地自定义文件**
+  - [/public/css/custom.css](https://github.com/notionnext-org/NotionNext/blob/main/public/css/custom.css)：直接写你想覆盖的全局样式。
+  - [/public/js/custom.js](https://github.com/notionnext-org/NotionNext/blob/main/public/js/custom.js)：这里面的脚本会被自动引入到页面中。
+  - 各个主题也有对应的样式文件，例如 `/public/css/theme-hexo.css`。
 
-::: info 问题
-若引入js和css不能满足您的需求？试试参考《[NotionNext二次开发手册](/user-guide/development/getting-started)》进行自定义开发。
+::: info 延伸阅读
+如果只是加几行 CSS/JS 还是满足不了你的想法，可以参考《[NotionNext二次开发手册](/user-guide/development/getting-started)》直接动手改组件。
 :::
 
 
 ### 5. 文章路径
 
-Notion中支持添加 `Post`和 `Page`两种类型文章，其中 Post 类型的文章将被显示在博客列表中。
+Notion 数据库里主要支持 `Post` 和 `Page` 两种页面类型：`Post` 是普通博文，会出现在首页和博客列表里；`Page` 则是像“关于我”“友链”这样的独立单页，不会混进文章时间线。
 
-文章的访问地址默认是 `http://[域名]/article/[slug]` ， slug值默认为页面的ID，可以在notion中手动指定。
+每篇博文的默认访问地址是 `http://[域名]/article/[slug]`。其中 `slug`（可以理解成链接末尾的“短别名”）默认取自 Notion 页面的 ID，你也可以在 Notion 表格的 `slug` 列里手动指定成好记的英文单词。
 
-如果您不希望文章中间有 article ，可以再 配置文件中修改POST_URL_PREFIX的值，
+如果不喜欢链接中间固定带一个 `article` 目录，可以在配置文件里修改 `POST_URL_PREFIX`：
 
 ```JavaScript
 POST_URL_PREFIX: process.env.NEXT_PUBLIC_POST_URL_PREFIX || 'article', // POST类型文章的默认路径前缀，例如默认POST类型的路径是  /article/[slug]
 ```
 
 ::: tip 提示
-示例：
+举两个常见改法：
 
-  - 如果值为`空`，则文章路径为 `http://[域名]/[slug]`
+  - 设为`空字符串`，文章路径就会变成直接跟在域名后面 `http://[域名]/[slug]`：
 ```JavaScript
 POST_URL_PREFIX: '',
 ```
-  - 如果为`post`，则文章路径为 `http://[域名]/post/[slug]`
+  - 设为 `post`，文章路径就会变成 `http://[域名]/post/[slug]`：
 ```JavaScript
 POST_URL_PREFIX: 'post',
 ```
@@ -207,7 +202,7 @@ POST_URL_PREFIX: 'post',
 
 ### 6. Notion字段名自定义
 
-可以让你的Notion模板变成中文的表头和中文的下拉框。
+NotionNext 的默认模板表头都是英文（如 `title`、`tags`、`category`）。如果你更习惯用全中文的 Notion 数据库表头和状态选项，可以通过修改下面这组映射关系来对应：
 
 ```JavaScript
 // 自定义配置notion数据库字段名
@@ -233,27 +228,25 @@ NOTION_PROPERTY_NAME: {
 
 ### 7. 自定义菜单（二级菜单）
 
-在V3.13.0版本起，所有版本支持自定义菜单，效果如下：
+从 V3.13.0 版本开始，所有主题都支持在 Notion 里灵活配置自定义导航和二级下拉菜单，效果如下：
 
 ![Untitled](/legacy/42a7b429ece3fac3.png)
 ![Untitled](/legacy/3dcebd91bf05a17a.png)
 
-请访问以下链接获取配置帮助：
+具体配置步骤可以直接看这篇专门的教程：
 
 [NotionNext二级菜单使用说明 | TANGLY’s BLOG](/user-guide/menu-secondary)
-
-NotionNext 3.13.0上线，支持更灵活的菜单配置
 
 
 ### 8. 伪静态
 
 ::: tip 提示
-网站使用NextJS开发，用户访问到的页面**本身就是静态页面**。
+NotionNext 基于 Next.js 开发，访客打开页面时拿到的**本来就是静态渲染好的页面**。
 :::
 
-NotionNext会将页面缓存一定的`时间`，超过此时间后，NotionNext会从Notion同步最新的文章内容。`缓存时间`通过修改`NEXT_REVALIDATE_SECOND` 配置。
+为了既保证打开速度、又不用每次有人访问都去请求 Notion 接口，系统会给页面设一个“缓存保鲜期”——在 `NEXT_REVALIDATE_SECOND` 设定的秒数内直接返回缓存，超过时间后再在后台向 Notion 同步最新内容。
 
-另外，将 `PSEUDO_STATIC` 的值修改为 true后，页面的地址最后会以.html结尾，看上去会更像一个静态页面。
+另外，如果你习惯让网址看起来更像传统静态网页，把 `PSEUDO_STATIC` 改成 `true`，所有文章链接末尾就会自动加上 `.html` 后缀：
 
 ```JavaScript
 PSEUDO_STATIC: false, // 伪静态路径，开启后所有文章URL都以 .html 结尾。
@@ -266,12 +259,12 @@ NEXT_REVALIDATE_SECOND: process.env.NEXT_PUBLIC_REVALIDATE_SECOND || 5, // 更�
 <details>
 <summary>备案: 域名备案、公安备案</summary>
 
-推荐在Notion_Config中添加配置：
+如果站点域名已备案，建议直接在 `Notion_Config` 中添加这两项配置：
 ```YAML
 BEI_AN: process.env.NEXT_PUBLIC_BEI_AN || '', // 备案号 闽ICP备XXXXXXX
 BEI_AN_GONGAN: '' , // 添加公安备案 京公网安备 xxxxx号
 ```
-公安备案样式如下；
+公安备案的页脚展示效果如下：
 ![image.png](/legacy/ee4f784543d7254b.png)
 
 </details>
@@ -279,9 +272,7 @@ BEI_AN_GONGAN: '' , // 添加公安备案 京公网安备 xxxxx号
 <details>
 <summary>博客列表展现形式</summary>
 
-您可以选择，使用按钮分页，还是滚动鼠标无限加载分页；
-设置每页展示的文章数量。
-设置在列表页是否展示文章内容，还是只是展示标题和摘要。
+你可以按自己的阅读习惯调整列表页的翻页方式、每页篇数，以及是否直接在列表里展开文章摘要/预览内容：
 ```JavaScript
 POST_LIST_STYLE: 'page', // ['page','scroll'] 文章列表样式:页码分页、单页滚动加载
 POST_LIST_PREVIEW: process.env.NEXT_PUBLIC_POST_PREVIEW || 'false', //  是否在列表加载文章预览
@@ -310,9 +301,9 @@ PRISM_THEME_PATH: 'https://npm.elemecdn.com/prism-themes/themes/prism-a11y-dark.
 CODE_MAC_BAR: true, // 代码左上角显示mac的红黄绿图标
 CODE_LINE_NUMBERS: process.env.NEXT_PUBLIC_CODE_LINE_NUMBERS || 'false', // 是否显示行号
 ```
-修改 PRISM_THEME_PATH 参数 可以更换主题风格，可以访问[prism-themes](https://github.com/PrismJS/prism-themes)主页获取可选的主题。
-修改 CODE_MAC_BAR 参数可以控制代码左上角是否显示 红黄绿三个图标，模仿mac的样式。
-修改CODE_LINE_NUMBERS值为true，则代码最左侧将显示行号。（显示行号后代码将禁用横向滚动）
+- 修改 `PRISM_THEME_PATH` 可以更换代码高亮配色，可选主题参考 [prism-themes](https://github.com/PrismJS/prism-themes)。
+- 修改 `CODE_MAC_BAR` 可以控制代码块左上角是否显示类似 Mac 窗口的红黄绿三点装饰。
+- 把 `CODE_LINE_NUMBERS` 设为 `true` 会在代码左侧显示行号（注意：开启行号后，过长的代码会自动换行而不支持横向滚动）。
 ![Untitled](/legacy/a81b21150381dc24.png)
 
 </details>
@@ -320,7 +311,7 @@ CODE_LINE_NUMBERS: process.env.NEXT_PUBLIC_CODE_LINE_NUMBERS || 'false', // 是�
 <details>
 <summary>左右布局颠倒</summary>
 
-hexo主题下默认排版是：文章显示在左，站点信息显示在右，通过修改 `LAYOUT_SIDEBAR_REVERSE` 为true，将排版调整为 文章显示在右，站点信息显示在左
+Hexo 等主题默认是“文章在左、个人信息侧栏在右”。如果更习惯把侧栏放左边，把 `LAYOUT_SIDEBAR_REVERSE` 改为 `true` 即可对调：
 ```JavaScript
 // 侧栏布局 是否反转(左变右,右变左) 已支持主题: hexo next medium fukasawa example
 LAYOUT_SIDEBAR_REVERSE: false,
@@ -362,11 +353,11 @@ STARRY_SKY: process.env.NEXT_PUBLIC_STARRY_SKY || false, // 开关
 </details>
 
 
-## Notion隐私安全
+## Notion 隐私安全
 
-您共享的Notion页，他人只有查看权限，除非你手动开启编辑和评论的权限。
+很多朋友会担心把 Notion 数据库分享出来安不安全。默认开启“公开共享”时，其他人对你的 Notion 页面只有查看权限，无法修改或删除内容（除非你自己手动打开了允许编辑或评论）。
 
-另外，若您不希望别人访问到你的源Notion页面，可选择关闭Noton页面共享，然后通过Notion的[access_token](https://github.com/notionnext-org/NotionNext/issues/116#issuecomment-1081260413)进行数据访问。
+如果你希望连源 Notion 页面也不对外暴露，还可以直接关闭 Notion 页面公开共享，改用 Notion 的 [access_token](https://github.com/notionnext-org/NotionNext/issues/116#issuecomment-1081260413) 授权读取数据。
 
 ![Untitled](/legacy/e39a99d8b73be154.png)
 

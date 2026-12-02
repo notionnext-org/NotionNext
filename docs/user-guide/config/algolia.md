@@ -5,67 +5,51 @@
 > 原栏目：🧷 外部扩展
 > 摘要：NotionNext如何配置Algolia
 
-::: info 问题
-NotionNext4.0 系列支持algolia全文搜索
-这样即使你的站点是纯静态部署，也可以支持全文搜索。
+::: info 说明
+NotionNext 4.0 系列开始支持 Algolia 全文搜索。即使你的站点采用纯静态部署、没有独立的后端数据库，也能拥有秒级响应的全站搜索框。
 :::
 
 
-## 什么是Algolia
+## 为什么需要 Algolia
 
-Algolia是一家提供全文搜索和实时搜索解决方案的云服务提供商。它专注于提供高效、快速和可定制的搜索功能，为网站和应用程序提供强大的搜索体验。
+很多站长部署完站点后会发现：本地自带的搜索只能过滤当前已经加载到页面里的文章；一旦文章数量多起来，或者想按正文里的某个关键词去搜，就有点力不从心了。
 
-将Algolia添加到博客中有以下几个好处：
-
-1. **强大的搜索性能**：Algolia提供快速的搜索响应时间和高效的搜索算法，能够在大规模数据集上实现实时搜索。这意味着您的博客读者可以快速找到他们感兴趣的内容，提升用户体验。
-
-1. **智能搜索功能**：Algolia具有先进的搜索功能，包括拼写纠正、近义词处理、相关性排序等。它能够理解用户的意图并提供准确的搜索结果，即使用户输入的关键词拼写有误或者使用了近义词。
-
-1. **定制搜索体验**：Algolia提供了丰富的API和工具，使您能够定制搜索结果的外观和行为。您可以根据自己的需求自定义搜索结果的排序方式、过滤器、标签和高亮显示等，以满足您的博客特定的搜索需求。
-
-1. **可扩展性和稳定性**：Algolia是一个可扩展和可靠的云服务提供商，能够处理高并发的搜索请求并保持良好的性能。无论您的博客访问量增长到何种规模，Algolia都能够处理并提供稳定的搜索服务。
-
-综上所述，安装Algolia可以提升您的博客搜索功能，为读者提供更好的搜索体验，并提高内容的可发现性和可访问性。
-
+Algolia 本质上是一个托管在云端的搜索引擎——它会把你的文章标题、摘要和正文提前建好索引（类似给整本书编好详细的关键词目录）。读者在搜索框输入几个字时，请求直接打到 Algolia 服务器，几十毫秒就能返回最匹配的结果，还能自动容忍一两个字母拼写错误。
 
 ### 关于资费
 
-免费方案，每月10000次搜索请求，存放10000条数据，普通百姓够用了。
+对个人博客来说，Algolia 的免费额度非常充裕：每月提供 10000 次搜索请求、支持存放 10000 条索引数据，日常写博客完全够用。
 
 ![Untitled](/legacy/6ef826c1cace6835.png)
 
 
-## 如何开启Algolia搜索
+## 如何开启 Algolia 搜索
 
-::: info 问题
+::: info 说明
 ~~目前只有HEO主题支持Algolia搜索弹框
 ~~所有主题已支持Algolia
 :::
 
-只需在部署平台的环境变量中添加以下四项配置即可开启，相关配置可参考仓库 [conf/plugin.config.js](https://github.com/notionnext-org/NotionNext/blob/main/conf/plugin.config.js)。
+开启方式很简单：在部署平台（如 Vercel）的环境变量里填好对应的 4 项配置即可，具体键名也可以对照仓库里的 [conf/plugin.config.js](https://github.com/notionnext-org/NotionNext/blob/main/conf/plugin.config.js)。
 
-在algolia后台可以查询到 apikey相关参数，[https://dashboard.algolia.com/account/api-keys/](https://dashboard.algolia.com/account/api-keys/)
+密钥参数在 Algolia 后台的 API Keys 页面就能查到：[https://dashboard.algolia.com/account/api-keys/](https://dashboard.algolia.com/account/api-keys/)。
 
-接下来我将详细展示注册使用Algolia的步骤。
-
-
-## 配置Algolia
+下面按从注册到上线的顺序，走一遍完整配置流程。
 
 
-### 1. 注册
+## 配置 Algolia
 
-点击下方链接注册
 
-[Sign in](https://dashboard.algolia.com/users/sign_in)
+### 1. 注册账号
 
-Algolia's Search API makes it easy to deliver a great search experience in your apps & websites. Algolia Search provides hosted full-text, numerical, faceted and geolocalized search.
+先打开 Algolia 登录与注册页面：[Sign in](https://dashboard.algolia.com/users/sign_in)。
 
-任选方式注册，我这里演示用github一键登录
+任选一种登录方式即可，这里演示用 GitHub 账号一键登录：
 
 ![Untitled](/legacy/94b0fe3df2ea1f61.png)
 
 
-### 2. 首次登录配置
+### 2. 首次登录与创建索引
 
 <details>
 <summary>旧版本页面已废弃</summary>
@@ -77,26 +61,22 @@ Algolia's Search API makes it easy to deliver a great search experience in your 
 
 </details>
 
-Algolia新版本首次登录打开会自动跳转到另一个版本的引导页面会强制要求你导入初始数据。
-
-解决方法是点击右上角的Skip now，
+新版 Algolia 首次登录后，会进入一个强制引导页，要求你先导入初始数据。因为 NotionNext 会在后续自动同步文章数据，这里不需要手动上传，直接点右上角的 **Skip now** 跳过即可：
 
 ![image.png](/legacy/9072aafdc421f5f0.png)
 
-或者直接访问这个链接：
+如果找不到跳过按钮，也可以直接访问概览页：[https://dashboard.algolia.com/account/overview](https://dashboard.algolia.com/account/overview)。
 
-[https://dashboard.algolia.com/account/overview](https://dashboard.algolia.com/account/overview)
-
-在左侧菜单栏找到数据库→Indices→Create Index创建你的数据库，创建好后进入下一步获取API-Keys。
+接着在左侧菜单栏找到 **Indices**，点击 **Create Index** 创建一个空索引（相当于新建一个存放文章索引的数据库），建好后就能去拿密钥了：
 
 ![image.png](/legacy/aa3db3cd90f77dce.png)
 
 ![image.png](/legacy/6f8e85a2316af0db.png)
 
 
-### 3. 获取API-keys
+### 3. 获取 API Keys
 
-点击左下角设置，然后在设置页面右上角找到API Keys
+点击左下角进入设置页，在右上角找到 **API Keys**：
 
 ![Untitled](/legacy/65fd86d9bb2d07e9.png)
 
@@ -105,18 +85,25 @@ Algolia新版本首次登录打开会自动跳转到另一个版本的引导页�
 
 ![Untitled](/legacy/86cc8ec92803f0ba.png)
 
-最右侧可以点击复制秘钥，这三个秘钥对应NotionNext后台环境变量如下：
+点击最右侧即可复制对应的密钥，连同上一步建好的索引名，一共 4 个参数填到部署平台的环境变量里。
 
 
-## 完成配置
+## 完成配置与常见踩坑排查
 
-在vercel后台填写这四个配置后，重新 Redeploy 即可。
+在 Vercel 后台填好这四个环境变量后，记得点击重新部署（Redeploy）让新环境变量生效：
 
 ![Untitled](/legacy/e63489d626c19dae.png)
 
-在访问页面时，会自动生成文章的索引
+部署完成后，索引并不是立刻就有的——当你实际访问站点页面或打开文章时，NotionNext 会自动把文章数据同步进 Algolia 生成索引：
 
 ![Untitled](/legacy/521c2a4575b942fc.png)
+
+::: tip 常见踩坑与排查顺序
+如果搜不到文章，可以按下面 3 步排查：
+1. 环境变量填完后，是否执行了 Redeploy（仅保存环境变量不会触发重新构建）。
+2. 检查 NotionNext 环境变量里的索引名，是否和你在 Algolia 后台 `Create Index` 时填的名字完全一致。
+3. 刚部署完时先手动打开几篇博客页面，再去 Algolia 后台的 `Indices` 里刷新，确认数据已经同步进去了。
+:::
 
 ## 原文链接
 

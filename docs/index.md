@@ -4,7 +4,7 @@ layout: home
 hero:
   name: NotionNext
   text: 把 Notion 变成可长期运营的独立站
-  tagline: 继续在 Notion 写作和维护内容，用开源、自托管、可定制的方式发布为博客、作品集、知识库、导航站或产品官网。
+  tagline: 照旧在 Notion 里写文章、理资料，用开源、可控的方式把它发布成你的博客、作品集、知识库、导航站或产品官网。
   image:
     src: /brand/notionnext-logo.svg
     alt: NotionNext Logo
@@ -24,58 +24,58 @@ hero:
 
 features:
   - title: 不换写作工具
-    details: 文章、分类、标签、菜单和页面仍在 Notion 中维护，网站自动读取并渲染。
+    details: 文章、分类、标签、菜单和页面都留在熟悉的 Notion 里维护，网站会自动读取并展示出来。
   - title: 从模板到上线
-    details: 复制 Notion 模板、Fork 仓库、连接 Vercel，新手也能按步骤完成上线。
+    details: 复制官方 Notion 模板、Fork 仓库、连上 Vercel，不用自己折腾服务器也能按步骤上线。
   - title: 26 个内置主题
-    details: 覆盖博客、文档、作品集、官网、相册、导航站和视觉展示等场景。
+    details: 覆盖博客、文档、作品集、官网、相册、导航站和视觉展示等常见场景，选好就能用。
   - title: 面向长期运营
-    details: 支持独立域名、SEO、Sitemap、RSS、评论、统计、搜索、广告和邮件订阅。
+    details: 支持独立域名、SEO、Sitemap、RSS、评论区、访问统计、站内搜索、广告和邮件订阅。
   - title: 开源可控
-    details: 源码、配置和主题都在你的仓库中，可按业务需要持续扩展。
+    details: 源码、配置和主题都在你自己的仓库里，日后想怎么改样式或扩功能，主动权都在你手里。
   - title: 可迁移的数据链路
-    details: Notion 负责沉淀内容，网站负责展示分发，后续可迁移到 Markdown 或其他静态站系统。
+    details: Notion 只负责存内容，网站只负责展示分发；以后想转成 Markdown 或换其他建站系统都很顺畅。
 ---
 
 <section class="nn-home-section nn-home-compare">
   <div>
     <p class="nn-home-kicker">从内容库到网站</p>
-    <h2>不是再造一个后台，而是把已有 Notion 内容发布出去</h2>
+    <h2>不用再造一个后台，直接把写好的 Notion 内容发出去</h2>
     <p>
-      Notion 适合写作、整理和协作；独立站适合搜索、传播和长期沉淀。NotionNext 连接这两件事：你继续维护 Notion，网站负责把内容变成可访问、可检索、可运营的公开入口。
+      Notion 很适合写东西、理思路，但直接拿来当公开网站，在域名、收录和样式上总差一口气。NotionNext 做的就是中间这层连接：你照旧在 Notion 里写，网站帮你把内容变成别人能搜到、能订阅、能长期访问的公开主页。
     </p>
   </div>
   <div class="nn-compare-grid">
     <div class="nn-compare-card">
       <span>Notion 中维护</span>
       <strong>文章、分类、标签、菜单、页面</strong>
-      <p>把内容结构留在熟悉的 Notion 数据库里，减少迁移和重复录入。</p>
+      <p>内容结构留在你用顺手的 Notion 数据库里，不用换编辑器，也不用重复搬运。</p>
     </div>
     <div class="nn-compare-card nn-compare-card-strong">
       <span>NotionNext 发布</span>
       <strong>博客、作品集、文档站、官网</strong>
-      <p>选择主题、绑定域名、配置 SEO 和评论，把内容沉淀为自己的站点资产。</p>
+      <p>挑一个合心意的主题，绑上自己的域名，配好搜索和评论，把写过的东西长久留在自己手里。</p>
     </div>
   </div>
 </section>
 <section class="nn-home-section">
   <p class="nn-home-kicker">三步上线</p>
-  <h2>先跑起来，再逐步精调</h2>
+  <h2>先让网站跑起来，再慢慢微调</h2>
   <div class="nn-step-grid">
     <a class="nn-step-card" href="/user-guide/start-here">
       <span>01</span>
       <strong>确认路线</strong>
-      <p>先看 20 分钟部署路线，理解 NotionNext 适合哪些站点和需要准备什么。</p>
+      <p>先看 20 分钟部署路线，心里有个底：它适合做什么站点、动手前要准备什么。</p>
     </a>
     <a class="nn-step-card" href="/user-guide/deploy-vercel">
       <span>02</span>
       <strong>复制模板并部署</strong>
-      <p>复制官方 Notion 模板，Fork 仓库，连接 Vercel 完成第一次上线。</p>
+      <p>复制官方 Notion 模板，把代码 Fork 到自己的 GitHub 仓库，连上 Vercel 完成第一次上线。</p>
     </a>
     <a class="nn-step-card" href="/user-guide/themes/THEMES_CATALOG">
       <span>03</span>
       <strong>选择主题和配置</strong>
-      <p>按博客、作品集、文档、官网等目标选主题，再补齐域名、搜索、评论和统计。</p>
+      <p>按博客、作品集、文档或官网的目标挑好主题，再慢慢补上域名、搜索、评论和统计。</p>
     </a>
   </div>
 </section>
@@ -124,23 +124,23 @@ features:
 
 <section class="nn-home-section">
   <p class="nn-home-kicker">按目标选择</p>
-  <h2>不同用户需要的不是同一张首页</h2>
+  <h2>不同的人，需要的不是同一张首页</h2>
   <div class="nn-usecase-grid">
     <a href="/user-guide/start-here">
       <strong>内容创作者</strong>
-      <p>用 Notion 写文章，用独立域名沉淀搜索、订阅、评论和长期内容资产。</p>
+      <p>照旧在 Notion 写文章，用自己的域名把文章攒起来，能被搜到、被订阅，也能留下读者评论。</p>
     </a>
     <a href="/user-guide/themes/THEMES_CATALOG#按场景选主题">
       <strong>独立开发者</strong>
-      <p>把产品介绍、更新日志、帮助文档和博客放在同一个可维护的站点里。</p>
+      <p>把产品介绍、更新日志、帮助文档和博客放在同一个站里，省得同时维护好几套后台。</p>
     </a>
     <a href="/user-guide/themes/THEMES_CATALOG#按场景选主题">
       <strong>设计师与自由职业者</strong>
-      <p>用作品集主题展示项目案例，保留 Notion 的低维护成本。</p>
+      <p>选个作品集主题把案例摆出来，平时更新项目就跟改自己的笔记一样轻松。</p>
     </a>
     <a href="/user-guide/themes/gitbook">
       <strong>团队与课程作者</strong>
-      <p>把教程、知识库、FAQ 和项目文档发布成结构清晰的站点。</p>
+      <p>把教程、知识库、常见问题和项目文档理清楚，直接发成一个结构明了的公开站点。</p>
     </a>
   </div>
 </section>
@@ -148,36 +148,36 @@ features:
 <section class="nn-home-section nn-home-open">
   <div>
     <p class="nn-home-kicker">为什么选择开源方案</p>
-    <h2>托管服务追求省心，NotionNext 更强调可控</h2>
+    <h2>托管服务图个省心，NotionNext 更看重掌控感</h2>
     <p>
-      如果你只需要最短路径发布 Notion 页面，托管式服务很合适。NotionNext 更适合希望拥有源码、部署平台、主题样式和长期迁移能力的用户。
+      如果你只想点两下就把一页 Notion 分享给别人看，现成的托管服务会更省事。NotionNext 适合另一类需求：希望源码、部署平台、主题样式都握在自己手里，以后想怎么改、想往哪里搬都行。
     </p>
   </div>
   <div class="nn-open-grid">
     <div>
       <strong>源码在你的仓库</strong>
-      <span>可审计、可修改、可长期维护。</span>
+      <span>想看、想改、想长期维护，代码都在自己名下。</span>
     </div>
     <div>
       <strong>部署在你的平台</strong>
-      <span>支持 Vercel、Netlify、Cloudflare Pages、VPS 等路径。</span>
+      <span>Vercel、Netlify、Cloudflare Pages 或自己的服务器都能跑。</span>
     </div>
     <div>
       <strong>主题可以继续演进</strong>
-      <span>从简单博客到产品官网，不必更换内容后台。</span>
+      <span>从个人博客换成产品官网，Notion 里的内容不用重搬。</span>
     </div>
     <div>
       <strong>数据链路可迁移</strong>
-      <span>Notion 是内容源，未来仍可迁移到 Markdown 或其他系统。</span>
+      <span>Notion 只管存内容，以后转成 Markdown 或换其他系统都很方便。</span>
     </div>
   </div>
 </section>
 
 <section class="nn-home-section">
   <p class="nn-home-kicker">用户作品</p>
-  <h2>已经上线？欢迎把你的站点提交到作品墙</h2>
+  <h2>已经上线了？欢迎把你的站点放到作品墙</h2>
   <p>
-    Showcase 收集真实的 NotionNext 站点，帮助新用户按场景选择主题，也让社区成员的博客、作品集、知识库和产品官网被更多人看到。
+    Showcase 里收了不少站长用 NotionNext 搭出来的真实网站。拿不准选哪个主题时，看看别人的成品往往比翻文档更快；如果你的站点也跑通了，欢迎把链接提交上来。
   </p>
   <p>
     <a href="/user-guide/showcase">提交或查看用户作品</a>
@@ -186,23 +186,23 @@ features:
 
 <section class="nn-home-section">
   <p class="nn-home-kicker">常见问题</p>
-  <h2>上线前最常被问到的几件事</h2>
+  <h2>动手前大家最常问的几件事</h2>
   <div class="nn-faq-list">
     <details>
       <summary>NotionNext 和 Notion 官方公开页面有什么区别？</summary>
-      <p>Notion 官方页面适合快速分享，NotionNext 更适合独立域名、主题定制、SEO、RSS、评论、统计、搜索和长期运营。</p>
+      <p>Notion 官方页面适合临时分享一份笔记。如果你想绑自己的域名、换喜欢的主题，或者需要搜索引擎收录、RSS 订阅、评论区和访问统计，NotionNext 会更顺手。</p>
     </details>
     <details>
       <summary>不会写代码可以使用吗？</summary>
-      <p>可以按文档完成基础部署和配置。深度改主题、接入特殊服务或自定义交互时，具备前端基础会更从容。</p>
+      <p>可以。照着文档走就能完成基础部署，之后只在 Notion 里写文章也能正常更新。但如果你想大改主题样式、自己写交互或接特殊插件，懂一点前端基础会从容很多。</p>
     </details>
     <details>
       <summary>内容数据会不会离开 Notion？</summary>
-      <p>默认仍以 Notion 作为内容源，NotionNext 读取并渲染这些内容。你也可以逐步把内容迁移到其他系统。</p>
+      <p>不会。默认还是以 Notion 作为内容库，NotionNext 只是把里面的内容读出来渲染成网页。以后就算不继续用 NotionNext 了，你的内容也依然稳稳留在 Notion 里。</p>
     </details>
     <details>
       <summary>应该先看哪些文档？</summary>
-      <p>从 <a href="/user-guide/start-here">零基础开始</a>、<a href="/user-guide/deploy-vercel">Vercel 部署</a> 和 <a href="/user-guide/themes/THEMES_CATALOG">主题全览</a> 三篇开始就够了。</p>
+      <p>不用一口气翻完整个目录，先看 <a href="/user-guide/start-here">零基础开始</a>、<a href="/user-guide/deploy-vercel">Vercel 部署</a> 和 <a href="/user-guide/themes/THEMES_CATALOG">主题全览</a> 这三篇就够上手了。</p>
     </details>
   </div>
 </section>

@@ -1,11 +1,12 @@
 # 内置主题全览（27 个）
 
 > 与 `themes/` 目录及 `conf/themeSwitch.manifest.js` 同步 · 当前版本 **4.10.10**
-> 先按站点目标选主题，再进入单个主题文档看配置。
+> 选主题不用一次看遍 27 套：先想清楚自己要搭什么类型的网站，再点进对应主题文档看细节。
 
-预览：`https://preview.tangly1024.com/?theme=<id>`（`id` 为下表主题 ID，小写）。
+NotionNext 把外观样式拆成了独立的主题包，你只需要改一个主题 ID，同一份 Notion 内容就能换上完全不同的页面结构。
 
-切换方式：`NEXT_PUBLIC_THEME=<id>`、Notion Config 的 `THEME`，或开启 `THEME_SWITCH` 挂件。
+- **在线预览**：`https://preview.tangly1024.com/?theme=<id>`（`id` 为下表主题 ID，全小写）。
+- **切换方式**：在环境变量设置 `NEXT_PUBLIC_THEME=<id>`、在 Notion Config 里设置 `THEME`，或开启 `THEME_SWITCH` 挂件在页面上实时体验。
 
 ## 按场景选主题
 
@@ -47,9 +48,14 @@
 - 多个主题：修复加密文章提交按钮在窄屏下被输入框挤压的问题。
 - 公共分享栏：移动端改为横向滚动，避免分享按钮被压缩变形。
 
-## 主题预览图
+## 常见踩坑与排查顺序
 
-主题预览图位于 `public/images/themes-preview/`。如果你在本地或线上看到预览图缺失，优先检查对应主题是否有 `<id>.webp` 或 `<id>.png`。
+### 主题预览图显示空白或缺失
+
+主题切换面板里的预览图存放在 `public/images/themes-preview/` 目录。如果本地或线上看到某套主题预览图没显示出来，按下面顺序排查：
+
+1. 检查 `public/images/themes-preview/` 下是否存在对应主题的 `<id>.webp` 或 `<id>.png` 文件。
+2. 确认主题 ID 拼写是否与下表一致（例如杂志主题目录名为 `magzine`，少一个 `a`）。
 
 常用入口：
 
@@ -101,4 +107,4 @@
 
 ## 主题菜单键（HEO 命名遗留）
 
-部分主题（含 **Proxio**）用 `HEO_MENU_ARCHIVE` 等控制默认顶栏四项，与是否使用 HEO 主题无关。见 [proxio.md](./proxio.md#右上角导航定制)。
+在查看配置表时，你可能会发现像 **Proxio** 等其他主题也用到了 `HEO_MENU_ARCHIVE` 这类前缀。这是早期功能复用时留下的历史命名，只负责控制默认顶栏四项，与你当前是否启用 HEO 主题没有关系，按文档照常配置即可。详见 [proxio.md](./proxio.md#右上角导航定制)。

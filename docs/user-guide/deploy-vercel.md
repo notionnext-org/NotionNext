@@ -4,41 +4,39 @@
 > 最后编辑：2026-5-2
 > 原栏目：🚀 安装部署
 > 标签：NotionNext、部署方案
-> 摘要：Vercel是一款国外的Serverless托管平台，对个人用户使用几乎免费，而且方便快捷，用Vercel托管你的Notion站点，无需再操心服务器的维护与资费问题。
+> 摘要：Vercel 是一个支持自动构建和托管的 Serverless 平台，个人免费额度足够日常建站使用。把 NotionNext 部署在 Vercel 上，不用自己买服务器，也不用操心运维和续费问题。
 
 ## 前言
 
-遵循此教程您将在[Vercel](https://tangly1024.com/article/vercel)上免费搭建一个[NotionNext](/user-guide/intro)博客。
+跟着这份指南走完三步，你就能在 [Vercel](https://tangly1024.com/article/vercel) 上免费搭起一个属于自己的 [NotionNext](/user-guide/intro) 站点。
 
-::: info 问题
-[NotionNext](/user-guide/intro)是一个开源站点系统，可以把你的 Notion 内容发布为博客、作品集、知识库、导航站或产品官网。
+::: info 说明
+[NotionNext](/user-guide/intro) 是一个开源建站系统，可以把你在 Notion 里写的内容直接变成博客、作品集、知识库、导航站或产品官网。
 
-Vercel是一个来自国外的在线脚本托管平台，对于个人使用，其免费版已经完全足够，因此您无需购买服务器即可搭建自己的网站。
+传统建站往往要先租服务器、配环境、续费维护；而 Vercel 这类“按需运行、免管服务器”的托管平台（也就是常说的 Serverless 平台），只需要你把代码关联上去，它就会自动完成打包和上线。对个人站点来说，它的免费套餐完全够用。
 :::
 
-站点效果预览→：[https://preview.tangly1024.com/](https://preview.tangly1024.com/) , 站点左下角图标点击可以体验主题切换：
+站点效果预览：[https://preview.tangly1024.com/](https://preview.tangly1024.com/) ，点击页面左下角的图标可以体验不同主题切换：
 
 ![image.png](/legacy/a83043dbc31d736e.png)
 
-想查看更多网站搭建效果，欢迎访问友情链接：[https://blog.tangly1024.com/links](https://blog.tangly1024.com/links)
+想看更多真实站长的搭建效果，也可以逛逛友情链接页：[https://blog.tangly1024.com/links](https://blog.tangly1024.com/links)
 
 
-### 部署步骤
+### 整体思路
 
-部署站点只需三步，分别是：
+整个部署过程只需要做三件事：
 
-1. 复制官方 Notion 模板
+1. 复制官方 Notion 数据模板，拿到属于你的页面 ID
+2. Fork（复刻）一份官方 GitHub 仓库到自己的账号下
+3. 在 Vercel 导入仓库、填上页面 ID 并触发部署
 
-1. Fork 官方 GitHub 仓库
-
-1. 在 Vercel 中一键部署
-
-部署文档已经过大量站长实践验证。若无法完成独立部署，先查看 [获取帮助](/user-guide/help/) 中的社区支持和付费协助说明。
+这套流程已经被大量站长实际跑通。如果中途卡住，可以先按文末的排查顺序核对，也可以到 [获取帮助](/user-guide/help/) 查看社区支持和协助说明。
 
 
-### 视频帮助
+### 视频参考
 
-**我录了一个1分38秒的简略视频**，演示了整个部署过程，最终以文档为主。
+我录了一个 1 分 38 秒的简短操作演示，方便你先对整体流程有个直观印象（具体细节仍以本文档为准）：
 
 <div class="legacy-video-embed">
   <iframe
@@ -71,37 +69,31 @@ Vercel是一个来自国外的在线脚本托管平台，对于个人使用，�
   </a>
 </div>
 
-## 一、创建您的Notion页面
+## 一、准备你的 Notion 页面
 
+站点需要一个数据源，下面我们先复制官方准备好的模板，并开启公开分享，让系统能读取到你的内容。
 
 ### 复制模板
 
-1. 请先注册登陆您的[Notion](https://www.notion.so/)账号。
+1. 注册并登录你的 [Notion](https://www.notion.so/) 账号。
 
-1. 点击下方链接，打开模板
-[Notion Blog](https://tanghh.notion.site/02ab3b8678004aa69e9e415905ef32a5)
+2. 打开官方模板页面：[Notion Blog](https://tanghh.notion.site/02ab3b8678004aa69e9e415905ef32a5)
 
-一个NotionNext搭建的博客
-
-1. 在右上角点击**Duplicate**复制模板，如图所示。点击后会将这个博客数据模板复制到您的笔记空间中。
+3. 点击页面右上角的 **Duplicate**，把这个博客模板复制到你自己的 Notion 空间里。
 ![点击右上角的Duplicate，将模板复制到您的笔记中](/legacy/b6b81e01d512a122.png)
 
 
-### 获取页面ID
+### 获取页面 ID
 
-1. 在Notion笔记中：在页面右上角的菜单栏中，依次点击**Share**→**Published**→**Share To Web，**开启页面分享，获取**共享链接**
-  - 如下图所示，点击右上角 **Share ，**在弹出窗口中点击 **Publish **→ **Share to web**  (点击展开截图)
+1. 回到你刚复制好的 Notion 页面，在右上角依次点击 **Share** → **Publish** → **Share to web**，开启页面公开访问并生成共享链接（可参考下方截图）：
 ![Untitled](/legacy/529223fa2a1ffd16.png)
 
-1. 复制**页面ID**
-页面ID在您的共享链接中、域名中间的一串**32位字母与数字**。
-  - 如下图所示：
+2. 从共享链接中复制**页面 ID**。页面 ID 是链接里那串**连续 32 位的字母和数字**：
 ![Untitled](/legacy/3be621dcdd736f88.png)
-  - 页面ID注意
 
-> **如何识别页面ID**
+> **如何识别页面 ID**
 >
-> 页面 ID 是 Notion 共享链接中那段**连续 32 位的字母和数字**。只复制这 32 位字符串即可，不要复制 `?v=`、`?pvs=` 以及它们后面的参数。
+> 页面 ID 是 Notion 共享链接中那段**连续 32 位的字母和数字**。只复制这 32 位字符串即可，不要带上 `?v=`、`?pvs=` 以及它们后面的参数。
 >
 > 示例一：
 >
@@ -119,112 +111,111 @@ Vercel是一个来自国外的在线脚本托管平台，对于个人使用，�
 >
 > `261c36d269a74acd97682af86d7bc9a0`
 
-请将您的**页面ID**记录下来，步骤三配置环境变量时会用到。
+先把这串**页面 ID**记在手边，第三步配置环境变量时会用到。
 
 
 ## 二、复制源代码
 
-::: tip 提示
-注意，请不要使用qq邮箱等国内邮箱，**尽量使用hotmail或gmail等国际邮箱**，否则下一步登陆vercel后会提示账号被封禁。
+::: tip 邮箱选择建议
+注册 GitHub 时尽量使用 Hotmail、Gmail 等国际邮箱。部分国内邮箱（如 QQ 邮箱）在后续关联登录 Vercel 时，容易触发风控提示账号被封禁。
 :::
 
-1. 请先注册并登陆[Github账号](https://github.com/)，
+1. 注册并登录 [GitHub 账号](https://github.com/)。
 
-1. 仅需点击下方链接，即可一键 **Fork（复刻）** 官方项目。
+2. 点击下方链接，把官方项目 **Fork（复刻）** 一份到你自己的 GitHub 仓库里（相当于在自己账号下留一份可独立部署和修改的代码副本）：
 [Fork NotionNext](https://github.com/notionnext-org/NotionNext/fork)
 
 
-## 三、Vercel部署
+## 三、在 Vercel 部署
 
 
 ### 准备账号
 
-注册登陆[Vercel](https://vercel.com/) ，这里推荐选择Github账号登录。
+打开 [Vercel](https://vercel.com/)，建议直接选择用刚刚的 GitHub 账号授权登录，这样后面导入仓库会顺畅很多。
 
 ![Untitled](/legacy/13e02f9b76e15fe6.png)
 
 <details>
-<summary>注册vercel账号可能遇到的问题</summary>
+<summary>注册 Vercel 账号可能遇到的问题</summary>
 
-若注册时提示 `Error:This user account is blocked.Contact support@vercel.com for more information.`
-这是由于 `Vercel` 不支持大部分国内邮箱。可以将 `github` 账号主邮箱改为 `Gmail` 邮箱。
-**但是**根据群友反应，将 `github` 账号主邮箱切换为 `Gmail` 以后，`Vercel` 又会提示需要使用手机号码验证。然而 `github` 并没有提供手机号码绑定的内容。
-综上，建议一开始注册 `github` 账号时就使用 `Gmail` 等国外邮箱进行注册。
-  1. 国内访问`Gmail`的方案：
-  - 直接使用 QQ 邮箱手机版，它提供 `Gmail` 的访问路线，可以直接注册并使用。使用 `Ghelper` 等浏览器插件访问。详情可以参考这篇文章：[玩转 Microsoft-Edge](https://github.com/Zfour/python_github_calendar_api/blob/master/posts/8c8df126)
-  1. 若是执着于当前`Github`账号，可以参考以下方案进行尝试:
-  - 完成了 `Gmail` 等国外邮箱的注册，打开 [github-&gt; 头像 -&gt;settings-&gt;Emails](https://github.com/settings/emails)&gt;Add email address, 并完成邮箱验证。在Add email address 下方的Primary email address 选项中将 `Gmail` 设置为主邮箱。
+若注册时提示 `Error:This user account is blocked.Contact support@vercel.com for more information.`，通常是因为 Vercel 对部分国内邮箱风控较严，可以把 GitHub 账号的主邮箱换成 `Gmail`。
+
+不过根据不少站长的反馈，在 GitHub 把主邮箱切到 `Gmail` 后，Vercel 有时会进一步要求手机号验证，而 GitHub 本身又没有绑国内手机号的入口。因此最省事的做法，是一开始就用 `Gmail` 等国际邮箱注册 GitHub。
+
+1. 如果需要访问 `Gmail`，可以参考这些方式：
+   - 使用手机版 QQ 邮箱内置的海外邮箱入口，或配合 `Ghelper` 等浏览器扩展访问，具体可参考：[玩转 Microsoft-Edge](https://github.com/Zfour/python_github_calendar_api/blob/master/posts/8c8df126)
+2. 如果你希望继续沿用现有的 GitHub 账号，可以尝试：
+   - 注册好 `Gmail` 等国际邮箱后，进入 [github -> 头像 -> settings -> Emails](https://github.com/settings/emails) > Add email address 完成邮箱验证，再在下方的 Primary email address 中将其设为主邮箱。
 
 </details>
 
 
 ### 导入代码
 
-1. 点击下方创建新项目
+1. 打开 Vercel 的新建项目页面：
 [New Project - Vercel](https://vercel.com/new)
 
-To deploy a new Project, import an existing Git Repository or get started with one of our Templates.
-
-1. 在代码仓库列表中选择导入**NotionNext**
+2. 在仓库列表里找到你刚刚 Fork 的 **NotionNext**，点击导入（Import）：
 ![2.点击导入您的NotionNext项目](/legacy/fe71592782250a93.png)
 ::: tip 提示
-注意：这里步骤放慢些，**不要急着**点击页面上的**Deploy**按钮，先看下方教程。
+到这一步先别急着点页面上的 **Deploy**，先把下面的环境变量填上再部署，能省去一次重复打包。
 :::
 
 
-### 配置页面ID并部署
+### 配置页面 ID 并部署
 
-1. 点击**Environment Variables**（环境变量），并添加一个属性名称为`**NOTION_PAGE_ID**`**，**值为步骤一获取的**页面ID**。
-例如，我的页面ID是：`02ab3b8678004aa69e9e415905ef32a5`，则配置如下：
+1. 展开 **Environment Variables**（环境变量，也就是在代码外部告诉程序要读取哪份数据），新增一条配置：名称填 `NOTION_PAGE_ID`，值填第一步拿到的**页面 ID**。
+例如页面 ID 是 `02ab3b8678004aa69e9e415905ef32a5`，填好后记得**点击右侧的 `Add` 按钮**确认添加：
 ![左侧填写 NOTION_PAGE_ID ， 右侧填写 页面ID的值](/legacy/1b6bad1ad0dee297.png)
-填写后要**点击右边的****`Add`****按钮**确认添加
 
-1. 点击`Deploy`按钮，静候两分钟等待部署。
+2. 点击 `Deploy` 按钮，等待大约两分钟让 Vercel 完成自动构建和上线。
 ![1.点击Deploy进行自动部署](/legacy/9a881298d4a9b142.png)
 
 ### 可选：开启 Fluid Compute
 
-NotionNext 默认兼容未开启 Fluid Compute 的 Vercel Hobby 项目，部署时无需为此更改设置。若希望 Vercel Functions 复用运行实例、改善冷启动并提升并发处理能力，可在项目的 **Settings → Functions → Fluid Compute** 中开启，然后重新部署使设置生效；也可在 `vercel.json` 显式设置 `"fluid": true`，将选择随仓库配置。两种方式选其一即可。
+平时服务端函数每次收到请求都可能需要重新唤醒，如果希望提升响应和并发体验，Vercel 提供了 **Fluid Compute** 模式来复用运行实例、减少冷启动等待。
 
-Fluid Compute 是可选的性能优化，不是 NotionNext 的部署前提。不开启时，Hobby 旧计算模式的函数时长上限为 60 秒；NotionNext 的缓存维护函数兼容此限制，`/api/revalidate` 每批运行约 45 秒后通过 HTTP 202 和 `remainingPaths` 续传。开启后 Hobby 函数时长上限为 300 秒，Fluid Compute 可优化函数实例复用与并发，但 NotionNext 仍采用较短批次预算以便及时返回续传结果。其他套餐的限制请以 Vercel 当前方案文档为准：[Functions 最大执行时间](https://vercel.com/docs/functions/limitations#max-duration)、[Fluid Compute](https://vercel.com/docs/fluid-compute)。
+NotionNext 默认兼容未开启 Fluid Compute 的 Vercel Hobby 项目，部署时不用为此改动任何设置。如果你想开启，可以在项目的 **Settings → Functions → Fluid Compute** 中打开开关后重新部署；也可以直接在 `vercel.json` 中显式加上 `"fluid": true`，把这项选择写进仓库配置。两种方式选其一即可。
+
+Fluid Compute 只是可选的性能优化，并不是部署的前提。不开启时，Hobby 旧计算模式的函数时长上限为 60 秒；NotionNext 的缓存维护函数已针对这个限制做了拆分，`/api/revalidate` 每批运行约 45 秒后就会通过 HTTP 202 和 `remainingPaths` 续传。开启后 Hobby 函数时长上限提升至 300 秒，可进一步改善实例复用与并发，但 NotionNext 仍会按较短批次返回，以便及时续传。其他套餐的具体限制以 Vercel 官方文档为准：[Functions 最大执行时间](https://vercel.com/docs/functions/limitations#max-duration)、[Fluid Compute](https://vercel.com/docs/fluid-compute)。
 
 
-## 四、完成🎉🎉🎉
+## 四、完成部署 🎉
 
-1. 在部署完成页面，点击`Go to Dashboard`访问控制台
+1. 构建完成后，点击页面上的 `Go to Dashboard` 进入项目控制台。
 ![Untitled](/legacy/78f86a1a1c05b5c3.png)
 
-1. 在控制台右上角的`Visit`按钮访问您的站点。或在DOMAINS中获取您的网站地址
+2. 点击控制台右上角的 `Visit` 按钮就能打开你的网站，也可以在 `DOMAINS` 区域查看和复制访问域名。
 ![2.在Vercel控制台中找到访问地址](/legacy/0cde1f7486038757.png)
 
 
-## 注意事项
+## 常见踩坑与排查顺序
 
-::: tip 提示
-NotionNext会实时抓取Notion笔记内容
-(由于缓存和网络延迟，最多刷新两次页面即可看到同步结果)。
+::: tip 关于内容同步延迟
+NotionNext 会读取你的 Notion 笔记内容，受缓存和网络刷新节奏影响，有时修改后需要刷新一两次页面才能看到最新结果。
 :::
 
-::: warning 注意
-**若您的站点始终无法同步笔记的数据**，请再次检查上面的步骤，或者干脆重来一遍：
-1. 在Notion中检查您的`NOTION_PAGE_ID` 格式是否正确、并已开起页面分享。
-2. Vercel后台环境变量中`NOTION_PAGE_ID`是否配置，并重新配置后尝试`Redeploy`。
-如何检查Vercel后台环境变量配置：
+如果部署完打开网站却一直看不到自己的 Notion 内容，按下面顺序排查通常能定位原因：
+
+1. **检查 Notion 分享状态与 ID 格式**：回到 Notion 页面，确认已经开启 **Share to web**，并且复制的 `NOTION_PAGE_ID` 是纯粹的 32 位字母数字，没有多带 `?v=` 等后缀参数。
+2. **检查 Vercel 环境变量是否保存并生效**：在 Vercel 后台确认 `NOTION_PAGE_ID` 已经真正添加到列表中（点了 `Add`），修改或补填后需要手动点一次 `Redeploy` 重新部署才会生效。
+
+查看 Vercel 环境变量配置位置：
 ![Untitled](/legacy/27a7df016686481d.png)
-如何重新部署
+
+手动触发重新部署的位置：
 ![Untitled](/legacy/1f4cae5794779d16.png)
-:::
 
 
-## 自定义您的站点
+## 下一步：自定义你的站点
 
-到这里，您已拥有了自己的独立博客，站点的一切内容：标题、描述、头像、菜单栏等所有配置都可随心所欲地定制。
+走到这里，你已经拥有了一个可以公开访问的独立站点。接下来可以把标题、头像、菜单、主题和各种功能按自己的习惯调整一遍。
 
-接下来，请访问下方的《**NotionNext 操作手册**》获取更多站点配置的帮助！
+请继续阅读《**NotionNext 操作手册**》了解更多配置方式：
 
 [NotionNext-快速免费搭建网站 | NotionNext文档](/user-guide/intro)
 
-无需服务器、即使是小白也能几分钟搭建自己的独立博客站～如果你在使用Notion这款神级笔记本的话，不妨来试试顺手建个网站🤣🤣🤣，这是一款基于NotionAPI的博客系统。
+不用租服务器，几分钟就能把 Notion 笔记变成一个正经可访问的个人网站。如果你本来就习惯在 Notion 里记东西，不妨顺手搭起来试试。
 
 ## 原文链接
 

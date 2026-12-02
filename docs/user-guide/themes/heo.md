@@ -16,24 +16,26 @@
 
 ## 主题说明
 
-此主题参考[张洪大佬](https://blog.zhheo.com/)设计开发的[Acrylic-Promote](https://acrylic.zhheo.com/)主题，相似度极高，但很多细节上并非100%复刻，不足之处，日后改进。
+HEO 是 NotionNext 里非常热门的一款卡片风博客主题，设计上参考了[张洪大佬](https://blog.zhheo.com/)的 [Acrylic-Promote](https://acrylic.zhheo.com/) 主题（整体相似度很高，部分细节做了适配取舍，后续也会持续打磨）。
+
+**适用场景与选型建议**：如果你的文章数量较多、分类和标签体系比较完整，希望首页一打开就有饱满的视觉层次（顶部通知、双栏首屏、分类横幅、个人名片和公告），选 HEO 会很顺手；如果更偏好极简留白或纯粹的文字阅读体验，可以再对比看看 Magzine 或其他轻量主题。
 
 ![Untitled](/legacy/6a61730d8b966617.png)
 
 
 ## 使用主题
 
-将代码版本更新到4.0以后
+先把代码版本更新到 4.0 及以上，然后将默认主题设置为 `HEO`。
 
-将您的默认主题设置为HEO，相关的所有配置都可以在[ /themes/heo/config.js ](https://github.com/notionnext-org/NotionNext/blob/main/themes/heo/config.js)文件中找到。接下来我会介绍这个主题的功能区。
+这个主题的所有专属配置都在 [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/main/themes/heo/config.js) 文件里。从上往下看，首页主要分为下面这 6 个功能区，你可以对照截图按需调整：
 
 ![Untitled](/legacy/c18a66ba4b1525db.png)
 
 ## HEO 主题调色
 
-HEO 主题开始支持语义化颜色配置。早期主题中大量使用 Tailwind CSS 固定色名，是为了快速开发；现在可以优先通过 `HEO_COLOR_*` 配置项调整主题色，避免直接修改组件里的 className。
+早期主题为了开发快，在代码里写死了不少固定颜色；想换个主色调，往往得去源码里一个个翻样式类名。现在 HEO 把常见部位的颜色抽成了“语义化颜色配置”——也就是按“主按钮”“页面背景”“卡片背景”这类用途来命名，你只要改对应的 `HEO_COLOR_*` 色值，就能整站统一换肤。
 
-这些配置可以写在 Notion Config、环境变量或 `themes/heo/config.js` 中。Notion Config 优先级更高，适合站长在线调整。
+这些配置可以写在 Notion Config、环境变量或 `themes/heo/config.js` 中。其中 Notion Config 的优先级最高，适合站长随时在线微调。
 
 | 配置项 | 默认值 | 影响范围 |
 | --- | --- | --- |
@@ -89,27 +91,34 @@ HEO_NOTICE_BAR: [
 ],
 ```
 
-请将示例中的 `url` 替换为自己的页面地址。通知内容填写在 `title` 中；不填写 `url` 时，点击通知会在弹层中展示完整的 `title`。
+请把示例中的 `url` 换成你自己的页面地址。通知文字写在 `title` 里；如果某条通知没有填 `url`，访客点击后会弹出一个浮层来展示完整的 `title` 内容。
 
-在 Notion Config 表中，`HEO_NOTICE_BAR_INTERVAL` 的值可直接填写 `5000`；`HEO_NOTICE_BAR` 的值需要填写使用双引号的合法 JSON 数组，不包含配置键、注释或尾逗号。具体格式见[如何配置站点](../config-site.md)。
+如果习惯直接在 Notion Config 表里改，可以把 `HEO_NOTICE_BAR_INTERVAL` 的值直接填成 `5000`；`HEO_NOTICE_BAR` 则需要填成使用双引号的合法 JSON 数组（里面不要带配置键名、注释或尾逗号）。具体填法可参考[如何配置站点](../config-site.md)。
 
 显示与交互规则：
 
-- 手机端（视口宽度小于 `720px`）：标题单行显示，过长时以省略号截断。
-- 桌面端：保留原有的居中显示和纵向切换动画。
-- 配置了 `url`：点击通知在新标签页打开链接，可在目标页面查看详细内容。
-- 未配置 `url`：点击通知打开全文弹层，可使用关闭按钮或 `Escape` 键关闭。弹层打开时暂停轮播，关闭后等待一个完整间隔再切换。
-- 只有一条通知时不自动切换；通知数组为空时隐藏整个通知栏。
+- 手机端（视口宽度小于 `720px`）：标题单行显示，超出部分用省略号截断。
+- 桌面端：保留原有的居中展示与纵向轮播切换动画。
+- 配置了 `url`：点击通知会在新标签页打开目标链接。
+- 未配置 `url`：点击通知会弹出全文浮层，点关闭按钮或按 `Escape` 键都能关掉；浮层打开期间轮播会暂停，关掉后等一个完整间隔再继续切。
+- 只有一条通知时不会自动轮播；如果数组设为 `[]`，整个通知栏会自动隐藏。
 
-`HEO_NOTICE_BAR_INTERVAL` 接受数字或数字字符串。非正数、非有限数、非数字以及大于 `2147483647` 的值会回退到 `3000` 毫秒；`0` 不表示停止轮播。
+`HEO_NOTICE_BAR_INTERVAL` 支持填入数字或数字字符串。如果填了 `0`、负数、非数字或者大于 `2147483647` 的值，都会自动回退到默认的 `3000` 毫秒；注意 `0` 并不代表停止轮播。
+
+::: tip 常见踩坑与排查顺序
+如果改完 `HEO_NOTICE_BAR` 后页面没有变化或构建报错，通常按这个顺序检查：
+1. 在 Notion Config 里填写时，是否误用了单引号或保留了末尾多余的逗号（标准 JSON 必须用双引号且不能有尾逗号）。
+2. 是否只配了一条通知却在等它轮播（单条通知默认静止显示）。
+:::
 
 
 ## 2. 英雄区
 
+在网页设计里，首屏最显眼的那一大块视觉焦点通常叫“英雄区（Hero）”。HEO 把这里拆成了左右两栏：左边放个人/站点主视觉和快捷入口，右边放置顶与推荐文章。
 
 ### 英雄区左侧
 
-1. **左上角的卡牌**点击是随机跳转到一篇文章，此功能无法修改配置，但是可以在源代码[themes/heo/components/Hero.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/components/Hero.js#L58)中看到。
+1. **左上角的卡牌**点击后会随机跳转到站内的一篇文章。这个跳转逻辑没有抽成配置项，如果想改交互，可以在源码 [themes/heo/components/Hero.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/components/Hero.js#L58) 中看到：
 ```JavaScript
 // 跳转到任意文章
   function handleClickBanner() {
@@ -119,7 +128,7 @@ HEO_NOTICE_BAR: [
   }
 ```
 
-1. **左上卡牌大标题** [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L12C1-L15C34)
+2. **左上卡牌大标题**可以在 [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L12C1-L15C34) 里修改：
 ![Untitled](/legacy/9db05c53471e735b.png)
 ```JavaScript
 // 英雄区(首页顶部大卡)
@@ -128,7 +137,7 @@ HERO_TITLE_2: '与思维认知',
 HERO_TITLE_3: 'TANGLY1024.COM',
 ```
 
-1. **左上角卡牌背景滚动图**，会循环展示一些技能的图标，可以在 [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L38)中配置
+3. **左上角卡牌背景滚动图**会循环滚动展示一组技能或工具图标，可以在 [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L38) 中替换成你常用的技能图标：
 <details>
 <summary>展开相关代码</summary>
 
@@ -198,7 +207,7 @@ HERO_TITLE_3: 'TANGLY1024.COM',
 
 ![Untitled](/legacy/447da302a4673a35.png)
 
-1. **左下角三个导航标签**，点击跳到特定页面，可以在 [themes/heo/configs.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L20-L23) 中配置
+4. **左下角三个导航标签**用来跳到特定页面，可以在 [themes/heo/configs.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L20-L23) 中修改：
 ![Untitled](/legacy/e35b224d4c228111.png)
 ```JavaScript
 // 英雄区显示三个置顶分类
@@ -206,14 +215,13 @@ HERO_CATEGORY_1: { title: '必看精选', url: '/tag/必看精选' },
 HERO_CATEGORY_2: { title: '热门文章', url: '/tag/热门文章' },
 HERO_CATEGORY_3: { title: '实用教程', url: '/tag/实用教程' },
 ```
-目前这个三个卡牌，默认跳到的是三个**标签归档页**。
-什么是标签归档？例如 `/tag/必看精选` 这个链接，展示的是所有标签中包含`必看精选`的文章：
+这三个按钮默认跳到的是**标签归档页**——也就是说，系统会自动把所有打了同一个标签的文章聚在一起。比如访问 `/tag/必看精选`，就会展示所有包含 `必看精选` 标签的文章：
 ![Untitled](/legacy/a6d453ad6ab998d3.png)
-一篇文章可以打多个标签，然后通过访问` /tag/[标签]` 的方式，快速浏览一组包含了同一标签的文章，例如您希望某片文章出现在  `/tag/必看精选` 这个链接 这个链接下，只要给这篇文章打上必看精选的`标签(tag)`即可。
+一篇文章在 Notion 里可以同时打多个标签。所以只要给某篇文章加上 `必看精选` 标签，它就会自动出现在 `/tag/必看精选` 这个聚合页里：
 ![Untitled](/legacy/9907a9bffcfe3c0c.png)
 
 ### 英雄区右侧
-显示置顶文章的标题文字，以及跳转链接， 配置方式 [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L16-L18)
+右侧顶部展示置顶横幅文案与跳转链接，配置位于 [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L16-L18)：
 ![Untitled](/legacy/965acb63a2b281e2.png)
 ```JavaScript
 HERO_TITLE_4: '新版上线',
@@ -222,8 +230,7 @@ HERO_TITLE_LINK: 'https://tangly1024.com',
 ```
 
 #### 推荐置顶文章
-点击更多推荐后，可以看到6篇被推荐制定的文章，只有被打了“推荐”标签的文章会在此置顶。
-相关配置请查看 themes/heo/config.js
+点击“更多推荐”后，这里最多会展示 6 篇置顶文章。默认只抓取带有“推荐”标签的内容，如果你不想手动打标签，把下面的配置留空 `''`，它就会自动按最近更新的文章来补齐。相关配置在 `themes/heo/config.js` 中：
 ```JavaScript
 // 英雄区右侧推荐文章标签, 例如 [推荐] , 最多六篇文章; 若留空白''，则直接推荐最近更新文章
 HERO_RECOMMEND_POST_TAG: '推荐',
@@ -232,14 +239,14 @@ HERO_RECOMMEND_POST_TAG: '推荐',
 
 ## 3. 文章列表区
 ![Untitled](/legacy/049f0c2a0fcb13e9.png)
-  1. **文章分类**横幅
+1. **文章分类横幅**
 ![Untitled](/legacy/70e274e962db7a32.png)
-这里显示您Notion中的所有文章分类，每篇文章可打多个标签，但只能归属于一个分类。
-您可以直接在分类栏中输入分类名字，按下回车键即可创建。
+这里列出你 Notion 数据库里的所有文章分类。和标签不同，一篇文章可以打多个标签，但只能归属一个主分类；在 Notion 的分类栏里直接输入新名字按回车就能新建分类：
 ![Untitled](/legacy/ca196d12d53b0565.png)
 https://notion.so/signed/https%3A%2F%2Fs3-us-west-2.amazonaws.com%2Fsecure.notion-static.com%2F4ff9b53a-b204-4696-8d8c-b4c01bc05e50%2FUntitled.mp4?table=block&id=74bfbeea-9fb8-4208-9399-4b7034d14741
-  1. 个人资料卡牌**欢迎语**
-此处的文字点击会发生变化，在 [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L26-L34) 中配置
+
+2. **个人资料卡牌欢迎语**
+点击卡片上的欢迎语时会循环切换文案，配置在 [themes/heo/config.js](https://github.com/notionnext-org/NotionNext/blob/b9f52f386c1a7110a15ba5bf005c8eccb190b1f3/themes/heo/config.js#L26-L34)：
 ![Untitled](/legacy/9221764faff2cd6d.png)
 ```JavaScript
 INFOCARD_GREETINGS: [
@@ -252,27 +259,27 @@ INFOCARD_GREETINGS: [
     '🧱 团队小组发动机'
   ],
 ```
-`HEO_INFO_CARD_AVATAR_BLUR` 用于控制文章详情页右侧信息卡头像样式。默认值为 `true`，保留原有的大尺寸模糊装饰头像；设置为 `false` 时，文章页头像会与首页信息卡保持一致，显示为普通小头像。
+`HEO_INFO_CARD_AVATAR_BLUR` 用于控制文章详情页右侧信息卡的头像样式。默认值为 `true`，保留原有的大尺寸模糊装饰头像；设为 `false` 时，文章页头像会与首页信息卡保持一致，显示为普通小头像。
 
-`CONTACT_ORCID` 用于控制 HEO 信息卡中的 ORCID 按钮。填写完整的 ORCID 主页 URL 后，按钮会与现有 GitHub 等社交按钮一起显示；留空时不会渲染。
+`CONTACT_ORCID` 用于控制 HEO 信息卡中的 ORCID 按钮。填入完整的 ORCID 主页 URL 后，按钮会和现有的 GitHub 等社交按钮并排显示；留空则不渲染。
 
-`HEO_INFO_CARD_ICON_ORCID` 用于覆盖该按钮的 Font Awesome 图标类名，默认值为 `fab fa-orcid`。通常无需修改；如需自定义，可在 Notion Config 中设置同名键，或直接修改 `themes/heo/config.js`。
+`HEO_INFO_CARD_ICON_ORCID` 可用于覆盖该按钮的 Font Awesome 图标类名，默认值为 `fab fa-orcid`。通常不需要改；如需自定义，可以在 Notion Config 中设置同名键，或直接修改 `themes/heo/config.js`。
 
-`CONTACT_CSDN` 和 `CONTACT_JUEJIN` 分别用于控制 HEO 信息卡中的 CSDN、稀土掘金按钮。填写对应个人主页的完整 URL 后显示，留空时不会渲染。
+`CONTACT_CSDN` 和 `CONTACT_JUEJIN` 分别对应 HEO 信息卡中的 CSDN、稀土掘金按钮，填入对应个人主页的完整 URL 后就会显示，留空时不会渲染。
 
-`HEO_INFO_CARD_ICON_CSDN` 和 `HEO_INFO_CARD_ICON_JUEJIN` 可分别覆盖两个按钮的图标类名，默认值为 `fab fa-csdn` 和 `fab fa-juejin`。
+`HEO_INFO_CARD_ICON_CSDN` 和 `HEO_INFO_CARD_ICON_JUEJIN` 可分别覆盖这两个按钮的图标类名，默认值为 `fab fa-csdn` 和 `fab fa-juejin`。
 
+卡片下方的作者名称（示例中的 Tangly）统一在 `blog.config.js` 中配置。
 
-下方的 Tangly是显示作者名字，在blog.config.js中配置
-  1. **公告栏**， 卡牌中间的文字是公告内容
+3. **公告栏**
 ![Untitled](/legacy/ad1cf348d91ede21.png)
-公告内容是您Notion模板中类型为`Notice`的文章内容。
+卡片中间展示的文字会直接读取你 Notion 数据库中类型为 `Notice` 的文章内容：
 ![Untitled](/legacy/03a6ffb7ae428bd9.png)
 
 ### 移动端-英雄区
-在移动端英雄区被精减，默认显示如下：
-左侧是两个标签，默认是必看精选和热门文章，第三个标签被隐藏。
-右侧默认显示打了《推荐》标签的六篇文章
+在手机端屏幕较窄时，英雄区会自动做精简适配：
+- 左侧只保留前两个导航标签（默认是“必看精选”和“热门文章”），第三个标签自动隐藏。
+- 右侧默认展示带有“推荐”标签的 6 篇文章。
 ![Untitled](/legacy/ff98ba4d842a3d0d.png)
 
 ## 原文链接

@@ -8,7 +8,7 @@
 
 ## 简介
 
-单页着陆与分区滚动叙述。
+单页着陆与分区滚动叙述。所谓“单页着陆（Landing Page）”，就是把产品卖点、核心功能、视频演示和用户评价全部浓缩在同一个页面里，访客不用在多层菜单间来回跳转，顺着屏幕往下滑就能看完整套介绍。
 
 ## 主题特性
 
@@ -17,11 +17,15 @@
 - **配置前缀**：`LANDING_*`（共 **66** 项，见下方配置表）
 - **在线预览**：[preview.tangly1024.com/?theme=landing](https://preview.tangly1024.com/?theme=landing)
 
-## 适用场景
+## 适用场景与选型判断
 
-单页着陆分区
+如果你的主要诉求是做一个**产品官网、开源项目主页、活动推广页或个人服务介绍页**，希望访客一进来就看到清晰的行动按钮（CTA）和分块卖点，选 `landing` 会非常直接。
+
+如果你的内容重心是持续更新的**长篇博客文章或专栏归档**，建议优先看 HEO 或 Magzine 这类以文章列表和分类为主的主题。
 
 ## 启用方式
+
+下面三种方式任选其一即可（优先级从上到下依次递减）：
 
 1. Notion Config 表：`THEME` = `landing`
 2. 环境变量：`NEXT_PUBLIC_THEME=landing`
@@ -29,12 +33,11 @@
 
 ## 配置说明
 
-配置文件：[`themes/landing/config.js`](https://github.com/notionnext-org/NotionNext/blob/main/themes/landing/config.js)  
-也可在 **Notion Config** 表中填写同名键（对象/数组用 JSON）。
+配置文件位于 [`themes/landing/config.js`](https://github.com/notionnext-org/NotionNext/blob/main/themes/landing/config.js)，你也可以在 **Notion Config** 表中填写同名键来在线修改（遇到对象或数组结构时，记得改写成标准 JSON 格式）。
 
 ### Landing 主题调色
 
-Landing 主题可通过 `LANDING_COLOR_PRIMARY` 调整强调色：
+如果默认的红色系强调色和你的品牌色不搭，可以通过 `LANDING_COLOR_PRIMARY` 一键替换：
 
 ```js
 LANDING_COLOR_PRIMARY: '#ef4444'

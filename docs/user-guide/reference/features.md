@@ -1,8 +1,14 @@
 # 全站功能与配置索引（4.11.0）
 
-配置源文件：`blog.config.js` 聚合 `conf/*.config.js`。环境变量多为 `NEXT_PUBLIC_<键名>`（服务端专用键无此前缀，见各文件注释）。
+这页是 NotionNext 的“全站配置字典”，不用从头背到尾——平时想开哪项功能（比如换主题、接评论、加统计或调构建速度），按目录定位到对应键名即可。
+
+站点配置由 `blog.config.js` 统一聚合 `conf/*.config.js`。如果要在 Vercel 后台通过环境变量覆盖，通常在键名前加上 `NEXT_PUBLIC_` 变成 `NEXT_PUBLIC_<键名>`（只有服务端内部读取的敏感键不需要此前缀，具体以各配置文件注释为准）。
+
+> 提示：如果某项配置改完没按预期生效，先按优先级从高到低排查：**Notion Config 表 ＞ 环境变量 ＞ 本地配置文件默认值**。
 
 ## 站点基础（blog.config.js）
+
+这组参数管的是整个网站的门面和基础行为。其中 `NEXT_REVALIDATE_SECOND` 控制的是页面的缓存刷新间隔（即 Next.js 的 ISR 增量静态再生时间：页面生成后先缓存多久，超时后再回 Notion 拉一次新内容），调大一些能明显节省 Vercel 的请求额度。
 
 | 键 / 变量 | 说明 |
 | --- | --- |
@@ -63,7 +69,7 @@
 
 ## 评论（conf/comment.config.js）
 
-可同时启用多个，评论区 Tab 切换。详见 [comments/overview.md](../comments/overview.md)。
+评论系统支持同时挂载多个插件，访客可以在评论区通过 Tab 切换。详见 [comments/overview.md](../comments/overview.md)。
 
 | 系列键前缀 | 插件 |
 | --- | --- |
@@ -163,11 +169,11 @@
 
 ## 性能（conf/performance.config.js）
 
-懒加载、预取、Web Vitals、压缩等；生产环境一般由 Next/Vercel 与 `ENABLE_CACHE` 协同。
+这一组控制懒加载、资源预取、Web Vitals 监测和压缩等优化项；在线上环境里，通常由 Next.js / Vercel 托管机制与 `ENABLE_CACHE` 协同发挥作用。
 
 ### 构建 / 导出专用环境变量
 
-仅 `yarn build`、`yarn export`（`BUILD_MODE` / `EXPORT`）时生效，完整说明见 **[部署 · 构建性能调优](../deploy/build-tuning.md)**：
+如果你的文章数量较多、构建时偶尔遇到请求限流或打包超时，可以调节下面这组仅在 `yarn build`、`yarn export`（`BUILD_MODE` / `EXPORT`）时生效的参数，完整调优思路见 **[部署 · 构建性能调优](../deploy/build-tuning.md)**：
 
 | 环境变量 | 默认 | 说明 |
 | --- | --- | --- |
@@ -208,7 +214,7 @@
 
 ## 主题专属配置
 
-各主题 `themes/<id>/config.js` 中的 `THEME_*` 键，**仅在该主题生效**。全表见 [themes/THEMES_CATALOG.md](../themes/THEMES_CATALOG.md)。
+上面列出的是全站通用的开关；此外，每个主题在自己的 `themes/<id>/config.js` 里还带有一批 `THEME_*` 专属键，**只在当前选中的主题下生效**。全部主题与对应文档入口见 [themes/THEMES_CATALOG.md](../themes/THEMES_CATALOG.md)。
 
 ## 在线预览
 
