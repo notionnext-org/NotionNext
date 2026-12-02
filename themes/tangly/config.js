@@ -23,8 +23,11 @@ const CONFIG = {
   TANGLY_POSTER_LAB_DESC:
     '每一篇都是一次真实的尝试，成了就写方法，没成就写教训。',
 
-  // 第 4 屏：最近的思考
+  // 第 4 屏：最近的思考（实时读取博客 RSS）
+  TANGLY_POSTER_WRITING_KICKER: '03 / WRITING · 来自博客',
   TANGLY_POSTER_WRITING_TITLE: '最近的思考',
+  TANGLY_POSTER_BLOG_RSS: 'https://blog.tangly1024.com/rss/feed.xml',
+  TANGLY_POSTER_BLOG_URL: 'https://blog.tangly1024.com',
 
   // 第 5 屏：收尾与过往一行
   TANGLY_POSTER_OUTRO_TITLE: '一起把实验做下去。',

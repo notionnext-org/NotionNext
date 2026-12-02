@@ -37,6 +37,65 @@ const parseQuestion = raw => {
   return { question, note }
 }
 
+const parseRssDate = raw => {
+  if (!raw) return '近期'
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return '近期'
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+
+const stripHtmlSummary = (raw, maxLen = 120) => {
+  if (!raw) return ''
+  const plain = String(raw)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (plain.length <= maxLen) return plain
+  return `${plain.slice(0, maxLen)}…`
+}
+
+const parseRssItems = (xmlText, blogBaseUrl) => {
+  const doc = new DOMParser().parseFromString(xmlText, 'text/xml')
+  const items = Array.from(doc.querySelectorAll('item')).slice(0, 6)
+  const base = String(blogBaseUrl || 'https://blog.tangly1024.com').replace(
+    /\/$/,
+    ''
+  )
+
+  return items
+    .map((item, idx) => {
+      const title = item.querySelector('title')?.textContent?.trim() || ''
+      let link = item.querySelector('link')?.textContent?.trim() || ''
+      if (link.startsWith('/')) link = `${base}${link}`
+      const pubDate = parseRssDate(
+        item.querySelector('pubDate')?.textContent?.trim()
+      )
+      const descRaw =
+        item.querySelector('description')?.textContent ||
+        item.getElementsByTagName('content:encoded')[0]?.textContent ||
+        item.getElementsByTagNameNS(
+          'http://purl.org/rss/1.0/modules/content/',
+          'encoded'
+        )[0]?.textContent ||
+        ''
+      const summary = stripHtmlSummary(descRaw, 120)
+      return {
+        id: link || `rss-${idx}`,
+        title,
+        link: link || base,
+        pubDate,
+        summary
+      }
+    })
+    .filter(item => Boolean(item.title))
+}
+
 const FALLBACK_GRADIENTS = [
   'radial-gradient(circle at 20% 25%, rgba(255,90,31,0.38), transparent 60%), linear-gradient(135deg, #161217 0%, #0b0b10 100%)',
   'radial-gradient(circle at 80% 30%, rgba(15,181,166,0.34), transparent 60%), linear-gradient(135deg, #0d1619 0%, #090a0f 100%)',
@@ -149,13 +208,46 @@ const LayoutIndex = props => {
   const trackRef = useRef(null)
 
   const posts = props?.posts || []
-  const postCount = props?.postCount ?? posts.length
   const labPosts = posts.slice(0, 6)
-  const thinkingPosts =
-    posts.length > 6 ? posts.slice(6, 12) : posts.slice(0, 6)
+  const [blogPosts, setBlogPosts] = useState(null)
+  const rssUrl = c('TANGLY_POSTER_BLOG_RSS')
+  const blogUrl = c('TANGLY_POSTER_BLOG_URL')
   const questions = splitItems('TANGLY_POSTER_QUESTIONS')
     .map(parseQuestion)
     .slice(0, 3)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !rssUrl) {
+      setBlogPosts([])
+      return
+    }
+    let active = true
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 6000)
+
+    fetch(rssUrl, { signal: controller.signal })
+      .then(res => {
+        if (!res.ok) throw new Error(`RSS ${res.status}`)
+        return res.text()
+      })
+      .then(xml => {
+        if (!active) return
+        const parsed = parseRssItems(xml, blogUrl)
+        setBlogPosts(parsed)
+      })
+      .catch(() => {
+        if (active) setBlogPosts([])
+      })
+      .finally(() => {
+        window.clearTimeout(timer)
+      })
+
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [rssUrl, blogUrl])
 
   const rawEmail = siteConfig('CONTACT_EMAIL')
   const contactHref = rawEmail
@@ -283,26 +375,8 @@ const LayoutIndex = props => {
         }
       }
 
-      // 第 4 屏：思考行依次淡入（仅桌面端）
+      // 第 5 屏：收尾大字揭示（仅桌面端）
       if (!isMobile && ScrollTrigger) {
-        const rows = gsap.utils.toArray('.tangly-w-row')
-        if (rows.length > 0) {
-          gsap.set(rows, { opacity: 0, y: 24 })
-          ScrollTrigger.batch(rows, {
-            start: 'top 88%',
-            onEnter: batch =>
-              gsap.to(batch, {
-                opacity: 1,
-                y: 0,
-                stagger: 0.08,
-                duration: 0.65,
-                ease: 'power3.out'
-              }),
-            once: true
-          })
-        }
-
-        // 第 5 屏：收尾大字揭示（仅桌面端）
         const outroChars = gsap.utils.toArray('.tangly-p-outro .tangly-char')
         if (outroChars.length > 0) {
           gsap.from(outroChars, {
@@ -474,44 +548,58 @@ const LayoutIndex = props => {
         </div>
       </section>
 
-      {/* 第 4 屏：最近的思考（大字清单 + 悬停摘要展开） */}
+      {/* 第 4 屏：最近的思考（实时读取博客 RSS） */}
       <section id='writing' className='tangly-p-writing'>
         <div className='tangly-p-container'>
           <div className='mb-10 flex flex-wrap items-end justify-between gap-4'>
             <div>
               <div className='tangly-p-kicker'>
                 <span className='tangly-p-kicker-dot' aria-hidden='true' />
-                <span>03 / WRITING</span>
+                <span>{c('TANGLY_POSTER_WRITING_KICKER')}</span>
               </div>
               <h2 className='tangly-serif mt-3 text-3xl font-bold tracking-tight sm:text-5xl'>
                 {c('TANGLY_POSTER_WRITING_TITLE')}
               </h2>
             </div>
             <SmartLink
-              href='/archive'
+              href={blogUrl}
+              target='_blank'
+              rel='noreferrer'
               className='tangly-mono text-xs tracking-wider text-[#9a968d] transition hover:text-[#ff5a1f]'
             >
-              查看全部 {postCount} 篇 →
+              去博客看全部 ↗
             </SmartLink>
           </div>
 
           <div>
-            {thinkingPosts.length > 0 ? (
-              thinkingPosts.map(post => (
+            {blogPosts === null ? (
+              [0, 1, 2].map(idx => (
+                <div key={`skel-${idx}`} className='tangly-w-row'>
+                  <div className='flex flex-col gap-3 md:flex-row md:items-center md:gap-8'>
+                    <div className='tangly-w-skeleton w-24 shrink-0' />
+                    <div className='tangly-w-skeleton w-full max-w-xl' />
+                  </div>
+                </div>
+              ))
+            ) : blogPosts.length > 0 ? (
+              blogPosts.map((post, idx) => (
                 <SmartLink
-                  key={post.id || post.slug || post.title}
-                  href={getPostHref(post)}
-                  className='tangly-w-row group'
+                  key={post.id}
+                  href={post.link}
+                  target='_blank'
+                  rel='noreferrer'
+                  style={{ animationDelay: `${idx * 70}ms` }}
+                  className='tangly-w-row tangly-w-row-in group'
                 >
                   <div className='flex items-baseline justify-between gap-6'>
                     <div className='min-w-0 flex-1'>
                       <div className='flex flex-col gap-2 md:flex-row md:items-baseline md:gap-8'>
                         <span className='tangly-mono tangly-p-muted w-28 shrink-0 text-xs'>
-                          {post?.publishDay || post?.lastEditedDay || '近期'}
+                          {post.pubDate}
                         </span>
                         <div className='min-w-0 flex-1'>
-                          <h3 className='tangly-w-title'>{post?.title}</h3>
-                          {post?.summary && (
+                          <h3 className='tangly-w-title'>{post.title}</h3>
+                          {post.summary && (
                             <p className='tangly-w-summary line-clamp-2 max-w-3xl'>
                               {post.summary}
                             </p>
@@ -529,7 +617,24 @@ const LayoutIndex = props => {
                 </SmartLink>
               ))
             ) : (
-              <EmptyState title='暂无思考文章' />
+              <SmartLink
+                href={blogUrl}
+                target='_blank'
+                rel='noreferrer'
+                className='tangly-w-row group'
+              >
+                <div className='flex items-center justify-between gap-4'>
+                  <span className='tangly-p-muted text-base'>
+                    博客暂时没连上，直接去 blog.tangly1024.com 看看 →
+                  </span>
+                  <span
+                    aria-hidden='true'
+                    className='tangly-w-arrow tangly-p-muted shrink-0 text-xl'
+                  >
+                    ↗
+                  </span>
+                </div>
+              </SmartLink>
             )}
           </div>
         </div>

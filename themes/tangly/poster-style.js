@@ -570,11 +570,35 @@ const PosterStyle = () => (
       text-decoration-color: var(--p-accent);
     }
 
+    @keyframes tangly-row-in {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    #theme-tangly .tangly-w-row-in {
+      animation: tangly-row-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    #theme-tangly .tangly-w-skeleton {
+      height: 1.5rem;
+      border-radius: 0.375rem;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       #theme-tangly .tangly-scroll-line {
         animation: none;
         transform: scaleY(0.8);
         opacity: 0.7;
+      }
+      #theme-tangly .tangly-w-row-in {
+        animation: none !important;
       }
       #theme-tangly .tangly-w-summary {
         max-height: none !important;
