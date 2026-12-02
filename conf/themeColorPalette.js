@@ -18,6 +18,20 @@ const DEFAULT_DARK = {
 
 const THEME_COLOR_DEFAULTS = {
   commerce: { PRIMARY: '#D2232A', BG: '#f5f5f5' },
+  editorial: {
+    PRIMARY: '#e54d16',
+    BG: '#f7f6f3',
+    CARD: '#ffffff',
+    TEXT: '#141414',
+    TEXT_SECONDARY: '#5f5f5f',
+    BORDER: '#e4e2dc',
+    PRIMARY_DARK: '#ff5a1f',
+    BG_DARK: '#07070a',
+    CARD_DARK: '#0e0f14',
+    TEXT_DARK: '#f2f0eb',
+    TEXT_SECONDARY_DARK: '#9a968d',
+    BORDER_DARK: '#1f2028'
+  },
   endspace: {
     PRIMARY: '#FBFB45',
     BG: '#fafafa',
