@@ -1,4 +1,4 @@
-﻿# 内置主题说明文档（26 个）
+﻿# 内置主题说明文档（28 个）
 
 每个主题一篇独立说明：**主题特性**、**启用方式**与 **`themes/<id>/config.js` 配置表** 与代码同步。维护者可运行：
 
@@ -10,12 +10,13 @@ node scripts/generate-theme-user-docs.mjs
 
 <!-- theme-index-table -->
 
-## 全部主题（27 个）
+## 全部主题（28 个）
 
 | ID | 名称 | 特性摘要 | 说明 |
 | --- | --- | --- | --- |
 | `claude` | Claude | 类 Claude Docs 的文档与终端氛围。 | [claude.md](./claude.md) · [实现文档](../../developer/themes/CLAUDE.md) |
 | `commerce` | Commerce | 电商与商品展示向页面结构。 | [commerce.md](./commerce.md) |
+| `editorial` | Editorial | 现代杂志刊物风：原生适配暖纸白浅色纸刊与碳黑电影深色双模，严整对称双栏刊头与三栏长文阅读。 | [editorial.md](./editorial.md) |
 | `endspace` | Endspace | 轻工业终末风，侧栏导航、悬浮控件与加载动画。 | [endspace.md](./endspace.md) · [实现文档](../../developer/themes/ENDSPACE.md) |
 | `example` | Example | 示例与演示向默认骨架。 | [example.md](./example.md) |
 | `fukasawa` | Fukasawa | 深川式多栏与侧边信息密度较高。 | [fukasawa.md](./fukasawa.md) |
