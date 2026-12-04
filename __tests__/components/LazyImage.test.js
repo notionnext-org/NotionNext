@@ -145,4 +145,31 @@ describe('LazyImage Component', () => {
     const image = screen.getByAltText('Test image')
     expect(image).toHaveStyle('border: 1px solid red')
   })
+
+  it('renders adjusted src immediately when no placeholderSrc is provided', () => {
+    render(
+      <LazyImage
+        src="https://www.notion.so/image/test?width=1080"
+        alt="Direct lazy image"
+        width={640}
+      />
+    )
+
+    const image = screen.getByAltText('Direct lazy image')
+    expect(image).toHaveAttribute('src', 'https://www.notion.so/image/test?width=640')
+    expect(image).toHaveAttribute('loading', 'lazy')
+  })
+
+  it('defers with placeholderSrc when explicitly provided on non-priority image', () => {
+    render(
+      <LazyImage
+        src="https://www.notion.so/image/test?width=1080"
+        placeholderSrc="/low-res.jpg"
+        alt="Placeholder lazy image"
+      />
+    )
+
+    const image = screen.getByAltText('Placeholder lazy image')
+    expect(image).toHaveAttribute('src', '/low-res.jpg')
+  })
 })

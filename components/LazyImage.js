@@ -40,19 +40,36 @@ export default function LazyImage({
   const targetImageWidth = getTargetImageWidth(width, maxWidth)
   const defaultPlaceholderSrc = siteConfig('IMG_LAZY_LOAD_PLACEHOLDER')
   const imageRef = useRef(null)
+  const adjustedSrc = src
+    ? adjustImgSize(src, targetImageWidth) || defaultPlaceholderSrc
+    : null
+  // 仅当显式传入低清 placeholderSrc 且非 priority 时先渲染占位图；否则直接输出真实 URL 以恢复浏览器原生预加载/懒加载
+  const shouldDeferWithPlaceholder = Boolean(!priority && placeholderSrc)
   const [currentSrc, setCurrentSrc] = useState(
-    priority && src
-      ? adjustImgSize(src, targetImageWidth)
-      : placeholderSrc || defaultPlaceholderSrc
+    shouldDeferWithPlaceholder
+      ? placeholderSrc
+      : adjustedSrc || defaultPlaceholderSrc
   )
   const [imageLoaded, setImageLoaded] = useState(Boolean(priority && src))
+  const loadedNotifiedRef = useRef(false)
+
+  const notifyImageLoaded = useCallback(() => {
+    setImageLoaded(true)
+    if (imageRef.current) {
+      imageRef.current.classList.remove('lazy-image-placeholder')
+    }
+    if (!loadedNotifiedRef.current && typeof onLoad === 'function') {
+      loadedNotifiedRef.current = true
+      onLoad()
+    }
+  }, [onLoad])
 
   /**
-   * 占位图加载成功
+   * <img> 原生加载完成回调
    */
-  const handleThumbnailLoaded = () => {
-    if (typeof onLoad === 'function') {
-      // onLoad() // 触发传递的onLoad回调函数
+  const handleImgElementLoad = () => {
+    if (!shouldDeferWithPlaceholder || currentSrc === adjustedSrc) {
+      notifyImageLoaded()
     }
   }
 
@@ -72,41 +89,42 @@ export default function LazyImage({
   }, [defaultPlaceholderSrc, fallbackSrc, placeholderSrc])
 
   useEffect(() => {
-    const adjustedImageSrc =
-      adjustImgSize(src, targetImageWidth) || defaultPlaceholderSrc
+    loadedNotifiedRef.current = false
+    const adjustedImageSrc = adjustedSrc || defaultPlaceholderSrc
     const imageElement = imageRef.current
-    const handleImageLoaded = () => {
-      if (typeof onLoad === 'function') {
-        onLoad()
-      }
-      setImageLoaded(true)
-      if (imageRef.current) {
-        imageRef.current.classList.remove('lazy-image-placeholder')
-      }
-    }
 
-    // 如果是优先级图片，直接加载
-    if (priority) {
+    const loadAdjustedImage = () => {
+      if (
+        !shouldDeferWithPlaceholder &&
+        imageElement &&
+        imageElement.complete &&
+        imageElement.naturalWidth > 0
+      ) {
+        notifyImageLoaded()
+        return
+      }
       const img = new Image()
+      if ('decoding' in img) {
+        img.decoding = 'async'
+      }
       img.src = adjustedImageSrc
       img.onload = () => {
         setCurrentSrc(adjustedImageSrc)
-        handleImageLoaded(adjustedImageSrc)
+        notifyImageLoaded()
       }
       img.onerror = handleImageError
+    }
+
+    // 如果是优先级图片，直接确保完成回调并保持与 SSR 一致的 URL
+    if (priority) {
+      setCurrentSrc(adjustedImageSrc)
+      loadAdjustedImage()
       return
     }
 
     // 检查浏览器是否支持IntersectionObserver
     if (!window.IntersectionObserver) {
-      // 降级处理：直接加载图片
-      const img = new Image()
-      img.src = adjustedImageSrc
-      img.onload = () => {
-        setCurrentSrc(adjustedImageSrc)
-        handleImageLoaded(adjustedImageSrc)
-      }
-      img.onerror = handleImageError
+      loadAdjustedImage()
       return
     }
 
@@ -114,19 +132,7 @@ export default function LazyImage({
       entries => {
         entries.forEach(entry => {
           if (entry.isIntersecting) {
-            // 预加载图片
-            const img = new Image()
-            // 设置图片解码优先级
-            if ('decoding' in img) {
-              img.decoding = 'async'
-            }
-            img.src = adjustedImageSrc
-            img.onload = () => {
-              setCurrentSrc(adjustedImageSrc)
-              handleImageLoaded(adjustedImageSrc)
-            }
-            img.onerror = handleImageError
-
+            loadAdjustedImage()
             observer.unobserve(entry.target)
           }
         })
@@ -147,14 +153,12 @@ export default function LazyImage({
       }
     }
   }, [
-    src,
-    targetImageWidth,
+    adjustedSrc,
     priority,
     defaultPlaceholderSrc,
-    fallbackSrc,
+    shouldDeferWithPlaceholder,
     handleImageError,
-    onLoad,
-    placeholderSrc
+    notifyImageLoaded
   ])
 
   // 动态添加width、height和className属性，仅在它们为有效值时添加
@@ -163,7 +167,7 @@ export default function LazyImage({
     src: currentSrc,
     'data-src': src, // 存储原始图片地址
     alt: alt || 'Lazy loaded image',
-    onLoad: handleThumbnailLoaded,
+    onLoad: handleImgElementLoad,
     onError: handleImageError,
     className: `${className || ''}${imageLoaded ? '' : ' lazy-image-placeholder'}`,
     style: {
@@ -219,15 +223,13 @@ const adjustImgSize = (src, maxWidth) => {
   if (!src) {
     return null
   }
-  const screenWidth =
-    (typeof window !== 'undefined' && window?.screen?.width) || maxWidth
   const parsedMaxWidth = Number(maxWidth)
   const targetWidth =
     Number.isFinite(parsedMaxWidth) && parsedMaxWidth > 0
-      ? Math.min(screenWidth, parsedMaxWidth)
-      : screenWidth
+      ? parsedMaxWidth
+      : null
 
-  // 屏幕尺寸大于默认图片尺寸，没必要再压缩
+  // 未配置有效目标宽度时直接返回原图，确保 SSR 与 CSR URL 一致，避免首屏重复请求
   if (!targetWidth) {
     return src
   }

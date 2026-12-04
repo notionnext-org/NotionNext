@@ -403,7 +403,7 @@ const nextConfig = {
         //   }
       ]
     },
-  webpack: (config, { dev, isServer }) => {
+  webpack: (config, { dev, isServer, webpack }) => {
     config.ignoreWarnings = [
       ...(config.ignoreWarnings || []),
       {
@@ -411,6 +411,23 @@ const nextConfig = {
         message: /useContext.*not exported from ['"]react['"]/i
       }
     ]
+
+    // 单主题构建隔离：仅打包 BLOG.THEME 指定的主题，避免生成其余未用主题 chunk
+    if (process.env.SINGLE_THEME_BUILD === 'true') {
+      const activeThemes = String(BLOG.THEME || '')
+        .split(',')
+        .map(item => item.trim())
+        .filter(Boolean)
+        .map(item => item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      if (activeThemes.length > 0) {
+        const themePattern = new RegExp(
+          `^\\./(${activeThemes.join('|')})(/index(\\.js)?)?$`
+        )
+        config.plugins.push(
+          new webpack.ContextReplacementPlugin(/[/\\]themes$/, themePattern)
+        )
+      }
+    }
 
     // 动态主题：添加 resolve.alias 配置，将动态路径映射到实际路径
     config.resolve.alias['@'] = path.resolve(__dirname)

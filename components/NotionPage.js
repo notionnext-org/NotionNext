@@ -3,8 +3,6 @@ import { compressImage, mapImgUrl } from '@/lib/db/notion/mapImage'
 import NotionEmbed from '@/components/NotionEmbed'
 import NotionLink from '@/components/NotionLink'
 import { isBrowser, loadExternalResource } from '@/lib/utils'
-import mediumZoom from '@fisch0920/medium-zoom'
-import 'katex/dist/katex.min.css'
 import dynamic from 'next/dynamic'
 import { useEffect, useId, useRef } from 'react'
 import { NotionRenderer } from 'react-notion-x'
@@ -35,21 +33,30 @@ const NotionPage = ({ post, className }) => {
 
   // 页面文章发生变化时会执行的勾子
   useEffect(() => {
+    let cancelled = false
     // 相册视图点击禁止跳转，只能放大查看图片
     if (POST_DISABLE_GALLERY_CLICK) {
-      if (!zoomRef.current && isBrowser) {
-        zoomRef.current = mediumZoom({
-          background: 'rgba(0, 0, 0, 0.2)',
-          margin: getMediumZoomMargin()
-        })
+      const attachGalleryZoom = async () => {
+        if (!zoomRef.current && isBrowser) {
+          const { default: mediumZoom } = await import('@fisch0920/medium-zoom')
+          if (cancelled) return
+          zoomRef.current = mediumZoom({
+            background: 'rgba(0, 0, 0, 0.2)',
+            margin: getMediumZoomMargin()
+          })
+        }
+        // 针对页面中的gallery视图，点击后是放大图片还是跳转到gallery的内部页面
+        processGalleryImg(zoomRef?.current)
       }
-      // 针对页面中的gallery视图，点击后是放大图片还是跳转到gallery的内部页面
-      processGalleryImg(zoomRef?.current)
+      attachGalleryZoom()
     }
 
     // 页内数据库点击禁止跳转，只能查看
     if (POST_DISABLE_DATABASE_CLICK) {
       processDisableDatabaseUrl()
+    }
+    return () => {
+      cancelled = true
     }
   }, [post, POST_DISABLE_GALLERY_CLICK, POST_DISABLE_DATABASE_CLICK])
 

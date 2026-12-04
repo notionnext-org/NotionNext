@@ -1,12 +1,22 @@
 const BLOG = require('./blog.config')
 const { fontFamilies } = require('./lib/utils/font')
 
+const isSingleThemeBuild = process.env.SINGLE_THEME_BUILD === 'true'
+const activeThemes = String(BLOG.THEME || '')
+  .split(',')
+  .map(item => item.trim())
+  .filter(Boolean)
+const themeContentGlobs =
+  isSingleThemeBuild && activeThemes.length > 0
+    ? activeThemes.map(theme => `./themes/${theme}/**/*.js`)
+    : ['./themes/**/*.js']
+
 module.exports = {
   content: [
     './pages/**/*.js',
     './components/**/*.js',
     './layouts/**/*.js',
-    './themes/**/*.js'
+    ...themeContentGlobs
   ],
   darkMode: BLOG.APPEARANCE === 'class' ? 'media' : 'class', // or 'media' or 'class'
   theme: {
