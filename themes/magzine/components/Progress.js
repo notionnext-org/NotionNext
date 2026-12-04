@@ -1,3 +1,4 @@
+import useScroll from '@/hooks/useScroll'
 import { isBrowser } from '@/lib/utils'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -10,19 +11,15 @@ const Progress = ({ targetRef, showPercent = true }) => {
   const currentRef = targetRef?.current || targetRef
   const [percent, changePercent] = useState(0)
   const percentRef = useRef(percent)
-  const rafRef = useRef(null)
 
   useEffect(() => {
     percentRef.current = percent
   }, [percent])
-
-  const updateProgress = useCallback(() => {
-    rafRef.current = null
+  const updateProgress = useCallback(scrollY => {
     const target =
       currentRef || (isBrowser && document.getElementById('article-wrapper'))
     if (target) {
       const clientHeight = target.clientHeight
-      const scrollY = window.pageYOffset
       const fullHeight = clientHeight - window.innerHeight
       if (!fullHeight || fullHeight <= 0) {
         return
@@ -37,23 +34,7 @@ const Progress = ({ targetRef, showPercent = true }) => {
     }
   }, [currentRef])
 
-  const scrollListener = useCallback(() => {
-    if (rafRef.current) {
-      return
-    }
-    rafRef.current = requestAnimationFrame(updateProgress)
-  }, [updateProgress])
-
-  useEffect(() => {
-    document.addEventListener('scroll', scrollListener, { passive: true })
-    return () => {
-      document.removeEventListener('scroll', scrollListener)
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current)
-        rafRef.current = null
-      }
-    }
-  }, [scrollListener])
+  useScroll(updateProgress)
 
   return (
     <div className='h-4 w-full shadow-2xl bg-hexo-light-gray dark:bg-gray-900'>
