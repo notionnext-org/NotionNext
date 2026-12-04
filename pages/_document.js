@@ -47,6 +47,15 @@ class MyDocument extends Document {
     return (
       <Html lang={BLOG.LANG}>
         <Head>
+          {BLOG.NOTION_HOST && (
+            <>
+              <link rel='preconnect' href={BLOG.NOTION_HOST} crossOrigin='anonymous' />
+              <link
+                rel='dns-prefetch'
+                href={BLOG.NOTION_HOST.replace(/^https?:/, '')}
+              />
+            </>
+          )}
           <link rel='preconnect' href='https://images.unsplash.com' />
           <link rel='dns-prefetch' href='//images.unsplash.com' />
 

@@ -51,7 +51,9 @@ export default function LazyImage({
       : adjustedSrc || defaultPlaceholderSrc
   )
   const [imageLoaded, setImageLoaded] = useState(Boolean(priority && src))
+  const [fallbackActiveSrc, setFallbackActiveSrc] = useState(null)
   const loadedNotifiedRef = useRef(false)
+  const erroredUrlsRef = useRef(new Set())
 
   const notifyImageLoaded = useCallback(() => {
     setImageLoaded(true)
@@ -74,22 +76,32 @@ export default function LazyImage({
   }
 
   const handleImageError = useCallback(() => {
-    if (imageRef.current) {
-      // 优先回退 fallbackSrc，再尝试 placeholderSrc，最后 defaultPlaceholderSrc
-      if (imageRef.current.src !== fallbackSrc && fallbackSrc) {
-        imageRef.current.src = fallbackSrc
-      } else if (imageRef.current.src !== placeholderSrc && placeholderSrc) {
-        imageRef.current.src = placeholderSrc
-      } else {
-        imageRef.current.src = defaultPlaceholderSrc
+    const current = fallbackActiveSrc || currentSrc
+    if (current) {
+      erroredUrlsRef.current.add(current)
+    }
+    const candidates = [fallbackSrc, placeholderSrc, defaultPlaceholderSrc].filter(Boolean)
+    const nextFallback = candidates.find(
+      url => url !== current && !erroredUrlsRef.current.has(url)
+    )
+    if (nextFallback) {
+      setFallbackActiveSrc(nextFallback)
+      if (imageRef.current) {
+        imageRef.current.src = nextFallback
       }
-      setImageLoaded(true)
+    }
+    setImageLoaded(true)
+    if (imageRef.current) {
       imageRef.current.classList.remove('lazy-image-placeholder')
     }
-  }, [defaultPlaceholderSrc, fallbackSrc, placeholderSrc])
+  }, [currentSrc, defaultPlaceholderSrc, fallbackActiveSrc, fallbackSrc, placeholderSrc])
+
+  const effectiveSrc = fallbackActiveSrc || currentSrc
 
   useEffect(() => {
     loadedNotifiedRef.current = false
+    erroredUrlsRef.current.clear()
+    setFallbackActiveSrc(null)
     const adjustedImageSrc = adjustedSrc || defaultPlaceholderSrc
     const imageElement = imageRef.current
 
@@ -164,7 +176,7 @@ export default function LazyImage({
   // 动态添加width、height和className属性，仅在它们为有效值时添加
   const imgProps = {
     ref: imageRef,
-    src: currentSrc,
+    src: effectiveSrc,
     'data-src': src, // 存储原始图片地址
     alt: alt || 'Lazy loaded image',
     onLoad: handleImgElementLoad,

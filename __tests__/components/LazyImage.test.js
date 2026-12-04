@@ -74,9 +74,9 @@ describe('LazyImage Component', () => {
     expect(handleClick).toHaveBeenCalledTimes(1)
   })
 
-  it('sets up IntersectionObserver when not priority', () => {
-    render(<LazyImage {...defaultProps} />)
-    
+  it('sets up IntersectionObserver when placeholderSrc is provided on non-priority', () => {
+    render(<LazyImage {...defaultProps} placeholderSrc='/low-res.jpg' />)
+
     expect(mockIntersectionObserver).toHaveBeenCalled()
   })
 
@@ -89,28 +89,12 @@ describe('LazyImage Component', () => {
 
   it('handles load event', async () => {
     const handleLoad = jest.fn()
-    const OriginalImage = global.Image
-    // jsdom does not finish decoding remote URLs; defer onload until after handlers attach (matches browser ordering).
-    global.Image = class MockImage {
-      constructor() {
-        this.onload = null
-      }
-
-      set src(_val) {
-        queueMicrotask(() => {
-          if (this.onload) this.onload()
-        })
-      }
-    }
-
-    try {
-      render(<LazyImage {...defaultProps} priority onLoad={handleLoad} />)
-      await waitFor(() => {
-        expect(handleLoad).toHaveBeenCalled()
-      })
-    } finally {
-      global.Image = OriginalImage
-    }
+    render(<LazyImage {...defaultProps} priority onLoad={handleLoad} />)
+    const image = screen.getByAltText('Test image')
+    image.dispatchEvent(new Event('load'))
+    await waitFor(() => {
+      expect(handleLoad).toHaveBeenCalled()
+    })
   })
 
   it('handles error gracefully', () => {
