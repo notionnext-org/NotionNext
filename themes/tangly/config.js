@@ -7,7 +7,7 @@ const CONFIG = {
   TANGLY_POSTER_KICKER: 'TANGLY · PUBLIC LAB · 2026',
   TANGLY_POSTER_TITLE: '在 AI 时代，\\n重新学习做事。',
   TANGLY_POSTER_INTRO:
-    '我还没有拿得出手的 AI 作品。所以我把整个过程公开：一个普通开发者，怎样用 AI 重新学会做产品、写内容、跑生意。',
+    '一个普通开发者的公开实验室：用 AI 做产品、写内容、试错与复盘。',
   TANGLY_POSTER_PRIMARY_TEXT: '看正在做的实验',
   TANGLY_POSTER_PRIMARY_URL: '#lab',
   TANGLY_POSTER_SECONDARY_TEXT: '去博客读长文 ↗',
@@ -36,20 +36,20 @@ const CONFIG = {
   TANGLY_POSTER_PAST_LINE: '过往：NotionNext 作者',
   TANGLY_POSTER_PAST_URL: 'https://github.com/tangly1024/NotionNext',
 
-  // 子页面（归档 / 文章详情 / 分类 / 标签 / 搜索）配色，继续支持浅/深切换
+  // 子页面（文章详情 / 归档 / 分类 / 标签 / 搜索）统一暗色电影感实验室配色
   TANGLY_COLOR_PRIMARY: '#ff5a1f',
   TANGLY_COLOR_ACCENT: '',
-  TANGLY_COLOR_BG: '#f7f6f3',
-  TANGLY_COLOR_CARD: '#ffffff',
-  TANGLY_COLOR_TEXT: '#141414',
-  TANGLY_COLOR_TEXT_SECONDARY: '#5f5f5f',
-  TANGLY_COLOR_BORDER: '#e4e2dc',
+  TANGLY_COLOR_BG: '#07070a',
+  TANGLY_COLOR_CARD: '#0f1016',
+  TANGLY_COLOR_TEXT: '#f2f0eb',
+  TANGLY_COLOR_TEXT_SECONDARY: '#9a968d',
+  TANGLY_COLOR_BORDER: 'rgba(255, 255, 255, 0.09)',
   TANGLY_COLOR_PRIMARY_DARK: '#ff6a2b',
-  TANGLY_COLOR_BG_DARK: '#0c0c0c',
-  TANGLY_COLOR_CARD_DARK: '#151515',
-  TANGLY_COLOR_TEXT_DARK: '#ededed',
-  TANGLY_COLOR_TEXT_SECONDARY_DARK: '#a3a3a3',
-  TANGLY_COLOR_BORDER_DARK: '#262626'
+  TANGLY_COLOR_BG_DARK: '#07070a',
+  TANGLY_COLOR_CARD_DARK: '#0f1016',
+  TANGLY_COLOR_TEXT_DARK: '#f2f0eb',
+  TANGLY_COLOR_TEXT_SECONDARY_DARK: '#9a968d',
+  TANGLY_COLOR_BORDER_DARK: 'rgba(255, 255, 255, 0.09)'
 }
 
 export default CONFIG

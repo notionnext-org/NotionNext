@@ -11,6 +11,37 @@
 
 /** @type {Record<string, { name?: string, summary?: string, cover?: string, coverWebp?: string, rootId?: string, tier?: 'free' | 'paid', settings?: Array<{ key: string, label: string, type: 'boolean' | 'text' | 'number' | 'select', defaultValue: string | number | boolean, options?: Array<{ label: string, value: string | number | boolean }> }>, palette?: Array<{ key: string, cssVar: string, label: string, defaultValue: string }> }>} */
 export const THEME_SWITCH_MANIFEST = {
+  editorial: {
+    name: 'Editorial',
+    summary: '现代杂志刊物风：原生适配暖纸白浅色纸刊与碳黑电影深色双模，严整对称双栏刊头与三栏长文阅读。',
+    settings: [
+      { key: 'EDITORIAL_HOME_BANNER_ENABLE', label: '首屏编辑导语卡片', type: 'boolean', defaultValue: true },
+      { key: 'EDITORIAL_HOME_TITLE', label: '首屏宣传标题', type: 'text', defaultValue: '在 AI 时代，重新构建输出。' },
+      { key: 'EDITORIAL_HOME_DESCRIPTION', label: '首屏宣传简介', type: 'text', defaultValue: '公开实验笔记、工具拆解与长期思考，按专题归档沉淀。' },
+      { key: 'EDITORIAL_HOME_BUTTON_TEXT', label: '首屏按钮文字', type: 'text', defaultValue: '了解更多' },
+      { key: 'EDITORIAL_HOME_BUTTON_URL', label: '首屏按钮链接', type: 'text', defaultValue: '/about' },
+      { key: 'EDITORIAL_MAIN_SITE_URL', label: '主站回链地址', type: 'text', defaultValue: 'https://tangly1024.com' },
+      { key: 'EDITORIAL_MAIN_SITE_LABEL', label: '主站回链名称', type: 'text', defaultValue: 'Tangly 主站' },
+      { key: 'EDITORIAL_POST_TITLE_ICON', label: '标题前显示 Notion 图标', type: 'boolean', defaultValue: false },
+      { key: 'EDITORIAL_HOME_HIDDEN_CATEGORY', label: '首页隐藏分类', type: 'text', defaultValue: '分享杂文' },
+      { key: 'EDITORIAL_RECOMMEND_POST_TAG', label: '推荐文章标签', type: 'text', defaultValue: '推荐' },
+      { key: 'EDITORIAL_RECOMMEND_POST_TITLE', label: '推荐区标题', type: 'text', defaultValue: '编辑推荐' }
+    ],
+    palette: [
+      { key: 'EDITORIAL_COLOR_PRIMARY', cssVar: '--editorial-color-primary', label: '主色', defaultValue: '#e54d16' },
+      { key: 'EDITORIAL_COLOR_BG', cssVar: '--editorial-color-bg', label: '页面背景', defaultValue: '#f7f6f3' },
+      { key: 'EDITORIAL_COLOR_CARD', cssVar: '--editorial-color-card', label: '卡片背景', defaultValue: '#ffffff' },
+      { key: 'EDITORIAL_COLOR_TEXT', cssVar: '--editorial-color-text', label: '主文字', defaultValue: '#141414' },
+      { key: 'EDITORIAL_COLOR_TEXT_SECONDARY', cssVar: '--editorial-color-text-secondary', label: '次级文字', defaultValue: '#5f5f5f' },
+      { key: 'EDITORIAL_COLOR_BORDER', cssVar: '--editorial-color-border', label: '边框', defaultValue: '#e4e2dc' },
+      { key: 'EDITORIAL_COLOR_PRIMARY_DARK', cssVar: '--editorial-color-primary-dark', label: '深色模式：主色', defaultValue: '#ff5a1f' },
+      { key: 'EDITORIAL_COLOR_BG_DARK', cssVar: '--editorial-color-bg-dark', label: '深色模式：页面背景', defaultValue: '#07070a' },
+      { key: 'EDITORIAL_COLOR_CARD_DARK', cssVar: '--editorial-color-card-dark', label: '深色模式：卡片背景', defaultValue: '#0e0f14' },
+      { key: 'EDITORIAL_COLOR_TEXT_DARK', cssVar: '--editorial-color-text-dark', label: '深色模式：主文字', defaultValue: '#f2f0eb' },
+      { key: 'EDITORIAL_COLOR_TEXT_SECONDARY_DARK', cssVar: '--editorial-color-text-secondary-dark', label: '深色模式：次级文字', defaultValue: '#9a968d' },
+      { key: 'EDITORIAL_COLOR_BORDER_DARK', cssVar: '--editorial-color-border-dark', label: '深色模式：边框', defaultValue: '#1f2028' }
+    ]
+  },
   endspace: {
     name: 'Endspace',
     summary: '轻工业终末风，侧栏导航、悬浮控件与加载动画。',
@@ -148,7 +179,7 @@ export const THEME_SWITCH_MANIFEST = {
     settings: [
       { key: 'TANGLY_POSTER_KICKER', label: '首屏顶部标签', type: 'text', defaultValue: 'TANGLY · PUBLIC LAB · 2026' },
       { key: 'TANGLY_POSTER_TITLE', label: '首屏主标题（支持 \\n 换行）', type: 'text', defaultValue: '在 AI 时代，\\n重新学习做事。' },
-      { key: 'TANGLY_POSTER_INTRO', label: '首屏说明', type: 'text', defaultValue: '我还没有拿得出手的 AI 作品。所以我把整个过程公开：一个普通开发者，怎样用 AI 重新学会做产品、写内容、跑生意。' },
+      { key: 'TANGLY_POSTER_INTRO', label: '首屏说明', type: 'text', defaultValue: '一个普通开发者的公开实验室：用 AI 做产品、写内容、试错与复盘。' },
       { key: 'TANGLY_POSTER_QUESTIONS', label: '我在想的问题（问题|说明，逗号分隔）', type: 'text', defaultValue: '' },
       { key: 'TANGLY_POSTER_LAB_TITLE', label: '实验长廊标题', type: 'text', defaultValue: '实验进行中' },
       { key: 'TANGLY_POSTER_WRITING_TITLE', label: '思考清单标题', type: 'text', defaultValue: '最近的思考' },
@@ -375,6 +406,7 @@ export const THEME_SWITCH_MANIFEST = {
 const THEME_CONFIGS = {
   claude: claudeConfig,
   commerce: commerceConfig,
+  editorial: editorialConfig,
   endspace: endspaceConfig,
   example: exampleConfig,
   fukasawa: fukasawaConfig,
@@ -617,6 +649,7 @@ export function formatThemeId(id) {
 }
 import claudeConfig from '@/themes/claude/config'
 import commerceConfig from '@/themes/commerce/config'
+import editorialConfig from '@/themes/editorial/config'
 import endspaceConfig from '@/themes/endspace/config'
 import exampleConfig from '@/themes/example/config'
 import fukasawaConfig from '@/themes/fukasawa/config'

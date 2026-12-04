@@ -1,13 +1,12 @@
 import Comment from '@/components/Comment'
-import { Moon, Sun } from '@/components/HeroIcons'
 import LazyImage from '@/components/LazyImage'
 import NotionPage from '@/components/NotionPage'
 import ShareBar from '@/components/ShareBar'
 import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
-import { useGlobal } from '@/lib/global'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
+import ArticleToc from './components/ArticleToc'
 import CursorGlow from './components/CursorGlow'
 import MagneticButton from './components/MagneticButton'
 import PosterCanvas from './components/PosterCanvas'
@@ -109,24 +108,6 @@ const FALLBACK_GRADIENTS = [
  * 顶栏与基础件
  * ------------------------------------------------------------------ */
 
-const DarkModeButton = () => {
-  const { isDarkMode, toggleDarkMode } = useGlobal()
-
-  return (
-    <button
-      type='button'
-      onClick={toggleDarkMode}
-      aria-label={isDarkMode ? '切换浅色模式' : '切换深色模式'}
-      title={isDarkMode ? '切换浅色模式' : '切换深色模式'}
-      className='tangly-icon-btn'
-    >
-      <span className='h-[18px] w-[18px]'>
-        {isDarkMode ? <Sun /> : <Moon />}
-      </span>
-    </button>
-  )
-}
-
 const SiteHeader = () => {
   const router = useRouter()
   const isHome = router.pathname === '/'
@@ -184,7 +165,6 @@ const SiteHeader = () => {
               {c('TANGLY_STATUS_TEXT')}
             </span>
           )}
-          {!isHome && <DarkModeButton />}
         </div>
       </div>
     </header>
@@ -203,9 +183,12 @@ const EmptyState = ({ title = '暂无内容' }) => (
 
 const LayoutIndex = props => {
   const posterRef = useRef(null)
-  const questionsRef = useRef(null)
-  const labRef = useRef(null)
   const trackRef = useRef(null)
+
+  const scrollLab = delta => {
+    if (!trackRef.current) return
+    trackRef.current.scrollBy({ left: delta, behavior: 'smooth' })
+  }
 
   const posts = props?.posts || []
   const labPosts = posts.slice(0, 6)
@@ -281,11 +264,25 @@ const LayoutIndex = props => {
           '-=0.45'
         )
 
-      // 桌面端开启视差与固定滚动叙事
+      // 桌面端：强幅度自然滚动驱动（取消整屏 Pin，绝不卡住滚轮）
       if (!isMobile && ScrollTrigger) {
-        // 首屏视差
+        // 全局顶部实时滚动进度条
+        gsap.to('.tangly-scroll-progress-bar', {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: posterRef.current,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 0.12
+          }
+        })
+
+        // 第 1 屏 Hero：随滚动明显缩放退场 + 背景纵深放大
         gsap.to('.tangly-p-hero-inner', {
-          yPercent: -15,
+          yPercent: -18,
+          scale: 0.92,
+          opacity: 0.15,
           ease: 'none',
           scrollTrigger: {
             trigger: '.tangly-p-hero',
@@ -295,7 +292,7 @@ const LayoutIndex = props => {
           }
         })
         gsap.to('.tangly-poster-bg', {
-          scale: 1.1,
+          scale: 1.15,
           ease: 'none',
           scrollTrigger: {
             trigger: '.tangly-p-hero',
@@ -305,74 +302,45 @@ const LayoutIndex = props => {
           }
         })
 
-        // 第 2 屏：我在想的问题（固定滚动逐条高亮）
-        const qItems = gsap.utils.toArray('.tangly-q-item')
-        const qNums = gsap.utils.toArray('.tangly-q-num')
-        if (questionsRef.current && qItems.length > 0) {
-          gsap.set(qItems, { opacity: 0.15 })
-          gsap.set('.tangly-q-progress', { scaleY: 0 })
-
-          const qTl = gsap.timeline({
-            scrollTrigger: {
-              trigger: questionsRef.current,
-              pin: true,
-              start: 'top top',
-              end: '+=220%',
-              scrub: 0.6
-            }
-          })
-
-          qTl.to('.tangly-q-progress', { scaleY: 1, ease: 'none', duration: qItems.length }, 0)
-          qItems.forEach((item, i) => {
-            qTl.to(item, { opacity: 1, duration: 0.6, ease: 'power2.out' }, i)
-            if (qNums[i]) {
-              qTl.to(qNums[i], { color: '#ff5a1f', duration: 0.4 }, i)
-            }
-            if (i > 0) {
-              qTl.to(qItems[i - 1], { opacity: 0.35, duration: 0.5 }, i)
-            }
-          })
-        }
-
-        // 第 3 屏：实验进行中横向长廊
-        const track = trackRef.current
-        if (labRef.current && track) {
-          const getDistance = () =>
-            Math.max(0, track.scrollWidth - window.innerWidth + 96)
-
-          if (getDistance() > 0) {
-            const hTween = gsap.to(track, {
-              x: () => -getDistance(),
-              ease: 'none',
+        // 第 2 屏：问题卡片随滚动放大、上移并点亮左边框
+        gsap.utils.toArray('.tangly-q-card').forEach(card => {
+          gsap.fromTo(
+            card,
+            { y: 52, scale: 0.93, opacity: 0.35 },
+            {
+              y: 0,
+              scale: 1,
+              opacity: 1,
+              ease: 'power2.out',
               scrollTrigger: {
-                trigger: labRef.current,
-                pin: true,
-                start: 'top top',
-                end: () => `+=${track.scrollWidth}`,
-                scrub: 0.8,
-                invalidateOnRefresh: true
+                trigger: card,
+                start: 'top 88%',
+                end: 'top 42%',
+                scrub: 0.4
               }
-            })
+            }
+          )
+        })
 
-            gsap.utils.toArray('.tangly-exp-media').forEach(media => {
-              gsap.fromTo(
-                media,
-                { xPercent: -6 },
-                {
-                  xPercent: 6,
-                  ease: 'none',
-                  scrollTrigger: {
-                    trigger: media,
-                    containerAnimation: hTween,
-                    start: 'left right',
-                    end: 'right left',
-                    scrub: true
-                  }
-                }
-              )
-            })
-          }
-        }
+        // 第 3 屏：实验长廊卡片大幅错位视差与入场（不劫持垂直滚轮）
+        gsap.utils.toArray('.tangly-exp-card').forEach((card, idx) => {
+          gsap.fromTo(
+            card,
+            { y: idx % 2 === 0 ? 70 : 110, scale: 0.92, opacity: 0.25 },
+            {
+              y: idx % 2 === 0 ? -12 : 12,
+              scale: 1,
+              opacity: 1,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: '#lab',
+                start: 'top 85%',
+                end: 'center 45%',
+                scrub: 0.5
+              }
+            }
+          )
+        })
       }
 
       // 第 5 屏：收尾大字揭示（仅桌面端）
@@ -401,6 +369,9 @@ const LayoutIndex = props => {
     <main ref={posterRef} className='tangly-poster'>
       <PosterStyle />
       <CursorGlow />
+      <div className='tangly-scroll-progress-wrap' aria-hidden='true'>
+        <div className='tangly-scroll-progress-bar' />
+      </div>
 
       {/* 第 1 屏：全屏暗色电影感海报首屏 */}
       <section className='tangly-p-hero'>
@@ -443,23 +414,27 @@ const LayoutIndex = props => {
         </div>
       </section>
 
-      {/* 第 2 屏：我在想的问题（桌面端 Pin 逐条高亮） */}
-      <section id='questions' ref={questionsRef} className='tangly-p-questions'>
-        <div className='tangly-p-container w-full'>
-          <div className='tangly-p-kicker mb-8'>
-            <span className='tangly-p-kicker-dot' aria-hidden='true' />
-            <span>{c('TANGLY_POSTER_QUESTIONS_LABEL')}</span>
+      {/* 第 2 屏：我在想的问题（左粘性标题 + 右侧放大高亮卡片） */}
+      <section id='questions' className='tangly-p-questions'>
+        <div className='tangly-p-container grid w-full grid-cols-1 gap-10 lg:grid-cols-12'>
+          <div className='lg:col-span-4 lg:sticky lg:top-28 lg:self-start'>
+            <div className='tangly-p-kicker'>
+              <span className='tangly-p-kicker-dot' aria-hidden='true' />
+              <span>{c('TANGLY_POSTER_QUESTIONS_LABEL')}</span>
+            </div>
+            <h2 className='tangly-serif mt-4 text-3xl font-bold tracking-tight sm:text-4xl'>
+              先搞清楚真问题，再动手做产品。
+            </h2>
+            <p className='tangly-p-muted mt-3 text-sm leading-6'>
+              不追每周刷屏的新名词，只盯这三件能沉淀下来的事。
+            </p>
           </div>
 
-          <div className='tangly-q-rail'>
-            <div className='tangly-q-track-line' aria-hidden='true'>
-              <div className='tangly-q-progress' />
-            </div>
-
+          <div className='flex flex-col gap-5 lg:col-span-8'>
             {questions.map((item, idx) => (
-              <div key={item.question} className='tangly-q-item'>
+              <div key={item.question} className='tangly-q-card'>
                 <div className='tangly-q-num'>0{idx + 1}</div>
-                <h2 className='tangly-q-title mt-2'>{item.question}</h2>
+                <h3 className='tangly-q-title mt-3'>{item.question}</h3>
                 {item.note && (
                   <p className='tangly-mono tangly-p-muted mt-3 text-xs sm:text-sm'>
                     {item.note}
@@ -471,8 +446,8 @@ const LayoutIndex = props => {
         </div>
       </section>
 
-      {/* 第 3 屏：实验进行中（桌面端横向滚动长廊） */}
-      <section id='lab' ref={labRef} className='tangly-p-lab'>
+      {/* 第 3 屏：实验进行中（自由横向长廊 + 左右按钮 + 错位视差） */}
+      <section id='lab' className='tangly-p-lab'>
         <div className='tangly-p-container mb-10 flex flex-wrap items-end justify-between gap-4'>
           <div>
             <div className='tangly-p-kicker'>
@@ -483,9 +458,29 @@ const LayoutIndex = props => {
               {c('TANGLY_POSTER_LAB_TITLE')}
             </h2>
           </div>
-          <p className='tangly-p-muted max-w-md text-sm leading-6'>
-            {c('TANGLY_POSTER_LAB_DESC')}
-          </p>
+          <div className='flex items-center gap-4'>
+            <p className='tangly-p-muted hidden max-w-sm text-sm leading-6 md:block'>
+              {c('TANGLY_POSTER_LAB_DESC')}
+            </p>
+            <div className='flex items-center gap-2'>
+              <button
+                type='button'
+                onClick={() => scrollLab(-420)}
+                aria-label='向左滚动实验卡片'
+                className='tangly-lab-nav-btn'
+              >
+                ←
+              </button>
+              <button
+                type='button'
+                onClick={() => scrollLab(420)}
+                aria-label='向右滚动实验卡片'
+                className='tangly-lab-nav-btn'
+              >
+                →
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className='px-5 md:px-10'>
@@ -761,33 +756,163 @@ const LayoutBase = ({ children }) => {
 
 const LayoutSlug = props => {
   const post = props?.post
-  const meta = [
-    post?.publishDay || post?.lastEditedDay,
-    post?.category,
-    ...(post?.tags || [])
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const prev = props?.prev
+  const next = props?.next
+  const toc = Array.isArray(post?.toc) ? post.toc : []
+  const hasToc = toc.length > 0
+  const cover = post?.pageCoverThumbnail || post?.pageCover
+  const [readProgress, setReadProgress] = useState(0)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onScroll = () => {
+      const doc = document.documentElement
+      const total = doc.scrollHeight - window.innerHeight
+      if (total <= 0) {
+        setReadProgress(0)
+        return
+      }
+      setReadProgress(Math.max(0, Math.min(1, window.scrollY / total)))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [post?.id])
+
+  if (!post) {
+    return (
+      <main className='tangly-prose py-16'>
+        <EmptyState title='没有找到内容' />
+      </main>
+    )
+  }
 
   return (
-    <main className='tangly-prose py-12'>
-      <div className='tangly-post-meta'>
-        <SmartLink href='/' className='tangly-nav-link'>
-          ← 返回首页
-        </SmartLink>
-        {meta && <span className='tangly-mono tangly-muted text-xs'>{meta}</span>}
+    <main>
+      {/* 顶部实时阅读进度条 */}
+      <div className='tangly-read-progress-wrap' aria-hidden='true'>
+        <div
+          className='tangly-read-progress-bar'
+          style={{ transform: `scaleX(${readProgress})` }}
+        />
       </div>
-      <article id='article-wrapper'>
-        {post ? (
-          <>
-            <NotionPage {...props} />
-            <ShareBar post={post} />
-            <Comment frontMatter={post} />
-          </>
-        ) : (
-          <EmptyState title='没有找到内容' />
+
+      {/* 沉浸式暗色文章头图 */}
+      <header className='tangly-article-hero'>
+        {cover && !String(cover).includes('bg_image') && (
+          <div className='tangly-article-cover'>
+            <LazyImage
+              src={cover}
+              alt={post?.title || '文章封面'}
+              className='h-full w-full object-cover'
+            />
+          </div>
         )}
-      </article>
+
+        <div className='tangly-container relative z-10'>
+          <div className='flex flex-wrap items-center justify-between gap-4'>
+            <SmartLink
+              href='/'
+              className='tangly-mono tangly-nav-link text-xs tracking-wider uppercase'
+            >
+              ← 返回实验室首页
+            </SmartLink>
+
+            <div className='tangly-mono tangly-muted flex flex-wrap items-center gap-3 text-xs'>
+              <span>{post?.publishDay || post?.lastEditedDay || '近期'}</span>
+              {post?.category && (
+                <>
+                  <span aria-hidden='true'>·</span>
+                  <SmartLink
+                    href={`/category/${post.category}`}
+                    className='tangly-nav-link'
+                  >
+                    {post.category}
+                  </SmartLink>
+                </>
+              )}
+            </div>
+          </div>
+
+          <h1 className='tangly-article-title mt-7 max-w-4xl'>
+            {post?.title}
+          </h1>
+
+          {post?.summary && (
+            <p className='tangly-muted mt-5 max-w-3xl text-base leading-7 sm:text-lg'>
+              {post.summary}
+            </p>
+          )}
+
+          {Array.isArray(post?.tags) && post.tags.length > 0 && (
+            <div className='mt-6 flex flex-wrap gap-2'>
+              {post.tags.map(tag => (
+                <SmartLink
+                  key={tag}
+                  href={`/tag/${encodeURIComponent(tag)}`}
+                  className='tangly-tag-pill'
+                >
+                  #{tag}
+                </SmartLink>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* 双栏正文 + 右侧粘性 TOC */}
+      <div
+        className={`tangly-container tangly-article-grid ${hasToc ? 'has-toc' : ''}`}
+      >
+        <article id='article-wrapper' className='min-w-0 max-w-3xl'>
+          <NotionPage {...props} />
+
+          <div className='mt-10 border-t border-[var(--tangly-hairline)] pt-6'>
+            <ShareBar post={post} />
+          </div>
+
+          {(prev || next) && (
+            <nav aria-label='上下篇导航' className='tangly-prev-next'>
+              {prev ? (
+                <SmartLink href={getPostHref(prev)} className='tangly-pn-card'>
+                  <span className='tangly-mono tangly-muted text-xs'>
+                    ← 上一篇
+                  </span>
+                  <span className='tangly-serif text-base font-bold'>
+                    {prev.title}
+                  </span>
+                </SmartLink>
+              ) : (
+                <div />
+              )}
+
+              {next && (
+                <SmartLink
+                  href={getPostHref(next)}
+                  className='tangly-pn-card sm:text-right'
+                >
+                  <span className='tangly-mono tangly-muted text-xs'>
+                    下一篇 →
+                  </span>
+                  <span className='tangly-serif text-base font-bold'>
+                    {next.title}
+                  </span>
+                </SmartLink>
+              )}
+            </nav>
+          )}
+
+          <div className='mt-10'>
+            <Comment frontMatter={post} />
+          </div>
+        </article>
+
+        {hasToc && (
+          <div className='hidden lg:block'>
+            <ArticleToc toc={toc} />
+          </div>
+        )}
+      </div>
     </main>
   )
 }
