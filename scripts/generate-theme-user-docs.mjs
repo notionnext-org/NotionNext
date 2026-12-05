@@ -51,6 +51,7 @@ const scenes = {
   opc: '个人主页、一人公司入口、AI 工作流展示',
   proxio: '作品集、SaaS 品牌站',
   commerce: '商品展示页',
+  editorial: '现代数字刊物博客、双模阅读体验与杂志式专题聚合',
   magzine: '杂志封面大图列表',
   claude: '文档风、GitHub 式首页',
   endspace: '工业风加载与侧栏',
