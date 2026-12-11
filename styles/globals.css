@@ -35,6 +35,18 @@
 
 html {
   overflow-x: hidden;
+  color-scheme: light;
+}
+
+html.dark,
+html[data-theme='dark'] {
+  color-scheme: dark;
+  background-color: #000000;
+}
+
+html.dark body,
+html[data-theme='dark'] body {
+  background-color: #000000;
 }
 
 .wrapper {
@@ -306,8 +318,8 @@ a.avatar-wrapper {
 /* Chatbase 在移动端禁止遮挡 */
 @media (max-width: 700px) {
   button#chatbase-bubble-button {
-    margin-bottom: 42px;
-    margin-right: 20px;
+    margin-bottom: calc(42px + env(safe-area-inset-bottom, 0px));
+    margin-right: calc(20px + env(safe-area-inset-right, 0px));
   }
 }
 

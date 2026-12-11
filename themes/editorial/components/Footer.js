@@ -30,7 +30,10 @@ const Footer = ({ title }) => {
   const isDark = mounted ? isDarkMode : false
 
   return (
-    <footer id='footer-bottom' className='ed-footer relative z-10 w-full'>
+    <footer
+      id='footer-bottom'
+      className='ed-footer relative z-10 w-full'
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
       <div className='ed-container py-14 sm:py-16'>
         <div className='flex flex-col justify-between gap-12 lg:flex-row'>
           <div className='max-w-sm space-y-4'>
