@@ -1,6 +1,6 @@
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
-import { getPwaConfig } from '@/lib/pwa'
+import { getPwaConfig, resolvePwaThemeColors } from '@/lib/pwa'
 import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
 import { isHttpLink, loadExternalResource } from '@/lib/utils'
 import Head from 'next/head'
@@ -22,7 +22,11 @@ const SEO = props => {
   let url = PATH?.length ? createSiteUrl(LINK, SUB_PATH) || LINK : LINK
   let image
   const router = useRouter()
-  const meta = getSEOMeta(props, router, useGlobal()?.locale)
+  const globalState = useGlobal() || {}
+  const isDarkMode = Boolean(globalState.isDarkMode)
+  const activeTheme = globalState.theme
+  const themeConfig = globalState.THEME_CONFIG
+  const meta = getSEOMeta(props, router, globalState.locale)
   const webFontUrl = siteConfig('FONT_URL')
   const hasWebFontUrl = Array.isArray(webFontUrl)
     ? webFontUrl.filter(Boolean).length > 0
@@ -103,6 +107,18 @@ const SEO = props => {
   const pwaConfig = pwaEnabled
     ? getPwaConfig({ siteInfo, notionConfig: NOTION_CONFIG })
     : null
+  const chromeColors = resolvePwaThemeColors({
+    themeId: activeTheme,
+    notionConfig: NOTION_CONFIG,
+    themeConfig,
+    fallbackLight: pwaEnabled ? pwaConfig?.themeColor : '#ffffff',
+    fallbackDark: BACKGROUND_DARK
+  })
+  const metaThemeColor = isDarkMode
+    ? chromeColors.dark
+    : pwaEnabled
+      ? pwaConfig.themeColor
+      : chromeColors.light
 
   const COMMENT_WEBMENTION_ENABLE = siteConfig(
     'COMMENT_WEBMENTION_ENABLE',
@@ -135,20 +151,27 @@ const SEO = props => {
     <Head>
       <link rel='icon' href={favicon} />
       <title>{title}</title>
+      <meta key='theme-color' name='theme-color' content={metaThemeColor} />
       <meta
-        name='theme-color'
-        content={pwaEnabled ? pwaConfig.themeColor : BACKGROUND_DARK}
+        key='color-scheme'
+        name='color-scheme'
+        content={isDarkMode ? 'dark' : 'light'}
       />
       <meta
+        key='viewport'
         name='viewport'
-        content='width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0'
+        content='width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, viewport-fit=cover'
       />
       <meta name='robots' content='follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1' />
       <meta charSet='UTF-8' />
       <meta name='format-detection' content='telephone=no' />
       <meta name='mobile-web-app-capable' content='yes' />
       <meta name='apple-mobile-web-app-capable' content='yes' />
-      <meta name='apple-mobile-web-app-status-bar-style' content='default' />
+      <meta
+        key='apple-mobile-web-app-status-bar-style'
+        name='apple-mobile-web-app-status-bar-style'
+        content={isDarkMode ? 'black' : 'default'}
+      />
       <meta name='apple-mobile-web-app-title' content={title} />
       {pwaEnabled && (
         <>

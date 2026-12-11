@@ -258,7 +258,9 @@ export const CatalogFloat = ({ post }) => {
           style={{
             backgroundColor: 'color-mix(in srgb, var(--ed-surface) 92%, transparent)',
             border: '1px solid var(--ed-line)',
-            color: 'var(--ed-text)'
+            color: 'var(--ed-text)',
+            bottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))',
+            right: 'calc(1rem + env(safe-area-inset-right, 0px))'
           }}>
           <i className='fas fa-list-ul' style={{ color: 'var(--ed-accent)' }} />
           <span>目录</span>
@@ -271,7 +273,9 @@ export const CatalogFloat = ({ post }) => {
             onClick={() => changeTocVisible(false)}
             className='fixed inset-0 z-40 bg-black/60 backdrop-blur-xs'
           />
-          <div className='fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md'>
+          <div
+            className='fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md'
+            style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}>
             <div
               className='rounded-2xl p-5 shadow-2xl'
               style={{

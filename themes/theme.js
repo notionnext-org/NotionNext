@@ -484,9 +484,14 @@ export const initDarkMode = (updateDarkMode, defaultDarkMode) => {
   }
 
   updateDarkMode(newDarkMode)
-  document
-    .getElementsByTagName('html')[0]
-    .setAttribute('class', newDarkMode ? 'dark' : 'light')
+  const htmlElement = document.getElementsByTagName('html')[0]
+  if (htmlElement) {
+    const mode = newDarkMode ? 'dark' : 'light'
+    htmlElement.classList?.remove(newDarkMode ? 'light' : 'dark')
+    htmlElement.classList?.add(mode)
+    htmlElement.style.colorScheme = mode
+  }
+  return newDarkMode
 }
 
 /**

@@ -170,7 +170,12 @@ const LayoutBase = props => {
           )}
         </div>
 
-        <div className='fixed right-4 bottom-4 z-20'>
+        <div
+          className='fixed right-4 bottom-4 z-20'
+          style={{
+            bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+            right: 'calc(1rem + env(safe-area-inset-right, 0px))'
+          }}>
           <JumpToTopButton />
         </div>
 
