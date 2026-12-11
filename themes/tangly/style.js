@@ -75,6 +75,50 @@ const Style = ({ accentOverride = '' }) => (
       border-bottom: 1px solid var(--tangly-hairline);
     }
 
+    /* 首页透明覆盖顶栏（放在基础样式确保动态块水合前首帧即透明悬浮） */
+    #theme-tangly .tangly-header.is-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: transparent;
+      backdrop-filter: none;
+      border-bottom: 1px solid transparent;
+      color: #f2f0eb;
+      transition:
+        background-color 0.28s ease,
+        border-color 0.28s ease,
+        backdrop-filter 0.28s ease;
+    }
+
+    #theme-tangly .tangly-header.is-overlay.is-scrolled {
+      background: rgba(7, 7, 10, 0.78);
+      backdrop-filter: saturate(150%) blur(14px);
+      border-bottom-color: rgba(255, 255, 255, 0.08);
+    }
+
+    #theme-tangly .tangly-header.is-overlay a,
+    #theme-tangly .tangly-header.is-overlay .tangly-nav-link {
+      color: rgba(242, 240, 235, 0.72);
+    }
+
+    #theme-tangly .tangly-header.is-overlay a:hover,
+    #theme-tangly .tangly-header.is-overlay .tangly-nav-link:hover,
+    #theme-tangly .tangly-header.is-overlay .tangly-brand-name {
+      color: #f2f0eb;
+    }
+
+    #theme-tangly .tangly-header.is-overlay .tangly-status-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: rgba(242, 240, 235, 0.8);
+    }
+
+    #theme-tangly .tangly-header.is-overlay .tangly-status-dot {
+      background: #ff5a1f;
+    }
+
     #theme-tangly .tangly-nav-link {
       color: var(--tangly-console-text-secondary);
       transition: color 0.16s ease;
