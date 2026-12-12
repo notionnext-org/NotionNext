@@ -56,6 +56,7 @@ beforeEach(() => {
   mockSearch.mockReset()
   mockTagOptions = []
   mockRouter.asPath = '/'
+  delete mockConfig.COPILOT_ENABLE
   Object.assign(mockConfig, {
     ALGOLIA_APP_ID: 'audit-app',
     ALGOLIA_SEARCH_ONLY_APP_KEY: 'audit-search-key',
@@ -490,4 +491,21 @@ test('positions wrapper above theme headers with safe-area padding and keeps bac
 
   fireEvent.click(backdrop)
   expect(wrapper).toHaveClass('invisible')
+})
+
+test('yields Ctrl+K to Tangly Copilot when COPILOT_ENABLE is enabled while keeping openSearch working', () => {
+  mockConfig.COPILOT_ENABLE = 'true'
+  const ref = createRef()
+  render(<AlgoliaSearchModal cRef={ref} />)
+
+  const wrapper = document.getElementById('search-wrapper')
+  expect(wrapper).toHaveClass('invisible')
+
+  fireEvent.keyDown(document, { key: 'k', code: 'KeyK', ctrlKey: true })
+  fireEvent.keyUp(document, { key: 'k', code: 'KeyK', ctrlKey: true })
+  expect(wrapper).toHaveClass('invisible')
+  expect(mockRouter.push).not.toHaveBeenCalled()
+
+  act(() => ref.current.openSearch())
+  expect(wrapper).not.toHaveClass('invisible')
 })

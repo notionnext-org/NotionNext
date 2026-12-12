@@ -63,6 +63,13 @@ export default function AlgoliaSearchModal({ cRef }) {
   const restoringFocus = useRef(false)
   const titleId = useId()
   const router = useRouter()
+  const { NOTION_CONFIG } = useGlobal() || {}
+  const copilotRaw = siteConfig('COPILOT_ENABLE', false, NOTION_CONFIG)
+  const isCopilotEnabled =
+    copilotRaw === true ||
+    copilotRaw === 'true' ||
+    copilotRaw === 'Yes' ||
+    copilotRaw === 1
   const appId = siteConfig('ALGOLIA_APP_ID')
   const searchKey = siteConfig('ALGOLIA_SEARCH_ONLY_APP_KEY')
   const indexName = siteConfig('ALGOLIA_INDEX')
@@ -90,13 +97,14 @@ export default function AlgoliaSearchModal({ cRef }) {
   /**
    * 快捷键设置
    */
+  // 开启 Tangly Copilot 时将 Ctrl+K 让给 Copilot，顶栏搜索按钮与 openSearch() 仍正常打开 Algolia 搜索弹窗
   useHotkeys(
     'ctrl+k',
     e => {
       e.preventDefault()
       openSearch()
     },
-    { enabled: Boolean(appId) }
+    { enabled: Boolean(appId) && !isCopilotEnabled }
   )
   // 修改快捷键的使用逻辑
   useHotkeys(
