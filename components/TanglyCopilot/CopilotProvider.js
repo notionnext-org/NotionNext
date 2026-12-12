@@ -79,35 +79,7 @@ export function CopilotProvider({ children, post = null }) {
     [post?.id, post?.slug, post?.title, post?.category, post?.summary]
   )
 
-  // Restore verified admin session in browser tab only if present
-  useEffect(() => {
-    if (!enabled || typeof window === 'undefined') return
-    try {
-      const saved = window.sessionStorage.getItem('tc_admin_secret')
-      if (saved) {
-        fetch(`${apiBase}/admin`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-copilot-admin-secret': saved
-          },
-          body: JSON.stringify({ action: 'verify' })
-        })
-          .then(r => (r.ok ? r.json() : null))
-          .then(data => {
-            if (data?.ok) {
-              setAdminSecret(saved)
-              setIsAdmin(true)
-            } else {
-              window.sessionStorage.removeItem('tc_admin_secret')
-            }
-          })
-          .catch(() => {})
-      }
-    } catch {
-      // ignore storage failure
-    }
-  }, [enabled, apiBase])
+  // Admin authentication remains strictly in React memory for the active page session (never persisted in WebStorage)
 
   // Load dynamic context chips & quota for current page
   useEffect(() => {
@@ -203,9 +175,6 @@ export function CopilotProvider({ children, post = null }) {
       setAdminSecret(clean)
       setIsAdmin(true)
       setShowAdminAuthBar(false)
-      try {
-        window.sessionStorage.setItem('tc_admin_secret', clean)
-      } catch {}
       setMessages(prev => [
         ...prev,
         {
@@ -224,9 +193,6 @@ export function CopilotProvider({ children, post = null }) {
     setAdminSecret('')
     setIsAdmin(false)
     setShowAdminAuthBar(false)
-    try {
-      window.sessionStorage.removeItem('tc_admin_secret')
-    } catch {}
   }, [])
 
   const stopStreaming = useCallback(() => {

@@ -248,6 +248,16 @@ async function runModeSync(args) {
   console.log(JSON.stringify({ ...res, evidenceFile: evPath }, null, 2))
 }
 
+function isHostnameOrSubdomain(rawUrl, rootDomain) {
+  try {
+    const host = new URL(String(rawUrl || '')).hostname.toLowerCase()
+    const root = String(rootDomain || '').toLowerCase()
+    return host === root || host.endsWith(`.${root}`)
+  } catch {
+    return false
+  }
+}
+
 async function runModeVerify(args) {
   const target = String(args.target || 'local')
   const port = Number(args.port || 3099)
@@ -304,9 +314,9 @@ async function runModeVerify(args) {
         ragRes.status === 200 &&
         ragRes.text.length > 60 &&
         Boolean(citationCard?.citations?.length) &&
-        citationCard.citations.some(c => String(c.url).includes('blog.tangly1024.com')) &&
+        citationCard.citations.some(c => isHostnameOrSubdomain(c.url, 'blog.tangly1024.com')) &&
         Boolean(productCard?.products?.length) &&
-        productCard.products.some(p => String(p.url).includes('tangly1024.com')),
+        productCard.products.some(p => isHostnameOrSubdomain(p.url, 'tangly1024.com')),
       detail: {
         answerChars: ragRes.text.length,
         citations: citationCard?.citations?.map(c => c.url) || [],
@@ -978,8 +988,7 @@ async function runModeDeploy(args) {
         kvUploaded: Boolean(kvId),
         kvBoundVerified: Boolean(kvBindingResult?.kvBoundVerified),
         secretsUpdated: Boolean(projectName),
-        accountId: kvBindingResult?.accountId || accountId || undefined,
-        projectName: projectName || undefined,
+        projectConfigured: Boolean(projectName),
         prodEnvKeyCount: kvBindingResult?.prodEnvKeyCount,
         previewEnvKeyCount: kvBindingResult?.previewEnvKeyCount
       },
@@ -1029,6 +1038,18 @@ async function main() {
 }
 
 main().catch(err => {
-  console.error(`[copilot:manage] ERROR: ${err.message}`)
+  const safeName = err && typeof err.name === 'string' ? err.name : 'Error'
+  const safeCode =
+    err && (typeof err.code === 'string' || typeof err.status === 'number')
+      ? ` (${err.code || err.status})`
+      : ''
+  try {
+    fs.mkdirSync(RESULTS_DIR, { recursive: true })
+    const rawMsg = String(err?.message || safeName)
+      .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
+      .replace(/\b(AIza[0-9A-Za-z_-]{16,}|secret_[0-9A-Za-z_-]{16,}|ntn_[0-9A-Za-z_-]{16,})\b/g, '[REDACTED]')
+    fs.writeFileSync(path.join(RESULTS_DIR, 'last-error.log'), `[${new Date().toISOString()}] ${rawMsg}\n`)
+  } catch {}
+  console.error(`[copilot:manage] FAILED: ${safeName}${safeCode} (details written to results/copilot/last-error.log)`)
   process.exit(1)
 })
