@@ -1,4 +1,5 @@
 import Collapse from '@/components/Collapse'
+import { CopilotNavbarTrigger } from '@/components/TanglyCopilot'
 import { Moon, Sun } from '@/components/HeroIcons'
 import LazyImage from '@/components/LazyImage'
 import SmartLink from '@/components/SmartLink'
@@ -164,8 +165,9 @@ export default function Header(props) {
               )}
             </div>
 
-            {/* 右区：主站回链 + 搜索 + 深浅切换 + 移动汉堡 */}
+            {/* 右区：主站回链 + Copilot + 搜索 + 深浅切换 + 移动汉堡 */}
             <div className='flex shrink-0 items-center justify-end gap-2'>
+              <CopilotNavbarTrigger />
               {mainSiteUrl && (
                 <SmartLink
                   href={mainSiteUrl}
