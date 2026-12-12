@@ -474,9 +474,16 @@ test('positions wrapper above theme headers with safe-area padding and keeps bac
   )
   expect(wrapper).not.toHaveClass('z-30', 'sm:mt-[10vh]')
 
-  expect(dialog).toHaveClass('relative', 'z-10', 'h-auto', 'overflow-hidden')
+  expect(dialog).toHaveClass('relative', 'z-10', 'h-auto', 'overflow-hidden', 'sm:max-h-[min(80vh,100%)]')
   expect(dialog.className.split(/\s+/)).not.toContain('dark:bg-')
   expect(dialog.className.split(/\s+/)).not.toContain('hover:border-blue-600')
+
+  const input = screen.getByRole('textbox', { name: '搜索关键词' })
+  expect(input).toHaveClass('focus:outline-none')
+  expect(input).not.toHaveClass('outline-blue-500')
+
+  const closeButton = screen.getByRole('button', { name: '关闭搜索' })
+  expect(closeButton).toHaveClass('p-2')
 
   expect(backdrop).toBeInTheDocument()
   expect(backdrop).toHaveClass('fixed', 'inset-0', 'z-0')

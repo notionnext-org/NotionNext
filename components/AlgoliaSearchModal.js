@@ -301,14 +301,14 @@ export default function AlgoliaSearchModal({ cRef }) {
         tabIndex={-1}
         className={`${
           isModalOpen ? 'opacity-100' : 'invisible opacity-0 translate-y-10'
-        } relative z-10 max-h-full sm:max-h-[80vh] flex flex-col justify-between w-full min-h-[10rem] h-auto max-w-xl dark:bg-hexo-black-gray dark:border-gray-800 bg-white p-4 sm:p-5 rounded-lg shadow-2xl border border-gray-200 hover:border-gray-300 dark:hover:border-gray-600 duration-300 transition-all overflow-hidden`}>
+        } relative z-10 max-h-full sm:max-h-[min(80vh,100%)] flex flex-col justify-between w-full min-h-[10rem] h-auto max-w-xl dark:bg-hexo-black-gray dark:border-gray-800 bg-white p-4 sm:p-5 rounded-lg shadow-2xl border border-gray-200 hover:border-gray-300 dark:hover:border-gray-600 duration-300 transition-all overflow-hidden`}>
         <div className='flex justify-between items-center'>
           <div id={titleId} className='text-2xl text-blue-600 dark:text-yellow-600 font-bold'>
             搜索
           </div>
           <div>
             <button type='button' aria-label='关闭搜索'
-              className='text-gray-600 dark:text-gray-300 fa-solid fa-xmark p-1 cursor-pointer hover:text-blue-600'
+              className='text-gray-600 dark:text-gray-300 fa-solid fa-xmark p-2 cursor-pointer hover:text-blue-600'
               onClick={closeModal} />
           </div>
         </div>
@@ -320,7 +320,7 @@ export default function AlgoliaSearchModal({ cRef }) {
           onChange={e => handleInputChange(e)}
           onFocus={() => setIsInputFocused(true)} // 聚焦时
           onBlur={() => setIsInputFocused(false)} // 失去焦点时
-          className='text-black dark:text-gray-200 bg-gray-50 dark:bg-gray-600 outline-blue-500 w-full px-4 my-2 py-1 mb-4 border rounded-md'
+          className='text-black dark:text-gray-200 bg-gray-50 dark:bg-gray-600 focus:outline-none w-full px-4 my-2 py-1 mb-4 border rounded-md'
           ref={inputRef}
         />
 

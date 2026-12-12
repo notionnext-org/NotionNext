@@ -199,4 +199,76 @@ describe('checkDataFromAlgolia', () => {
     expect(forced.aborted).toBe(false)
     expect(forced.deletedIds).toHaveLength(10)
   })
+
+  test('treats trailing comma in NOTION_PAGE_ID as a single source', async () => {
+    mockBlogConfig.NOTION_PAGE_ID = 'single-database-id,'
+    mockBrowseObjects.mockImplementation(({ batch }) => {
+      batch([{ objectID: 'pub-1' }, { objectID: 'stale-1' }])
+      return Promise.resolve()
+    })
+
+    const res = await checkDataFromAlgolia({ allPages: [makePublishedPost('pub-1')] })
+    expect(res.skippedFullPrune).toBeUndefined()
+    expect(res.deletedIds).toEqual(['stale-1'])
+    expect(mockBrowseObjects).toHaveBeenCalledTimes(1)
+  })
+
+  test('falls back to default maxDeleteRatio when ALGOLIA_PRUNE_MAX_RATIO is empty or out of bounds', async () => {
+    const remoteHits = Array.from({ length: 10 }, (_, idx) => ({ objectID: `id-${idx}` }))
+    mockBrowseObjects.mockImplementation(({ batch }) => {
+      batch(remoteHits)
+      return Promise.resolve()
+    })
+    const originalEnv = process.env.ALGOLIA_PRUNE_MAX_RATIO
+    const twoStalePages = Array.from({ length: 8 }, (_, idx) => makePublishedPost(`id-${idx}`))
+    const sixStalePages = Array.from({ length: 4 }, (_, idx) => makePublishedPost(`id-${idx}`))
+
+    try {
+      for (const badValue of ['', '   ', '0', '-0.5', '50', 'abc']) {
+        jest.clearAllMocks()
+        process.env.ALGOLIA_PRUNE_MAX_RATIO = badValue
+
+        // 2/10 = 0.2 <= default 0.5 -> allowed (would falsely abort if '' became 0)
+        const allowed = await checkDataFromAlgolia({ allPages: twoStalePages })
+        expect(allowed.aborted).toBe(false)
+        expect(allowed.deletedIds).toEqual(['id-8', 'id-9'])
+
+        // 6/10 = 0.6 > default 0.5 -> aborted (would bypass if '50' were accepted)
+        const aborted = await checkDataFromAlgolia({ allPages: sixStalePages })
+        expect(aborted.aborted).toBe(true)
+        expect(aborted.reason).toBe('delete-ratio-exceeded')
+      }
+    } finally {
+      if (originalEnv === undefined) {
+        delete process.env.ALGOLIA_PRUNE_MAX_RATIO
+      } else {
+        process.env.ALGOLIA_PRUNE_MAX_RATIO = originalEnv
+      }
+    }
+  })
+
+  test('deletes more than 500 stale records in 500-item batches', async () => {
+    const keep = Array.from({ length: 700 }, (_, idx) => makePublishedPost(`keep-${idx}`))
+    const remoteHits = [
+      ...keep.map(p => ({ objectID: p.id })),
+      ...Array.from({ length: 620 }, (_, idx) => ({ objectID: `stale-${idx}` }))
+    ]
+    mockBrowseObjects.mockImplementation(({ batch }) => {
+      batch(remoteHits)
+      return Promise.resolve()
+    })
+
+    const res = await checkDataFromAlgolia({ allPages: keep })
+    expect(mockDeleteObjects).toHaveBeenCalledTimes(2)
+    expect(mockDeleteObjects.mock.calls[0][0]).toHaveLength(500)
+    expect(mockDeleteObjects.mock.calls[1][0]).toHaveLength(120)
+    expect(res.deletedIds).toHaveLength(620)
+  })
+
+  test('returns error object cleanly when browseObjects throws', async () => {
+    mockBrowseObjects.mockRejectedValue(new Error('network timeout'))
+    const res = await checkDataFromAlgolia({ allPages: [makePublishedPost('pub-1')] })
+    expect(res).toEqual({ error: 'network timeout', deletedIds: [] })
+    expect(mockDeleteObjects).not.toHaveBeenCalled()
+  })
 })

@@ -1,9 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { run } from './prune-index.mjs'
+import {
+  extractNextDataFromHtml,
+  extractNextStaticScriptSrcs,
+  normalizeSlug,
+  parseCliArgs,
+  run
+} from './prune-index.mjs'
 
 function makeHtml({ posts, notionConfig = {}, chunkSrcs = [] }) {
   const payload = JSON.stringify({
@@ -251,6 +257,230 @@ test('apply blocks high stale ratio unless --allow-high-ratio is passed', async 
       clientFactory
     })
     assert.equal(forced.deletedCount, 3)
+  } finally {
+    await rm(tempDir, { recursive: true, force: true })
+  }
+})
+
+test('extractNextDataFromHtml, extractNextStaticScriptSrcs and normalizeSlug handle edge cases without ReDoS', () => {
+  const htmlDouble = '<html><head></head><body><script type="application/json" id="__NEXT_DATA__">{"ok":true}</script></body></html>'
+  assert.deepEqual(extractNextDataFromHtml(htmlDouble), { ok: true })
+
+  const htmlSingle = "<SCRIPT id='__NEXT_DATA__' type='application/json'>{\"v\":2}</SCRIPT>"
+  assert.deepEqual(extractNextDataFromHtml(htmlSingle), { v: 2 })
+
+  assert.throws(() => extractNextDataFromHtml('<html><body>no next data</body></html>'), /__NEXT_DATA__/)
+
+  const scriptHtml = [
+    '<script src="/_next/static/chunks/main-1.js?v=1"></script>',
+    "<script defer src='https://cdn.example.com/blog/_next/static/app.js'></script>",
+    '<script data-src="/_next/static/ignored.js" src="/other/vendor.js"></script>',
+    '<script src="/_next/static/styles/main.css"></script>'
+  ].join('')
+  assert.deepEqual(extractNextStaticScriptSrcs(scriptHtml), [
+    '/_next/static/chunks/main-1.js?v=1',
+    'https://cdn.example.com/blog/_next/static/app.js'
+  ])
+
+  assert.equal(normalizeSlug('///blog/post-1///', '///blog///'), 'post-1')
+  assert.equal(normalizeSlug('/article/keep-1/'), 'article/keep-1')
+})
+
+test('apply rejects truncated plan, invalid maxDeleteRatio, stale plan, and skips empty backup on rerun', async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), 'algolia-guard-test-'))
+  try {
+    const store = new Map([
+      ['1111-1111', { objectID: '1111-1111', title: 'Keep 1', slug: 'article/keep-1' }],
+      ['old-1', { objectID: 'old-1', title: 'Old 1', slug: 'old-1' }]
+    ])
+    const clientFactory = createFakeClientFactory(store)
+
+    // CLI 非法 --max-delete-ratio 必须拦截，不得静默绕过
+    const badCli = parseCliArgs(['apply', '--max-delete-ratio=abc'])
+    assert.ok(Number.isNaN(badCli.maxDeleteRatio))
+    const emptyCli = parseCliArgs(['apply', '--max-delete-ratio='])
+    assert.ok(Number.isNaN(emptyCli.maxDeleteRatio))
+
+    for (const invalidRatio of [Number.NaN, -0.1, 1.5]) {
+      await assert.rejects(
+        () =>
+          run({
+            mode: 'plan',
+            siteUrl: 'https://blog.example.com',
+            maxDeleteRatio: invalidRatio,
+            outDir: tempDir
+          }),
+        /Invalid maxDeleteRatio/
+      )
+    }
+
+    // search-only-truncated plan 拦截
+    const truncatedPlanPath = path.join(tempDir, 'truncated-plan.json')
+    await writeFile(
+      truncatedPlanPath,
+      JSON.stringify({
+        at: new Date().toISOString(),
+        mode: 'plan',
+        scanComplete: false,
+        target: { siteUrl: 'https://blog.example.com', appId: 'APP123456', indexName: 'blog_idx' },
+        stats: { validArchivePostCount: 1, remoteRecordCount: 2 },
+        staleRecords: [{ objectID: 'old-1' }]
+      }),
+      'utf8'
+    )
+    await assert.rejects(
+      () =>
+        run({
+          mode: 'apply',
+          siteUrl: 'https://blog.example.com',
+          planPath: truncatedPlanPath,
+          adminKey: 'admin-key',
+          authorized: 'test truncated guard',
+          outDir: tempDir,
+          clientFactory
+        }),
+      /search-only-truncated/
+    )
+
+    // 超过 24 小时过期 plan 拦截，传 allowStalePlan 放行
+    const stalePlanPath = path.join(tempDir, 'stale-plan.json')
+    await writeFile(
+      stalePlanPath,
+      JSON.stringify({
+        at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+        mode: 'plan',
+        scanComplete: true,
+        target: { siteUrl: 'https://blog.example.com', appId: 'APP123456', indexName: 'blog_idx' },
+        stats: { validArchivePostCount: 1, remoteRecordCount: 2 },
+        staleRecords: [{ objectID: 'old-1' }]
+      }),
+      'utf8'
+    )
+    await assert.rejects(
+      () =>
+        run({
+          mode: 'apply',
+          siteUrl: 'https://blog.example.com',
+          planPath: stalePlanPath,
+          adminKey: 'admin-key',
+          authorized: 'test stale plan guard',
+          outDir: tempDir,
+          clientFactory
+        }),
+      /stale/i
+    )
+
+    const firstApply = await run({
+      mode: 'apply',
+      siteUrl: 'https://blog.example.com',
+      planPath: stalePlanPath,
+      adminKey: 'admin-key',
+      authorized: 'test allow stale plan',
+      allowStalePlan: true,
+      outDir: tempDir,
+      clientFactory
+    })
+    assert.equal(firstApply.deletedCount, 1)
+    assert.equal(firstApply.backedUpCount, 1)
+    assert.ok(firstApply.backupPath)
+
+    // 幂等重跑 apply：目标已无待删记录时，不落盘空 backup 文件
+    const secondApply = await run({
+      mode: 'apply',
+      siteUrl: 'https://blog.example.com',
+      planPath: stalePlanPath,
+      adminKey: 'admin-key',
+      authorized: 'test idempotent rerun',
+      allowStalePlan: true,
+      outDir: tempDir,
+      clientFactory
+    })
+    assert.equal(secondApply.deletedCount, 0)
+    assert.equal(secondApply.backedUpCount, 0)
+    assert.equal(secondApply.backupPath, null)
+
+    // 空备份传入 rollback 拒绝恢复
+    const emptyBackupPath = path.join(tempDir, 'empty-backup.json')
+    await writeFile(
+      emptyBackupPath,
+      JSON.stringify({
+        target: { siteUrl: 'https://blog.example.com', appId: 'APP123456', indexName: 'blog_idx' },
+        records: []
+      }),
+      'utf8'
+    )
+    await assert.rejects(
+      () =>
+        run({
+          mode: 'rollback',
+          backupPath: emptyBackupPath,
+          adminKey: 'admin-key',
+          authorized: 'test empty rollback',
+          outDir: tempDir,
+          clientFactory
+        }),
+      /no records/i
+    )
+  } finally {
+    await rm(tempDir, { recursive: true, force: true })
+  }
+})
+
+test('supports SUB_PATH deployments and reports unresolved sitemap pages beyond 25 limit', async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), 'algolia-subpath-test-'))
+  try {
+    const extraPages = Array.from({ length: 27 }, (_, idx) => `extra-${idx + 1}`)
+    const archiveHtml = makeHtml({
+      notionConfig: { SUB_PATH: '/blog' },
+      posts: [{ id: 'post-1', title: 'Keep 1', slug: '/blog/article/keep-1' }],
+      chunkSrcs: ['/blog/_next/static/chunks/pages/_app-123.js']
+    })
+    const sitemap = makeSitemap([
+      'https://blog.example.com/blog/',
+      'https://blog.example.com/blog/archive',
+      'https://blog.example.com/blog/article/keep-1',
+      ...extraPages.map(slug => `https://blog.example.com/blog/${slug}`)
+    ])
+    const chunk =
+      'var e={ALGOLIA_APP_ID:"APP123456",ALGOLIA_SEARCH_ONLY_APP_KEY:"0123456789abcdef0123456789abcdef",ALGOLIA_INDEX:"blog_idx"};'
+
+    const subPathFetch = async url => {
+      if (url === 'https://blog.example.com/blog/archive') return archiveHtml
+      if (url === 'https://blog.example.com/blog/') return archiveHtml
+      if (url === 'https://blog.example.com/blog/sitemap.xml') return sitemap
+      if (url === 'https://blog.example.com/blog/_next/static/chunks/pages/_app-123.js') return chunk
+      for (const slug of extraPages) {
+        if (url === `https://blog.example.com/blog/${slug}`) {
+          return `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
+            props: { pageProps: { post: { id: `id-${slug}`, title: slug, slug } } }
+          })}</script></body></html>`
+        }
+      }
+      throw new Error(`Unexpected URL: ${url}`)
+    }
+
+    const store = new Map([
+      ['post-1', { objectID: 'post-1', title: 'Keep 1', slug: 'article/keep-1' }],
+      ['id-extra-1', { objectID: 'id-extra-1', title: 'Extra 1', slug: 'extra-1' }],
+      ['id-extra-26', { objectID: 'id-extra-26', title: 'Extra 26', slug: 'extra-26' }],
+      ['id-extra-27', { objectID: 'id-extra-27', title: 'Extra 27', slug: 'extra-27' }],
+      ['stale-1', { objectID: 'stale-1', title: 'Stale', slug: 'stale-1' }]
+    ])
+
+    const plan = await run({
+      mode: 'plan',
+      siteUrl: 'https://blog.example.com/blog',
+      adminKey: 'admin-key',
+      outDir: tempDir,
+      fetchText: subPathFetch,
+      clientFactory: createFakeClientFactory(store)
+    })
+
+    assert.equal(plan.target.siteUrl, 'https://blog.example.com/blog')
+    assert.equal(plan.stats.unresolvedSitemapPageCount, 2)
+    assert.equal(plan.stats.keepCount, 4)
+    assert.equal(plan.stats.staleCount, 1)
+    assert.deepEqual(plan.staleRecords.map(r => r.objectID), ['stale-1'])
   } finally {
     await rm(tempDir, { recursive: true, force: true })
   }

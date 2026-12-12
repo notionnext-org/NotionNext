@@ -14,6 +14,8 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const defaultProjectRoot = path.resolve(here, '../..')
 
 const DEFAULT_MAX_DELETE_RATIO = 0.5
+const DEFAULT_MAX_PLAN_AGE_HOURS = 24
+const MAX_SITEMAP_PAGE_RESOLVE = 25
 const DELETE_BATCH_SIZE = 500
 const SAVE_BATCH_SIZE = 500
 const SYSTEM_ROUTES = new Set(['', 'archive', 'category', 'tag', 'search', 'page'])
@@ -22,6 +24,21 @@ const createAlgoliaClient =
   typeof algoliasearch === 'function'
     ? algoliasearch
     : algoliasearch?.default
+
+function trimSlashes(value) {
+  const str = String(value || '')
+  let start = 0
+  let end = str.length
+  while (start < end && str.charCodeAt(start) === 47) start++
+  while (end > start && str.charCodeAt(end - 1) === 47) end--
+  return str.slice(start, end)
+}
+
+export function normalizeBaseUrl(siteUrl) {
+  const parsed = new URL(siteUrl)
+  const trimmedPath = trimSlashes(parsed.pathname)
+  return trimmedPath ? `${parsed.origin}/${trimmedPath}` : parsed.origin
+}
 
 export function normalizeId(id) {
   return String(id || '')
@@ -41,23 +58,109 @@ export function normalizeSlug(slug, subPath = '') {
   } catch (_) {
     // 保留原始字符串以兼容非标准百分号编码
   }
+  const hasLeadingSlash = clean.startsWith('/')
+  const trimmedClean = trimSlashes(clean)
+  if (!trimmedClean) return ''
+  const normalizedLeading = hasLeadingSlash ? `/${trimmedClean}` : trimmedClean
   if (subPath) {
-    const prefix = `/${String(subPath).replace(/^\/+|\/+$/g, '')}`
-    if (prefix !== '/' && clean.startsWith(`${prefix}/`)) {
-      clean = clean.slice(prefix.length)
+    const trimmedSub = trimSlashes(subPath)
+    const prefix = `/${trimmedSub}`
+    if (trimmedSub) {
+      if (normalizedLeading === prefix) return ''
+      if (normalizedLeading.startsWith(`${prefix}/`)) {
+        return trimSlashes(normalizedLeading.slice(prefix.length))
+      }
     }
   }
-  return clean.replace(/^\/+|\/+$/g, '')
+  return trimmedClean
 }
 
 export function extractNextDataFromHtml(html) {
-  const match = String(html || '').match(
-    /<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i
-  )
-  if (!match) {
-    throw new Error('Unable to locate __NEXT_DATA__ script tag in HTML.')
+  const source = String(html || '')
+  const lower = source.toLowerCase()
+  let searchFrom = 0
+  while (searchFrom < source.length) {
+    const doubleIdx = source.indexOf('id="__NEXT_DATA__"', searchFrom)
+    const singleIdx = source.indexOf("id='__NEXT_DATA__'", searchFrom)
+    let attrIdx = -1
+    if (doubleIdx !== -1 && singleIdx !== -1) {
+      attrIdx = Math.min(doubleIdx, singleIdx)
+    } else {
+      attrIdx = Math.max(doubleIdx, singleIdx)
+    }
+    if (attrIdx === -1) break
+
+    const tagStart = lower.lastIndexOf('<script', attrIdx)
+    const tagEnd = source.indexOf('>', attrIdx)
+    const prevClose = tagStart !== -1 ? source.lastIndexOf('>', attrIdx) : -1
+    const nextChar = tagStart !== -1 ? source[tagStart + 7] : ''
+    const isScriptTag =
+      nextChar === '>' ||
+      nextChar === ' ' ||
+      nextChar === '\t' ||
+      nextChar === '\r' ||
+      nextChar === '\n'
+    if (tagStart !== -1 && isScriptTag && tagEnd !== -1 && tagStart > prevClose) {
+      const closeScriptIdx = lower.indexOf('</script>', tagEnd + 1)
+      if (closeScriptIdx !== -1) {
+        return JSON.parse(source.slice(tagEnd + 1, closeScriptIdx))
+      }
+    }
+    searchFrom = attrIdx + 18
   }
-  return JSON.parse(match[1])
+  throw new Error('Unable to locate __NEXT_DATA__ script tag in HTML.')
+}
+
+export function extractNextStaticScriptSrcs(html) {
+  const source = String(html || '')
+  const lower = source.toLowerCase()
+  const srcs = []
+  let pos = 0
+  while (pos < source.length) {
+    const tagStart = lower.indexOf('<script', pos)
+    if (tagStart === -1) break
+    const nextChar = source[tagStart + 7]
+    if (
+      nextChar !== '>' &&
+      nextChar !== ' ' &&
+      nextChar !== '\t' &&
+      nextChar !== '\r' &&
+      nextChar !== '\n'
+    ) {
+      pos = tagStart + 7
+      continue
+    }
+    const tagEnd = source.indexOf('>', tagStart + 7)
+    if (tagEnd === -1) break
+
+    const tagText = source.slice(tagStart, tagEnd)
+    const tagLower = lower.slice(tagStart, tagEnd)
+    let attrPos = 0
+    while (attrPos < tagText.length) {
+      const srcIdx = tagLower.indexOf('src=', attrPos)
+      if (srcIdx === -1) break
+      if (srcIdx > 0 && !' \t\r\n'.includes(tagText[srcIdx - 1])) {
+        attrPos = srcIdx + 4
+        continue
+      }
+      const quote = tagText[srcIdx + 4]
+      if (quote !== '"' && quote !== "'") {
+        attrPos = srcIdx + 4
+        continue
+      }
+      const valueStart = srcIdx + 5
+      const valueEnd = tagText.indexOf(quote, valueStart)
+      if (valueEnd === -1) break
+      const rawSrc = tagText.slice(valueStart, valueEnd)
+      const cleanSrc = rawSrc.split('?')[0].split('#')[0]
+      if (cleanSrc.includes('/_next/static/') && cleanSrc.endsWith('.js')) {
+        srcs.push(rawSrc)
+      }
+      attrPos = valueEnd + 1
+    }
+    pos = tagEnd + 1
+  }
+  return srcs
 }
 
 export function extractUrlsFromSitemapXml(xml, siteUrl) {
@@ -132,13 +235,18 @@ export async function discoverSiteCatalog({
   indexOverride = '',
   searchKeyOverride = ''
 }) {
-  const base = new URL(siteUrl).origin
-  logProgress(`fetching ${base}/archive`)
-  const archiveHtml = await fetchText(`${base}/archive`)
+  const parsedUrl = new URL(siteUrl)
+  const origin = parsedUrl.origin
+  const initialPath = trimSlashes(parsedUrl.pathname)
+  const initialBase = normalizeBaseUrl(siteUrl)
+  logProgress(`fetching ${initialBase}/archive`)
+  const archiveHtml = await fetchText(`${initialBase}/archive`)
   const nextData = extractNextDataFromHtml(archiveHtml)
   const pageProps = nextData?.props?.pageProps || {}
   const notionConfig = pageProps.NOTION_CONFIG || {}
   const subPath = notionConfig.SUB_PATH || ''
+  const effectiveSubPath = trimSlashes(subPath || initialPath)
+  const siteBaseUrl = effectiveSubPath ? `${origin}/${effectiveSubPath}` : origin
 
   // 从 archivePosts 与 posts 提取全部公开文章
   const collectedPosts = []
@@ -171,26 +279,36 @@ export async function discoverSiteCatalog({
         id: String(post.id),
         normId,
         title: post.title || '',
-        slug: normalizeSlug(post.slug, subPath)
+        slug: normalizeSlug(post.slug, effectiveSubPath)
       })
     }
-    const normSlug = normalizeSlug(post.slug, subPath)
+    const normSlug = normalizeSlug(post.slug, effectiveSubPath)
     if (normSlug) validSlugs.add(normSlug)
   }
 
   // 拉取 sitemap.xml 补充独立 Page 路由（如 /about 等）
   let sitemapPaths = []
   try {
-    logProgress(`fetching ${base}/sitemap.xml`)
-    const sitemapXml = await fetchText(`${base}/sitemap.xml`)
-    sitemapPaths = extractUrlsFromSitemapXml(sitemapXml, base)
+    logProgress(`fetching ${siteBaseUrl}/sitemap.xml`)
+    let sitemapXml
+    try {
+      sitemapXml = await fetchText(`${siteBaseUrl}/sitemap.xml`)
+    } catch (err) {
+      if (effectiveSubPath) {
+        logProgress(`fallback fetching ${origin}/sitemap.xml`)
+        sitemapXml = await fetchText(`${origin}/sitemap.xml`)
+      } else {
+        throw err
+      }
+    }
+    sitemapPaths = extractUrlsFromSitemapXml(sitemapXml, origin)
   } catch (_) {
     // 某些静态导出站点可能不含动态 sitemap.xml，仅依赖 archive 时继续并记录
   }
 
   const sitemapExtraSlugs = new Set()
   for (const rawPath of sitemapPaths) {
-    const norm = normalizeSlug(rawPath, subPath)
+    const norm = normalizeSlug(rawPath, effectiveSubPath)
     if (!norm || SYSTEM_ROUTES.has(norm) || norm.startsWith('page/')) continue
     if (norm.startsWith('category/') || norm.startsWith('tag/')) continue
     if (norm === 'rss/feed.xml' || norm === 'sitemap.xml') continue
@@ -202,7 +320,14 @@ export async function discoverSiteCatalog({
   // 解析 sitemap 中独立单页（如 /about、/links）的当前真实 pageProps.post.id，剔除同 slug 历史废弃单页副本
   const validPageIdSet = new Set()
   const resolvedSitemapPageSlugs = new Set()
-  const extraTargets = Array.from(sitemapExtraSlugs).slice(0, 25)
+  const allExtraSlugs = Array.from(sitemapExtraSlugs)
+  const extraTargets = allExtraSlugs.slice(0, MAX_SITEMAP_PAGE_RESOLVE)
+  const unresolvedSitemapPageCount = Math.max(0, allExtraSlugs.length - extraTargets.length)
+  if (unresolvedSitemapPageCount > 0) {
+    logProgress(
+      `warning: ${allExtraSlugs.length} standalone sitemap pages found; truncated ID resolution at ${MAX_SITEMAP_PAGE_RESOLVE} (${unresolvedSitemapPageCount} unresolved, using slug fallback)`
+    )
+  }
   if (extraTargets.length > 0) {
     logProgress(`resolving ${extraTargets.length} standalone page IDs from sitemap`)
     for (let i = 0; i < extraTargets.length; i += 5) {
@@ -213,7 +338,7 @@ export async function discoverSiteCatalog({
             .split('/')
             .map(seg => encodeURIComponent(seg))
             .join('/')
-          const pageHtml = await fetchText(`${base}/${encodedPath}`)
+          const pageHtml = await fetchText(`${siteBaseUrl}/${encodedPath}`)
           const pageNextData = extractNextDataFromHtml(pageHtml)
           const post = pageNextData?.props?.pageProps?.post
           return { slug, post }
@@ -254,20 +379,20 @@ export async function discoverSiteCatalog({
     logProgress('scanning frontend chunks for public Algolia config')
     let homeHtml = ''
     try {
-      homeHtml = await fetchText(`${base}/`)
+      homeHtml = await fetchText(`${siteBaseUrl}/`)
     } catch (_) {
       homeHtml = ''
     }
     const rawMatches = [
-      ...Array.from(archiveHtml.matchAll(/<script[^>]+src="([^"]*\/_next\/static\/[^"]+\.js)"/gi)).map(m => m[1]),
-      ...Array.from(homeHtml.matchAll(/<script[^>]+src="([^"]*\/_next\/static\/[^"]+\.js)"/gi)).map(m => m[1])
+      ...extractNextStaticScriptSrcs(archiveHtml),
+      ...extractNextStaticScriptSrcs(homeHtml)
     ]
     const uniqueSrcs = Array.from(new Set(rawMatches)).slice(0, 30)
     for (let i = 0; i < uniqueSrcs.length; i += 5) {
       const batch = uniqueSrcs.slice(i, i + 5)
       const results = await Promise.allSettled(
         batch.map(async src => {
-          const scriptUrl = new URL(src, base).toString()
+          const scriptUrl = new URL(src, `${siteBaseUrl}/`).toString()
           return extractAlgoliaFromChunkText(await fetchText(scriptUrl))
         })
       )
@@ -283,10 +408,10 @@ export async function discoverSiteCatalog({
   }
 
   return {
-    siteUrl: base,
+    siteUrl: siteBaseUrl,
     siteTitle: pageProps?.siteInfo?.title || '',
     theme: notionConfig?.THEME || '',
-    subPath,
+    subPath: effectiveSubPath,
     appId: discoveredAppId,
     indexName: discoveredIndex,
     searchOnlyKey: discoveredSearchKey,
@@ -297,7 +422,8 @@ export async function discoverSiteCatalog({
     validSlugSet: validSlugs,
     protectedPostIdSet: protectedPostIds,
     sitemapExtraSlugs,
-    sitemapUrlCount: sitemapPaths.length
+    sitemapUrlCount: sitemapPaths.length,
+    unresolvedSitemapPageCount
   }
 }
 
@@ -493,7 +619,9 @@ export async function run({
   backupPath = '',
   authorized = '',
   allowHighRatio = false,
+  allowStalePlan = false,
   maxDeleteRatio = DEFAULT_MAX_DELETE_RATIO,
+  maxPlanAgeHours = DEFAULT_MAX_PLAN_AGE_HOURS,
   dryRun = false,
   projectRoot = defaultProjectRoot,
   outDir = '',
@@ -502,6 +630,25 @@ export async function run({
 } = {}) {
   if (!['plan', 'apply', 'verify', 'rollback'].includes(mode)) {
     throw new Error(`Unsupported mode: ${mode}. Expected plan|apply|verify|rollback.`)
+  }
+  if (
+    typeof maxDeleteRatio !== 'number' ||
+    !Number.isFinite(maxDeleteRatio) ||
+    maxDeleteRatio < 0 ||
+    maxDeleteRatio > 1
+  ) {
+    throw new Error(
+      `Invalid maxDeleteRatio: ${maxDeleteRatio}. Expected a number in [0, 1].`
+    )
+  }
+  if (
+    typeof maxPlanAgeHours !== 'number' ||
+    !Number.isFinite(maxPlanAgeHours) ||
+    maxPlanAgeHours <= 0
+  ) {
+    throw new Error(
+      `Invalid maxPlanAgeHours: ${maxPlanAgeHours}. Expected a positive number.`
+    )
   }
 
   const evidenceDir = outDir
@@ -555,6 +702,7 @@ export async function run({
       stats: {
         validArchivePostCount: catalog.validPosts.length,
         sitemapUrlCount: catalog.sitemapUrlCount,
+        unresolvedSitemapPageCount: catalog.unresolvedSitemapPageCount,
         remoteRecordCount: remote.records.length,
         keepCount: keep.length,
         staleCount: stale.length,
@@ -586,8 +734,23 @@ export async function run({
       throw new Error('Provided --plan file is not a valid plan report.')
     }
 
-    const targetSiteUrl = new URL(siteUrl).origin
-    if (planData.target?.siteUrl !== targetSiteUrl) {
+    const planTimestamp = Date.parse(planData.at || '')
+    const planAgeMs = Number.isFinite(planTimestamp)
+      ? Date.now() - planTimestamp
+      : Number.POSITIVE_INFINITY
+    const maxPlanAgeMs = maxPlanAgeHours * 60 * 60 * 1000
+    if ((!Number.isFinite(planTimestamp) || planAgeMs > maxPlanAgeMs) && !allowStalePlan) {
+      const ageDesc = Number.isFinite(planTimestamp)
+        ? `${(planAgeMs / (60 * 60 * 1000)).toFixed(1)}h old`
+        : 'missing valid timestamp'
+      throw new Error(
+        `Refusing apply: plan report is stale (${ageDesc}, limit ${maxPlanAgeHours}h). Re-run plan or pass --allow-stale-plan if confirmed.`
+      )
+    }
+
+    const targetSiteUrl = normalizeBaseUrl(siteUrl)
+    const planSiteUrl = planData.target?.siteUrl ? normalizeBaseUrl(planData.target.siteUrl) : ''
+    if (planSiteUrl !== targetSiteUrl) {
       throw new Error(
         `Target siteUrl mismatch: plan=${planData.target?.siteUrl}, arg=${targetSiteUrl}`
       )
@@ -640,18 +803,19 @@ export async function run({
       })
     }
 
-    const backupPayload = {
-      at: new Date().toISOString(),
-      target: planData.target,
-      recordCount: backupObjects.length,
-      records: backupObjects
+    let backupFile = null
+    if (!dryRun && backupObjects.length > 0) {
+      const backupPayload = {
+        at: new Date().toISOString(),
+        target: planData.target,
+        recordCount: backupObjects.length,
+        records: backupObjects
+      }
+      backupFile = await writeEvidence(evidenceDir, 'backup', backupPayload)
     }
-    const backupFile = dryRun
-      ? null
-      : await writeEvidence(evidenceDir, 'backup', backupPayload)
 
     const deletedIds = []
-    if (!dryRun && staleIdSet.size > 0) {
+    if (!dryRun && backupObjects.length > 0) {
       const targetIds = backupObjects.map(r => String(r.objectID))
       for (const chunk of chunkArray(targetIds, DELETE_BATCH_SIZE)) {
         await waitTask(index.deleteObjects(chunk))
@@ -771,10 +935,13 @@ export async function run({
   if (!resolvedAppId || !resolvedIndex) {
     throw new Error('Backup file is missing target appId/indexName.')
   }
-  if (siteUrl && target.siteUrl && new URL(siteUrl).origin !== target.siteUrl) {
+  if (siteUrl && target.siteUrl && normalizeBaseUrl(siteUrl) !== normalizeBaseUrl(target.siteUrl)) {
     throw new Error(`Target siteUrl mismatch: backup=${target.siteUrl}, arg=${siteUrl}`)
   }
   const records = Array.isArray(backupData.records) ? backupData.records : []
+  if (records.length === 0) {
+    throw new Error('Backup file contains no records to restore.')
+  }
   const index = createIndexClient({
     appId: resolvedAppId,
     apiKey: adminKey,
@@ -811,6 +978,13 @@ export async function run({
 
 export function parseCliArgs(argv) {
   const getOpt = prefix => argv.find(a => a.startsWith(prefix))?.slice(prefix.length) || ''
+  const hasMaxDeleteRatio = argv.some(a => a.startsWith('--max-delete-ratio='))
+  const rawMaxDeleteRatio = getOpt('--max-delete-ratio=').trim()
+  const maxDeleteRatio = hasMaxDeleteRatio
+    ? rawMaxDeleteRatio === ''
+      ? Number.NaN
+      : Number(rawMaxDeleteRatio)
+    : DEFAULT_MAX_DELETE_RATIO
   const mode =
     getOpt('--mode=') ||
     argv.find(a => !a.startsWith('--') && ['plan', 'apply', 'verify', 'rollback'].includes(a)) ||
@@ -828,10 +1002,9 @@ export function parseCliArgs(argv) {
     authorized: getOpt('--authorized='),
     outDir: getOpt('--out='),
     allowHighRatio: argv.includes('--allow-high-ratio'),
+    allowStalePlan: argv.includes('--allow-stale-plan'),
     dryRun: argv.includes('--dry-run'),
-    maxDeleteRatio: getOpt('--max-delete-ratio=')
-      ? Number(getOpt('--max-delete-ratio='))
-      : DEFAULT_MAX_DELETE_RATIO
+    maxDeleteRatio
   }
 }
 
