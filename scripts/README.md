@@ -1,5 +1,7 @@
 # Scripts 公共运维与工具索引
 
+编写或扩展任何自动化、运维与发布脚本时，请保持单一入口与 `plan / apply / verify / rollback` 四阶段防呆，禁止使用带日期的一次性脚本。
+
 ## Tangly Copilot 全自动部署、知识库同步与验收 (`scripts/copilot/manage.mjs`)
 
 - **唯一主入口**：`scripts/copilot/manage.mjs`（支持 `plan | init | sync | deploy | status | verify | rollback`）
@@ -14,3 +16,13 @@
 - **配套单元测试**：`node --test scripts/copilot/manage.test.mjs`
 - **失败日志与安全约束**：失败日志脱敏落盘至 `results/copilot/last-error.log`，控制台仅打印静态排障指引
 - **本地机密文件**：`.env.copilot.local`（已加入 `.gitignore`，切勿提交）
+
+## Algolia 索引审计、备份与清理 (`scripts/algolia/prune-index.mjs`)
+
+- **唯一主入口**：`scripts/algolia/prune-index.mjs`（支持 `plan | apply | verify | rollback` 四阶段防呆）
+- **常用命令**：
+  - `node scripts/algolia/prune-index.mjs plan --site-url=<站点URL>`：自动从 `/archive` 与 `/sitemap.xml`（兼容 `SUB_PATH`）对账有效文章与线上索引，报告落盘到 `results/algolia/plan-*.json`（支持 `--dry-run`）
+  - `node scripts/algolia/prune-index.mjs apply --site-url=<站点URL> --plan=<plan.json> --authorized="<原因>"`：需配置环境变量 `ALGOLIA_ADMIN_APP_KEY`；删除前强制导出快照到 `results/algolia/backup-*.json`（高删除比例需显式 `--allow-high-ratio`，超过 24 小时旧计划需重新生成或显式 `--allow-stale-plan`）
+  - `node scripts/algolia/prune-index.mjs verify --apply=<apply.json>`：读回线上索引校验零残留（存在残留时退出码 `2`）
+  - `node scripts/algolia/prune-index.mjs rollback --backup=<backup.json> --authorized="<原因>"`：基于快照恢复记录
+- **配套单元测试**：`node --test scripts/algolia/prune-index.test.mjs`
