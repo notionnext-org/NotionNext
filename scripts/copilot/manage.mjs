@@ -6,8 +6,9 @@
  *   node scripts/copilot/manage.mjs init --authorized=yes
  *   node scripts/copilot/manage.mjs sync --authorized=yes
  *   node scripts/copilot/manage.mjs deploy --authorized=yes [--kv-namespace-id=...] [--project=...]
- *   node scripts/copilot/manage.mjs verify --target=local --port=3099
- *   node scripts/copilot/manage.mjs verify --target=live --url=https://blog.tangly1024.com --authorized=yes
+ *   node scripts/copilot/manage.mjs status [--project=notionnext-org-blog] [--account-id=...] [--deployment-id=...] [--logs]
+ *   node scripts/copilot/manage.mjs verify --target=local --port=3099 [--ui] [--screenshots]
+ *   node scripts/copilot/manage.mjs verify --target=live --url=https://blog.tangly1024.com --authorized=yes [--ui] [--screenshots]
  *   node scripts/copilot/manage.mjs rollback --authorized=yes
  */
 
@@ -114,38 +115,108 @@ function writeEvidence(name, payload) {
   return outPath
 }
 
-async function parseSseStreamResponse(res) {
+async function parseSseStreamResponse(res, startTime = Date.now()) {
   const headers = Object.fromEntries(res.headers.entries())
-  const raw = await res.text()
+  const cacheControl = String(headers['cache-control'] || '').toLowerCase()
+  const contentType = String(headers['content-type'] || '').toLowerCase()
+  const sseHeadersOk =
+    contentType.includes('text/event-stream') && cacheControl.includes('no-transform')
+
   const events = []
   let text = ''
   const cards = []
   let done = null
   let error = null
+  let firstStatusMs = null
+  let firstDeltaMs = null
+  let lastDeltaMs = null
+  let deltaChunkCount = 0
+  let raw = ''
 
-  for (const block of raw.split(/\r?\n\r?\n/)) {
-    if (!block.trim()) continue
+  const processBlock = block => {
+    if (!block.trim()) return
     let evtName = 'message'
     let dataLine = ''
     for (const line of block.split(/\r?\n/)) {
       if (line.startsWith('event:')) evtName = line.slice(6).trim()
       else if (line.startsWith('data:')) dataLine += line.slice(5).trim()
     }
-    if (!dataLine) continue
+    if (!dataLine) return
     let parsed
     try {
       parsed = JSON.parse(dataLine)
     } catch {
       parsed = { raw: dataLine }
     }
+    const elapsed = Date.now() - startTime
     events.push({ event: evtName, data: parsed })
-    if (evtName === 'delta' && parsed.text) text += parsed.text
-    else if (evtName === 'card') cards.push(parsed)
-    else if (evtName === 'done') done = parsed
-    else if (evtName === 'error') error = parsed
+    if (evtName === 'status') {
+      if (firstStatusMs === null) firstStatusMs = elapsed
+    } else if (evtName === 'delta' && parsed.text) {
+      deltaChunkCount += 1
+      if (firstDeltaMs === null) firstDeltaMs = elapsed
+      lastDeltaMs = elapsed
+      text += parsed.text
+    } else if (evtName === 'card') {
+      cards.push(parsed)
+    } else if (evtName === 'done') {
+      done = parsed
+    } else if (evtName === 'error') {
+      error = parsed
+    }
   }
 
-  return { status: res.status, headers, text, cards, done, error, events, raw }
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buf = ''
+    while (true) {
+      const { done: streamDone, value } = await reader.read()
+      if (streamDone) break
+      const chunk = decoder.decode(value, { stream: true })
+      raw += chunk
+      buf += chunk
+      const blocks = buf.split(/\r?\n\r?\n/)
+      buf = blocks.pop() || ''
+      for (const b of blocks) processBlock(b)
+    }
+    if (buf.trim()) processBlock(buf)
+  } else {
+    raw = await res.text()
+    for (const block of raw.split(/\r?\n\r?\n/)) {
+      processBlock(block)
+    }
+  }
+
+  const completedMs = Date.now() - startTime
+  const chunkArrivalSpanMs =
+    lastDeltaMs !== null && firstDeltaMs !== null ? Math.max(0, lastDeltaMs - firstDeltaMs) : 0
+
+  return {
+    status: res.status,
+    headers,
+    text,
+    cards,
+    done,
+    error,
+    events,
+    raw,
+    timing: {
+      firstStatusMs,
+      firstDeltaMs,
+      lastDeltaMs,
+      completedMs,
+      deltaChunkCount,
+      chunkArrivalSpanMs,
+      sseHeadersOk
+    }
+  }
+}
+
+async function timedSseCall(callApi, reqPath, init) {
+  const startedAt = Date.now()
+  const res = await callApi(reqPath, init)
+  return parseSseStreamResponse(res, startedAt)
 }
 
 async function createTransport(target, baseUrl) {
@@ -293,32 +364,41 @@ async function runModeVerify(args) {
       detail: { chipsCount: chipsJson.chips?.length, knowledgeDocs: chipsJson.knowledgeStats?.docsCount, htmlNote }
     })
 
-    // Assertion 2: Dual-site RAG citation + product bridge
-    const ragResRaw = await callApi('/api/copilot/chat', {
+    // Assertion 2: Dual-site RAG citation + product bridge + incremental SSE streaming timing
+    const localIpPrefix = target !== 'live' ? `203.0.113.${(Date.now() % 180) + 10}` : ''
+    const ragRes = await timedSseCall(callApi, '/api/copilot/chat', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-copilot-device': `e2e-rag-${Date.now()}`
+        'x-copilot-device': `e2e-rag-${Date.now()}`,
+        ...(localIpPrefix ? { 'x-forwarded-for': localIpPrefix } : {})
       },
       body: JSON.stringify({
         query: 'Tangly 的 AI 编程工作流是怎么分工的？主站有哪些在线项目或工具可以体验？'
       })
     })
-    const ragRes = await parseSseStreamResponse(ragResRaw)
     const citationCard = ragRes.cards.find(c => c.type === 'citation')
     const productCard = ragRes.cards.find(c => c.type === 'product_bridge')
     assertions.push({
       id: 2,
-      name: '双站RAG溯源卡片与主站产品桥接卡片',
+      name: '双站RAG溯源卡片、主站产品桥接卡片与实时流式分片',
       pass:
         ragRes.status === 200 &&
         ragRes.text.length > 60 &&
+        ragRes.timing.sseHeadersOk &&
+        ragRes.timing.deltaChunkCount >= 2 &&
         Boolean(citationCard?.citations?.length) &&
         citationCard.citations.some(c => isHostnameOrSubdomain(c.url, 'blog.tangly1024.com')) &&
         Boolean(productCard?.products?.length) &&
         productCard.products.some(p => isHostnameOrSubdomain(p.url, 'tangly1024.com')),
       detail: {
         answerChars: ragRes.text.length,
+        firstStatusMs: ragRes.timing.firstStatusMs,
+        firstDeltaMs: ragRes.timing.firstDeltaMs,
+        completedMs: ragRes.timing.completedMs,
+        deltaChunkCount: ragRes.timing.deltaChunkCount,
+        chunkArrivalSpanMs: ragRes.timing.chunkArrivalSpanMs,
+        sseHeadersOk: ragRes.timing.sseHeadersOk,
         citations: citationCard?.citations?.map(c => c.url) || [],
         products: productCard?.products?.map(p => p.url) || [],
         model: ragRes.done?.model
@@ -326,17 +406,17 @@ async function runModeVerify(args) {
     })
 
     // Assertion 3: Commercial intent LeadCaptureCard + Notion CRM roundtrip + cleanup
-    const bizResRaw = await callApi('/api/copilot/chat', {
+    const bizRes = await timedSseCall(callApi, '/api/copilot/chat', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-copilot-device': `e2e-biz-${Date.now()}`
+        'x-copilot-device': `e2e-biz-${Date.now()}`,
+        ...(localIpPrefix ? { 'x-forwarded-for': `203.0.113.${((Date.now() + 1) % 180) + 10}` } : {})
       },
       body: JSON.stringify({
         query: '我想定制一套一人公司官网和 AI 内容自动化工作流，怎么和 Tangly 合作报价？'
       })
     })
-    const bizRes = await parseSseStreamResponse(bizResRaw)
     const leadCard = bizRes.cards.find(c => c.type === 'lead_capture')
 
     let crmWrittenOk = false
@@ -381,20 +461,17 @@ async function runModeVerify(args) {
     // Assertion 4: L0 Cache HIT + 0 token + Quota soft gate (no 429 crash)
     const cacheDevice = `e2e-cache-${Date.now()}`
     const cacheQuestion = '如何用 NotionNext 打造高转化一人公司官网与内容飞轮？'
-    const firstCall = await parseSseStreamResponse(
-      await callApi('/api/copilot/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-copilot-device': cacheDevice },
-        body: JSON.stringify({ query: cacheQuestion })
-      })
-    )
-    const secondCall = await parseSseStreamResponse(
-      await callApi('/api/copilot/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-copilot-device': cacheDevice },
-        body: JSON.stringify({ query: cacheQuestion })
-      })
-    )
+    const cacheIpHeader = target !== 'live' ? { 'x-forwarded-for': `203.0.113.${((Date.now() + 2) % 180) + 10}` } : {}
+    const firstCall = await timedSseCall(callApi, '/api/copilot/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-copilot-device': cacheDevice, ...cacheIpHeader },
+      body: JSON.stringify({ query: cacheQuestion })
+    })
+    const secondCall = await timedSseCall(callApi, '/api/copilot/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-copilot-device': cacheDevice, ...cacheIpHeader },
+      body: JSON.stringify({ query: cacheQuestion })
+    })
     const l0HitOk =
       secondCall.headers['x-copilot-cache'] === 'HIT' &&
       Number(secondCall.done?.usage?.totalTokens ?? -1) === 0
@@ -403,17 +480,15 @@ async function runModeVerify(args) {
     const quotaDevice = `e2e-quota-${Date.now()}`
     let softGateHit = false
     for (let t = 0; t < 9; t++) {
-      const qRes = await parseSseStreamResponse(
-        await callApi('/api/copilot/chat', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-copilot-device': quotaDevice,
-            'x-forwarded-for': `198.51.100.${(Date.now() % 200) + 1}`
-          },
-          body: JSON.stringify({ query: cacheQuestion })
-        })
-      )
+      const qRes = await timedSseCall(callApi, '/api/copilot/chat', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-copilot-device': quotaDevice,
+          'x-forwarded-for': `198.51.100.${(Date.now() % 200) + 1}`
+        },
+        body: JSON.stringify({ query: cacheQuestion })
+      })
       if (qRes.headers['x-copilot-budget-mode'] === 'quota_soft_gate' && qRes.cards.some(c => c.type === 'lead_capture')) {
         softGateHit = true
         break
@@ -525,7 +600,9 @@ async function runModeVerify(args) {
   }
   const evPath = writeEvidence(`verify-${target}-latest.json`, report)
   if (args.ui && target !== 'inprocess') {
-    const uiRes = await runHeadlessUiCheck(baseUrl)
+    const uiRes = await runHeadlessUiCheck(baseUrl, {
+      captureScreenshots: Boolean(args.screenshots)
+    })
     report.uiVerification = uiRes
     if (!uiRes.pass) {
       report.ok = false
@@ -552,11 +629,17 @@ function findChromiumBinary() {
   return ''
 }
 
-async function runHeadlessUiCheck(baseUrl) {
+async function runHeadlessUiCheck(baseUrl, { captureScreenshots = false } = {}) {
   const chromeExe = findChromiumBinary()
   if (!chromeExe) {
     return { pass: false, skipped: true, reason: 'Chromium binary not found in ms-playwright' }
   }
+
+  const screenshotDir = path.join(RESULTS_DIR, 'screenshots')
+  if (captureScreenshots) {
+    fs.mkdirSync(screenshotDir, { recursive: true })
+  }
+  const savedScreenshots = []
 
   const userDataDir = path.join(RESULTS_DIR, `.tmp-chrome-${Date.now()}`)
   fs.mkdirSync(userDataDir, { recursive: true })
@@ -613,7 +696,16 @@ async function runHeadlessUiCheck(baseUrl) {
       }
       return r?.result?.value
     }
-    return { ws, send, evalJs, logs }
+    const saveShot = async fileName => {
+      if (!captureScreenshots) return
+      const res = await send('Page.captureScreenshot', { format: 'png' })
+      if (res?.data) {
+        const outPath = path.join(screenshotDir, fileName)
+        fs.writeFileSync(outPath, Buffer.from(res.data, 'base64'))
+        savedScreenshots.push(outPath)
+      }
+    }
+    return { ws, send, evalJs, saveShot, logs }
   }
 
   try {
@@ -642,28 +734,131 @@ async function runHeadlessUiCheck(baseUrl) {
       mobile: false
     })
 
-    // 1. Inspect homepage desktop
+    // 1. Inspect homepage desktop (wait for next/dynamic Copilot chunk hydration up to 15s)
     await cdp.send('Page.navigate', { url: baseUrl })
-    await new Promise(r => setTimeout(r, 2400))
-    const homeCheck = await cdp.evalJs(`
-      const nav = !!document.querySelector('[data-testid="tc-navbar-trigger"]');
+    await new Promise(r => setTimeout(r, 800))
+    const desktopCheck = await cdp.evalJs(`
+      await new Promise(resolve => {
+        const start = Date.now();
+        const tick = () => {
+          const ready =
+            document.querySelector('[data-testid="tc-navbar-trigger"]') &&
+            document.querySelector('[data-testid="tc-hero-command-bar"]') &&
+            document.querySelector('[data-testid="tc-dynamic-island"]');
+          if (ready || Date.now() - start > 15000) return resolve(Boolean(ready));
+          setTimeout(tick, 200);
+        };
+        tick();
+      });
+      document.documentElement.classList.add('dark');
+      await new Promise(r => setTimeout(r, 220));
+      const navTrigger = document.querySelector('[data-testid="tc-navbar-trigger"]');
+      const navRect = navTrigger?.getBoundingClientRect();
+      const navVisible = Boolean(navRect && navRect.width > 0 && navRect.height > 0);
+      const brandRect = document.querySelector('header a[href="/"]')?.getBoundingClientRect();
+      const desktopNavEl = document.querySelector('header nav');
+      const desktopNavRect = desktopNavEl?.getBoundingClientRect();
+      const desktopHeaderOverlap = Boolean(
+        navVisible && (
+          (brandRect && brandRect.right > navRect.left + 1) ||
+          (desktopNavRect && desktopNavRect.width > 0 && desktopNavRect.right > navRect.left + 1)
+        )
+      );
       const hero = !!document.querySelector('[data-testid="tc-hero-command-bar"]');
       const island = !!document.querySelector('[data-testid="tc-dynamic-island"]');
-      const legacy = !!document.querySelector('[aria-label*="AI 助手"][data-legacy-docschat]');
       const firstPostLink = Array.from(document.querySelectorAll('a[href*="/article/"]')).map(a => a.getAttribute('href')).find(Boolean) || '';
       const overflowDesktop = document.documentElement.scrollWidth > window.innerWidth;
-      return { nav, hero, island, legacy, firstPostLink, overflowDesktop };
+      return { nav: navVisible, desktopHeaderOverlap, hero, island, firstPostLink, overflowDesktop };
     `)
+    await cdp.saveShot('desktop-home-dark.png')
 
-    // 2. Inspect article page + simulated text selection + dark toggle + mobile viewport
-    const articlePath = homeCheck.firstPostLink || '/article/info-gap-trust-gap-main-trend-throttle'
+    // 2. Mobile homepage 390x844 (dark & light header zero-overlap + right-bottom docked island)
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true
+    })
+    await new Promise(r => setTimeout(r, 420))
+    const mobileHomeCheck = await cdp.evalJs(`
+      document.documentElement.classList.add('dark');
+      await new Promise(r => setTimeout(r, 200));
+      const headerRow = document.querySelector('header > div:first-child');
+      const brandLink = headerRow?.querySelector('a[href="/"]');
+      const brandRect = brandLink?.getBoundingClientRect();
+      const titleSpan = brandLink?.querySelector('span');
+      const titleTruncated = titleSpan ? titleSpan.scrollWidth > titleSpan.clientWidth + 1 : false;
+
+      const rightBtns = headerRow
+        ? Array.from(headerRow.querySelectorAll('button')).filter(btn => {
+            if (btn.getAttribute('data-testid') === 'tc-navbar-trigger') return false;
+            const r = btn.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          })
+        : [];
+      const minRightBtnLeft = rightBtns.length
+        ? Math.min(...rightBtns.map(b => b.getBoundingClientRect().left))
+        : 390;
+      const mobileOverlap = Boolean(brandRect && rightBtns.length && brandRect.right > minRightBtnLeft + 1);
+
+      const navTrigger = document.querySelector('[data-testid="tc-navbar-trigger"]');
+      const navTriggerRect = navTrigger?.getBoundingClientRect();
+      const mobileNavbarHidden = !navTriggerRect || navTriggerRect.width === 0;
+
+      const islandBtn = document.querySelector('[data-testid="tc-dynamic-island"] button');
+      const islandRect = islandBtn?.getBoundingClientRect();
+      const islandText = (islandBtn?.innerText || '').trim();
+      const mobileIslandDockedRight = Boolean(
+        islandRect && islandRect.right <= 390.5 && islandRect.left >= 200
+      );
+      const mobileHasShortcutHint = islandText.includes('⌘K');
+      const overflowMobileHome = document.documentElement.scrollWidth > window.innerWidth;
+
+      return {
+        mobileOverlap,
+        titleTruncated,
+        brandRight: brandRect ? Math.round(brandRect.right) : 0,
+        minRightBtnLeft: Math.round(minRightBtnLeft),
+        mobileNavbarHidden,
+        mobileIslandDockedRight,
+        mobileHasShortcutHint,
+        islandText,
+        overflowMobileHome
+      };
+    `)
+    await cdp.saveShot('mobile-home-dark.png')
+
+    await cdp.evalJs(`
+      document.documentElement.classList.remove('dark');
+      await new Promise(r => setTimeout(r, 220));
+    `)
+    await cdp.saveShot('mobile-home-light.png')
+
+    // 3. Article page desktop (selection popover + end callout) -> then mobile 390x844 (toc/island zero collision)
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1280,
+      height: 820,
+      deviceScaleFactor: 1,
+      mobile: false
+    })
+    const articlePath = desktopCheck.firstPostLink || '/article/info-gap-trust-gap-main-trend-throttle'
     const articleUrl = articlePath.startsWith('http') ? articlePath : `${baseUrl.replace(/\/$/, '')}${articlePath}`
     await cdp.send('Page.navigate', { url: articleUrl })
-    await new Promise(r => setTimeout(r, 2400))
-    const articleCheck = await cdp.evalJs(`
+    await new Promise(r => setTimeout(r, 800))
+    const articleDesktopCheck = await cdp.evalJs(`
+      await new Promise(resolve => {
+        const start = Date.now();
+        const tick = () => {
+          const ready =
+            document.querySelector('[data-testid="tc-article-end-callout"]') &&
+            document.querySelector('[data-testid="tc-dynamic-island"]');
+          if (ready || Date.now() - start > 15000) return resolve(Boolean(ready));
+          setTimeout(tick, 200);
+        };
+        tick();
+      });
       const endCard = !!document.querySelector('[data-testid="tc-article-end-callout"]');
       const island = !!document.querySelector('[data-testid="tc-dynamic-island"]');
-      // Select selectable body text inside #article-wrapper to verify popover (skip user-select: none TOC items)
       const wrapper = document.getElementById('article-wrapper');
       let selectedLen = 0;
       if (wrapper) {
@@ -718,42 +913,71 @@ async function runHeadlessUiCheck(baseUrl) {
       const popover = !!document.querySelector('[data-testid="tc-selection-popover"]');
       try { window.getSelection()?.removeAllRanges(); document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); } catch {}
       await new Promise(r => setTimeout(r, 200));
-      // Toggle dark mode check
-      document.documentElement.classList.add('dark');
       return { endCard, island, selectedLen, popover };
     `)
 
-    // 3. Mobile 390x844 overflow check
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
       deviceScaleFactor: 2,
       mobile: true
     })
-    await new Promise(r => setTimeout(r, 400))
-    const mobileCheck = await cdp.evalJs(`
-      const overflowMobile = document.documentElement.scrollWidth > window.innerWidth;
-      return { overflowMobile, scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth };
+    await new Promise(r => setTimeout(r, 420))
+    const articleMobileCheck = await cdp.evalJs(`
+      document.documentElement.classList.add('dark');
+      window.scrollTo(0, 60);
+      await new Promise(r => setTimeout(r, 260));
+      const tocBtn = document.querySelector('button[aria-label="打开文章目录"]');
+      const tocRect = tocBtn?.getBoundingClientRect();
+      const islandBtn = document.querySelector('[data-testid="tc-dynamic-island"] button');
+      const islandRect = islandBtn?.getBoundingClientRect();
+      const tocPresent = Boolean(tocRect && tocRect.width > 0 && tocRect.height > 0);
+      const tocCollision = Boolean(
+        tocPresent &&
+          islandRect &&
+          !(tocRect.bottom <= islandRect.top - 4 || tocRect.right <= islandRect.left - 4)
+      );
+      const overflowMobileArticle = document.documentElement.scrollWidth > window.innerWidth;
+      return {
+        tocPresent,
+        tocCollision,
+        tocBottom: tocRect ? Math.round(tocRect.bottom) : null,
+        islandTop: islandRect ? Math.round(islandRect.top) : null,
+        overflowMobileArticle,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth
+      };
     `)
+    await cdp.saveShot('mobile-article-dark.png')
 
     cdp.ws.close()
     const hydrationErrors = cdp.logs.filter(l => /hydration|mismatch/i.test(l))
     const pass =
-      homeCheck.nav &&
-      homeCheck.hero &&
-      homeCheck.island &&
-      !homeCheck.overflowDesktop &&
-      articleCheck.endCard &&
-      articleCheck.island &&
-      articleCheck.popover &&
-      !mobileCheck.overflowMobile &&
+      desktopCheck.nav &&
+      !desktopCheck.desktopHeaderOverlap &&
+      desktopCheck.hero &&
+      desktopCheck.island &&
+      !desktopCheck.overflowDesktop &&
+      !mobileHomeCheck.mobileOverlap &&
+      !mobileHomeCheck.titleTruncated &&
+      mobileHomeCheck.mobileNavbarHidden &&
+      mobileHomeCheck.mobileIslandDockedRight &&
+      !mobileHomeCheck.mobileHasShortcutHint &&
+      !mobileHomeCheck.overflowMobileHome &&
+      articleDesktopCheck.endCard &&
+      articleDesktopCheck.island &&
+      articleDesktopCheck.popover &&
+      !articleMobileCheck.tocCollision &&
+      !articleMobileCheck.overflowMobileArticle &&
       hydrationErrors.length === 0
 
     return {
       pass,
-      homeCheck,
-      articleCheck,
-      mobileCheck,
+      desktopCheck,
+      mobileHomeCheck,
+      articleDesktopCheck,
+      articleMobileCheck,
+      ...(savedScreenshots.length ? { screenshots: savedScreenshots } : {}),
       consoleErrorCount: cdp.logs.length,
       hydrationErrorCount: hydrationErrors.length,
       consoleErrors: cdp.logs.slice(0, 5)
@@ -770,7 +994,7 @@ async function runHeadlessUiCheck(baseUrl) {
   }
 }
 
-function readCloudflareAuthToken() {
+function readCloudflareAuthToken(allowRefresh = true) {
   if (process.env.CLOUDFLARE_API_TOKEN) return process.env.CLOUDFLARE_API_TOKEN.trim()
   if (process.env.CF_API_TOKEN) return process.env.CF_API_TOKEN.trim()
   const candidates = [
@@ -800,9 +1024,17 @@ function readCloudflareAuthToken() {
   if (parsedCandidates.length === 0) return ''
   const now = Date.now()
   const valid = parsedCandidates
-    .filter(c => !c.expMs || c.expMs > now)
+    .filter(c => !c.expMs || c.expMs > now + 15000)
     .sort((a, b) => (b.expMs - a.expMs) || (a.order - b.order))
   if (valid.length > 0) return valid[0].token
+  if (allowRefresh) {
+    try {
+      spawnSync('npx', ['--yes', 'wrangler', 'whoami'], { stdio: 'ignore', shell: true })
+      return readCloudflareAuthToken(false)
+    } catch {
+      // fallback to latest available token below
+    }
+  }
   return parsedCandidates.sort((a, b) => (b.expMs - a.expMs) || (a.order - b.order))[0].token
 }
 
@@ -998,6 +1230,80 @@ async function runModeDeploy(args) {
   )
 }
 
+async function runModeStatus(args) {
+  const token = readCloudflareAuthToken()
+  if (!token) {
+    throw new Error('Missing Cloudflare OAuth/API token; run `npx --yes wrangler login` first')
+  }
+  const projectName = String(args.project || process.env.CF_PAGES_PROJECT || 'notionnext-org-blog').trim()
+  const explicitAccountId = args['account-id'] || process.env.CLOUDFLARE_ACCOUNT_ID || ''
+  const resolvedAccountId = await resolveCloudflareAccountId(token, explicitAccountId)
+
+  let depId = String(args['deployment-id'] || '').trim()
+  if (!depId) {
+    const list = await cfApiRequest(
+      token,
+      `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}/deployments?per_page=8`
+    )
+    const prod = (Array.isArray(list) ? list : []).find(d => d?.environment === 'production') || list?.[0]
+    depId = prod?.id || ''
+    if (!depId) {
+      throw new Error('No deployments found for target Cloudflare Pages project')
+    }
+  }
+
+  const dep = await cfApiRequest(
+    token,
+    `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}/deployments/${encodeURIComponent(depId)}`
+  )
+
+  let tailLogs = []
+  let functionsCompiled = null
+  if (args.logs) {
+    const logRes = await cfApiRequest(
+      token,
+      `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}/deployments/${encodeURIComponent(depId)}/history/logs`
+    )
+    const entries = Array.isArray(logRes?.data) ? logRes.data : []
+    const allLines = entries
+      .map(item => String(item?.line || '').trimEnd())
+      .filter(Boolean)
+      .map(line =>
+        line
+          .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
+          .replace(/\b(AIza[0-9A-Za-z_-]{16,}|secret_[0-9A-Za-z_-]{16,}|ntn_[0-9A-Za-z_-]{16,})\b/g, '[REDACTED]')
+      )
+    functionsCompiled = allLines.some(l => /functions|worker bundle|compiled.*functions/i.test(l))
+    tailLogs = allLines.slice(-40)
+  }
+
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        mode: 'status',
+        deploymentId: dep?.id || depId,
+        url: dep?.url || '',
+        environment: dep?.environment || '',
+        createdOn: dep?.created_on || '',
+        commit: dep?.deployment_trigger?.metadata?.commit_hash?.slice(0, 8) || '',
+        latestStage: dep?.latest_stage || null,
+        stages: Array.isArray(dep?.stages)
+          ? dep.stages.map(s => ({
+              name: s.name,
+              status: s.status,
+              startedOn: s.started_on || null,
+              endedOn: s.ended_on || null
+            }))
+          : [],
+        ...(args.logs ? { functionsCompiled, logLinesCount: tailLogs.length, tailLogs } : {})
+      },
+      null,
+      2
+    )
+  )
+}
+
 async function runModeRollback(args) {
   requireAuthorization(args, 'rollback (还原Notion配置开关)')
   const res = await rollbackNotionCopilotSetup({
@@ -1030,10 +1336,12 @@ async function main() {
       return runModeVerify(args)
     case 'deploy':
       return runModeDeploy(args)
+    case 'status':
+      return runModeStatus(args)
     case 'rollback':
       return runModeRollback(args)
     default:
-      throw new Error(`Unsupported mode: ${args.mode}. Use plan|init|sync|deploy|verify|rollback`)
+      throw new Error(`Unsupported mode: ${args.mode}. Use plan|init|sync|deploy|status|verify|rollback`)
   }
 }
 

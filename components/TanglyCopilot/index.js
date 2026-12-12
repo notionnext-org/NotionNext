@@ -7,6 +7,11 @@ export const CopilotNavbarTrigger = dynamic(
   { ssr: false }
 )
 
+export const CopilotMobileMenuTrigger = dynamic(
+  () => import('./CopilotTriggers').then(mod => mod.CopilotMobileMenuTrigger),
+  { ssr: false }
+)
+
 export const CopilotHeroCommandBar = dynamic(
   () => import('./CopilotTriggers').then(mod => mod.CopilotHeroCommandBar),
   {
