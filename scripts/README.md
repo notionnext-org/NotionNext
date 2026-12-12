@@ -11,4 +11,5 @@
   - `node scripts/copilot/manage.mjs deploy --authorized=yes [--account-id=...] [--kv-namespace-id=...] [--project=...]`：上传公/私向量索引到远端 Cloudflare KV、自动注入 Pages Secrets（优先读取当前未过期的 `~/.wrangler/config/default.toml` OAuth 凭据或 `CLOUDFLARE_API_TOKEN`），并通过 Cloudflare API 自动绑定 `COPILOT_KV`（Production + Preview）及补充 `NEXT_PUBLIC_COPILOT_ENABLE` / `NODE_VERSION` / `YARN_VERSION` 后读回校验（保留既有环境配置）
   - `node scripts/copilot/manage.mjs rollback --authorized=yes`：回滚 Notion `CONFIG-TABLE` 变更
 - **配套单元测试**：`node --test scripts/copilot/manage.test.mjs`
+- **失败日志与安全约束**：失败日志脱敏落盘至 `results/copilot/last-error.log`，控制台仅打印静态排障指引
 - **本地机密文件**：`.env.copilot.local`（已加入 `.gitignore`，切勿提交）

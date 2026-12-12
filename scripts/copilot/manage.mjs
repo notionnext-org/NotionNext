@@ -1038,18 +1038,13 @@ async function main() {
 }
 
 main().catch(err => {
-  const safeName = err && typeof err.name === 'string' ? err.name : 'Error'
-  const safeCode =
-    err && (typeof err.code === 'string' || typeof err.status === 'number')
-      ? ` (${err.code || err.status})`
-      : ''
   try {
     fs.mkdirSync(RESULTS_DIR, { recursive: true })
-    const rawMsg = String(err?.message || safeName)
+    const rawMsg = String(err?.message || err?.name || 'Error')
       .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
       .replace(/\b(AIza[0-9A-Za-z_-]{16,}|secret_[0-9A-Za-z_-]{16,}|ntn_[0-9A-Za-z_-]{16,})\b/g, '[REDACTED]')
     fs.writeFileSync(path.join(RESULTS_DIR, 'last-error.log'), `[${new Date().toISOString()}] ${rawMsg}\n`)
   } catch {}
-  console.error(`[copilot:manage] FAILED: ${safeName}${safeCode} (details written to results/copilot/last-error.log)`)
+  console.error('[copilot:manage] Command failed. See results/copilot/last-error.log for redacted details.')
   process.exit(1)
 })
