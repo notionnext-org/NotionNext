@@ -1,5 +1,13 @@
 import AlgoliaSearchModal from '@/components/AlgoliaSearchModal'
 import Comment from '@/components/Comment'
+import {
+  CopilotArticleEndCallout,
+  CopilotDynamicIsland,
+  CopilotHeroCommandBar,
+  CopilotProvider,
+  CopilotSelectionPopover,
+  CopilotWorkspace
+} from '@/components/TanglyCopilot'
 import LoadingCover from '@/components/LoadingCover'
 import replaceSearchResult from '@/components/Mark'
 import NotionPage from '@/components/NotionPage'
@@ -109,38 +117,42 @@ const LayoutBase = props => {
   return (
     <ThemeGlobalMagzine.Provider
       value={{ searchModal, tocVisible, changeTocVisible }}>
-      {/* CSS样式 */}
-      <Style />
+      <CopilotProvider post={props?.post}>
+        {/* CSS样式 */}
+        <Style />
 
-      <div
-        id='theme-magzine'
-        className={`${siteConfig('FONT_STYLE')} bg-white dark:bg-hexo-black-gray w-full h-full min-h-screen flex flex-col justify-between dark:text-gray-300 scroll-smooth`}>
-        <main
-          id='wrapper'
-          className='relative flex flex-col justify-between w-full h-full mx-auto'>
-          {/* 主区 */}
-          <div
-            id='container-wrapper'
-            className='w-full h-full min-h-screen flex flex-col relative z-10'>
-            <Header {...props} />
-
+        <div
+          id='theme-magzine'
+          className={`${siteConfig('FONT_STYLE')} bg-white dark:bg-hexo-black-gray w-full h-full min-h-screen flex flex-col justify-between dark:text-gray-300 scroll-smooth`}>
+          <main
+            id='wrapper'
+            className='relative flex flex-col justify-between w-full h-full mx-auto'>
+            {/* 主区 */}
             <div
-              id='main'
-              role='main'
-              className='flex-grow min-h-[60vh] bg-[#f6f6f1] dark:bg-black'
-            >
-              {children}
+              id='container-wrapper'
+              className='w-full h-full min-h-screen flex flex-col relative z-10'>
+              <Header {...props} />
+
+              <div
+                id='main'
+                role='main'
+                className='flex-grow min-h-[60vh] bg-[#f6f6f1] dark:bg-black'
+              >
+                {children}
+              </div>
+
+              <Footer title={siteConfig('TITLE')} />
             </div>
+          </main>
 
-            <Footer title={siteConfig('TITLE')} />
-          </div>
-        </main>
-
-        {/* 全局Loading */}
-        <LoadingCover />
-        {/* 全局搜索遮罩 */}
-        <AlgoliaSearchModal cRef={searchModal} {...props} />
-      </div>
+          {/* 全局Loading */}
+          <LoadingCover />
+          {/* 全局搜索遮罩 */}
+          <AlgoliaSearchModal cRef={searchModal} {...props} />
+          <CopilotDynamicIsland />
+          <CopilotWorkspace />
+        </div>
+      </CopilotProvider>
     </ThemeGlobalMagzine.Provider>
   )
 }
@@ -180,6 +192,10 @@ const LayoutIndex = props => {
         topPosts={heroTopPosts}
         subPosts={heroSubPosts}
       />
+
+      <div className='w-full mx-auto max-w-screen-3xl px-2 lg:px-5'>
+        <CopilotHeroCommandBar />
+      </div>
 
       {/* 最新文章区块 */}
       <PostSimpleListHorizontal
@@ -284,6 +300,9 @@ const LayoutSlug = props => {
                     <div id='article-wrapper'>
                       <NotionPage post={post} />
                     </div>
+
+                    <CopilotSelectionPopover />
+                    {post?.type === 'Post' && <CopilotArticleEndCallout />}
 
                     {/* 正文末尾广告：与正文保持足够间距 */}
                     <WWAds orientation='horizontal' className='w-full my-8' />

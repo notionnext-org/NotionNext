@@ -63,7 +63,11 @@
     "translate:all": "node scripts/translate/index.js --batch",
     "translate:check": "node scripts/translate/index.js --check-drift",
     "translate:backfill": "node scripts/translate/index.js --backfill",
-    "translate:diagnose": "node scripts/translate/index.js --diagnose"
+    "translate:diagnose": "node scripts/translate/index.js --diagnose",
+    "copilot:init": "node scripts/copilot/manage.mjs init --authorized=yes",
+    "copilot:sync": "node scripts/copilot/manage.mjs sync --authorized=yes",
+    "copilot:verify": "node scripts/copilot/manage.mjs verify",
+    "copilot:manage": "node scripts/copilot/manage.mjs"
   },
   "dependencies": {
     "@clerk/localizations": "^3.37.9",

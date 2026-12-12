@@ -1,5 +1,13 @@
 import AlgoliaSearchModal from '@/components/AlgoliaSearchModal'
 import Comment from '@/components/Comment'
+import {
+  CopilotArticleEndCallout,
+  CopilotDynamicIsland,
+  CopilotHeroCommandBar,
+  CopilotProvider,
+  CopilotSelectionPopover,
+  CopilotWorkspace
+} from '@/components/TanglyCopilot'
 import LoadingCover from '@/components/LoadingCover'
 import replaceSearchResult from '@/components/Mark'
 import NotionPage from '@/components/NotionPage'
@@ -86,22 +94,26 @@ const LayoutBase = props => {
   return (
     <ThemeGlobalEditorial.Provider
       value={{ searchModal, tocVisible, changeTocVisible }}>
-      <Style />
+      <CopilotProvider post={props?.post}>
+        <Style />
 
-      <div
-        id='theme-editorial'
-        className={`${siteConfig('FONT_STYLE')} flex min-h-screen w-full flex-col justify-between scroll-smooth`}>
-        <Header {...props} />
+        <div
+          id='theme-editorial'
+          className={`${siteConfig('FONT_STYLE')} flex min-h-screen w-full flex-col justify-between scroll-smooth`}>
+          <Header {...props} />
 
-        <main id='main' role='main' className='flex-grow'>
-          {children}
-        </main>
+          <main id='main' role='main' className='flex-grow'>
+            {children}
+          </main>
 
-        <Footer title={siteConfig('TITLE')} />
+          <Footer title={siteConfig('TITLE')} />
 
-        <LoadingCover />
-        <AlgoliaSearchModal cRef={searchModal} {...props} />
-      </div>
+          <LoadingCover />
+          <AlgoliaSearchModal cRef={searchModal} {...props} />
+          <CopilotDynamicIsland />
+          <CopilotWorkspace />
+        </div>
+      </CopilotProvider>
     </ThemeGlobalEditorial.Provider>
   )
 }
@@ -127,6 +139,10 @@ const LayoutIndex = props => {
   return (
     <div>
       <Hero topPosts={heroTopPosts} subPosts={heroSubPosts} />
+
+      <div className='ed-container pt-4'>
+        <CopilotHeroCommandBar />
+      </div>
 
       <PostListSimpleHorizontal
         kicker='01 / LATEST'
@@ -228,6 +244,9 @@ const LayoutSlug = props => {
               <div id='article-wrapper'>
                 <NotionPage post={post} />
               </div>
+
+              <CopilotSelectionPopover />
+              {post?.type === 'Post' && <CopilotArticleEndCallout />}
 
               <WWAds orientation='horizontal' className='my-8 w-full' />
 
