@@ -455,3 +455,32 @@ test('does not update state or highlight results after unmount', async () => {
     stateSpy.mockRestore()
   }
 })
+
+test('positions wrapper above theme headers with safe-area padding and keeps backdrop clickable', () => {
+  const ref = createRef()
+  render(<AlgoliaSearchModal cRef={ref} />)
+  act(() => ref.current.openSearch())
+
+  const wrapper = document.getElementById('search-wrapper')
+  const dialog = screen.getByRole('dialog', { name: '搜索' })
+  const backdrop = wrapper.querySelector('.glassmorphism')
+
+  expect(wrapper).toHaveClass(
+    'fixed',
+    'inset-0',
+    'z-[80]',
+    'pt-[max(1rem,env(safe-area-inset-top))]',
+    'pb-[max(1rem,env(safe-area-inset-bottom))]'
+  )
+  expect(wrapper).not.toHaveClass('z-30', 'sm:mt-[10vh]')
+
+  expect(dialog).toHaveClass('relative', 'z-10', 'h-auto', 'overflow-hidden')
+  expect(dialog.className.split(/\s+/)).not.toContain('dark:bg-')
+  expect(dialog.className.split(/\s+/)).not.toContain('hover:border-blue-600')
+
+  expect(backdrop).toBeInTheDocument()
+  expect(backdrop).toHaveClass('fixed', 'inset-0', 'z-0')
+
+  fireEvent.click(backdrop)
+  expect(wrapper).toHaveClass('invisible')
+})
