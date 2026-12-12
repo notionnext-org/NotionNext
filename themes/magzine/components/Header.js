@@ -1,4 +1,5 @@
 import Collapse from '@/components/Collapse'
+import { CopilotNavbarTrigger } from '@/components/TanglyCopilot'
 import DarkModeButton from '@/components/DarkModeButton'
 import DashboardButton from '@/components/ui/dashboard/DashboardButton'
 import { siteConfig } from '@/lib/config'
@@ -137,6 +138,7 @@ export default function Header(props) {
 
         {/* 右侧按钮 */}
         <div className='flex items-center gap-x-2 pr-2'>
+          <CopilotNavbarTrigger />
           {/* 搜索按钮 */}
           <div
             onClick={toggleShowSearchInput}

@@ -51,5 +51,52 @@ module.exports = {
   WEB_WHIZ_ENABLED: process.env.NEXT_PUBLIC_WEB_WHIZ_ENABLED || false,
   WEB_WHIZ_BASE_URL:
     process.env.NEXT_PUBLIC_WEB_WHIZ_BASE_URL || 'https://api.webwhiz.ai',
-  WEB_WHIZ_CHAT_BOT_ID: process.env.NEXT_PUBLIC_WEB_WHIZ_CHAT_BOT_ID || null
+  WEB_WHIZ_CHAT_BOT_ID: process.env.NEXT_PUBLIC_WEB_WHIZ_CHAT_BOT_ID || null,
+
+  // Tangly Copilot 双站 AI 数字主理人与私人秘书系统
+  COPILOT_ENABLE: process.env.NEXT_PUBLIC_COPILOT_ENABLE || false,
+  COPILOT_BRAND_NAME:
+    process.env.NEXT_PUBLIC_COPILOT_BRAND_NAME || 'Tangly Copilot',
+  COPILOT_STATUS_TEXT:
+    process.env.NEXT_PUBLIC_COPILOT_STATUS_TEXT ||
+    '数字主理人在线 · 已同步双站实战复盘与工具库',
+  COPILOT_FREE_DAILY_TURNS:
+    process.env.NEXT_PUBLIC_COPILOT_FREE_DAILY_TURNS || 8,
+  COPILOT_UNLOCKED_DAILY_TURNS:
+    process.env.NEXT_PUBLIC_COPILOT_UNLOCKED_DAILY_TURNS || 25,
+  COPILOT_DAILY_BUDGET_USD:
+    process.env.NEXT_PUBLIC_COPILOT_DAILY_BUDGET_USD || '1.50',
+  COPILOT_API_BASE:
+    process.env.NEXT_PUBLIC_COPILOT_API_BASE || '/api/copilot',
+  COPILOT_MAIN_SITE_URL:
+    process.env.NEXT_PUBLIC_COPILOT_MAIN_SITE_URL || 'https://www.tangly1024.com',
+  COPILOT_SERVICES_OFFER:
+    process.env.NEXT_PUBLIC_COPILOT_SERVICES_OFFER ||
+    JSON.stringify([
+      {
+        id: 'ai-workflow',
+        title: 'AI 一人公司与自动化工作流 1v1 架构诊断',
+        tag: '高客单定制咨询',
+        description:
+          '拆解只读规划 + 本地执行的多 Agent 研发/内容工作流，匹配真实业务瓶颈给落地方案。',
+        ctaLabel: '预约 1v1 架构诊断'
+      },
+      {
+        id: 'ip-notionnext',
+        title: '个人 IP 内容系统 & NotionNext 商业官网定制',
+        tag: '建站与增长交付',
+        description:
+          '从内容定位、双站导流闭环到深度定制主题与 AI 顾问系统一体化交付。',
+        ctaLabel: '咨询官网与系统定制'
+      },
+      {
+        id: 'main-site-tools',
+        title: 'Tangly 主站在线工具矩阵体验',
+        tag: '免费引流入口',
+        description:
+          '直接体验 Tangly Starter、Tangly Risk Lab 等开源与在线实战工具。',
+        url: 'https://www.tangly1024.com',
+        ctaLabel: '前往主站免费体验'
+      }
+    ])
 }
