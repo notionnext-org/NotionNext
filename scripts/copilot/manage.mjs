@@ -643,10 +643,22 @@ async function runHeadlessUiCheck(baseUrl) {
       mobile: false
     })
 
-    // 1. Inspect homepage desktop
+    // 1. Inspect homepage desktop (wait for next/dynamic Copilot chunk hydration up to 15s)
     await cdp.send('Page.navigate', { url: baseUrl })
-    await new Promise(r => setTimeout(r, 2400))
+    await new Promise(r => setTimeout(r, 800))
     const homeCheck = await cdp.evalJs(`
+      await new Promise(resolve => {
+        const start = Date.now();
+        const tick = () => {
+          const ready =
+            document.querySelector('[data-testid="tc-navbar-trigger"]') &&
+            document.querySelector('[data-testid="tc-hero-command-bar"]') &&
+            document.querySelector('[data-testid="tc-dynamic-island"]');
+          if (ready || Date.now() - start > 15000) return resolve(Boolean(ready));
+          setTimeout(tick, 200);
+        };
+        tick();
+      });
       const nav = !!document.querySelector('[data-testid="tc-navbar-trigger"]');
       const hero = !!document.querySelector('[data-testid="tc-hero-command-bar"]');
       const island = !!document.querySelector('[data-testid="tc-dynamic-island"]');
@@ -660,8 +672,19 @@ async function runHeadlessUiCheck(baseUrl) {
     const articlePath = homeCheck.firstPostLink || '/article/info-gap-trust-gap-main-trend-throttle'
     const articleUrl = articlePath.startsWith('http') ? articlePath : `${baseUrl.replace(/\/$/, '')}${articlePath}`
     await cdp.send('Page.navigate', { url: articleUrl })
-    await new Promise(r => setTimeout(r, 2400))
+    await new Promise(r => setTimeout(r, 800))
     const articleCheck = await cdp.evalJs(`
+      await new Promise(resolve => {
+        const start = Date.now();
+        const tick = () => {
+          const ready =
+            document.querySelector('[data-testid="tc-article-end-callout"]') &&
+            document.querySelector('[data-testid="tc-dynamic-island"]');
+          if (ready || Date.now() - start > 15000) return resolve(Boolean(ready));
+          setTimeout(tick, 200);
+        };
+        tick();
+      });
       const endCard = !!document.querySelector('[data-testid="tc-article-end-callout"]');
       const island = !!document.querySelector('[data-testid="tc-dynamic-island"]');
       // Select selectable body text inside #article-wrapper to verify popover (skip user-select: none TOC items)
