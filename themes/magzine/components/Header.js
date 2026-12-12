@@ -1,5 +1,8 @@
 import Collapse from '@/components/Collapse'
-import { CopilotNavbarTrigger } from '@/components/TanglyCopilot'
+import {
+  CopilotMobileMenuTrigger,
+  CopilotNavbarTrigger
+} from '@/components/TanglyCopilot'
 import DarkModeButton from '@/components/DarkModeButton'
 import DashboardButton from '@/components/ui/dashboard/DashboardButton'
 import { siteConfig } from '@/lib/config'
@@ -123,8 +126,8 @@ export default function Header(props) {
         {!showSearchInput && (
           <>
             {/* 左侧图标Logo */}
-            <div className='flex gap-x-2 lg:gap-x-4 h-full'>
-              <LogoBar {...props} className={'text-sm md:text-md lg:text-lg'} />
+            <div className='flex min-w-0 flex-1 md:flex-initial items-center gap-x-2 lg:gap-x-4 h-full overflow-hidden'>
+              <LogoBar {...props} className={'text-sm md:text-md lg:text-lg truncate'} />
               {/* 桌面端顶部菜单 */}
               <ul className='hidden md:flex items-center gap-x-4 py-1 text-sm md:text-md'>
                 {links &&
@@ -137,8 +140,10 @@ export default function Header(props) {
         )}
 
         {/* 右侧按钮 */}
-        <div className='flex items-center gap-x-2 pr-2'>
-          <CopilotNavbarTrigger />
+        <div className='flex shrink-0 items-center gap-x-2 pr-2'>
+          <div className='hidden md:inline-flex'>
+            <CopilotNavbarTrigger />
+          </div>
           {/* 搜索按钮 */}
           <div
             onClick={toggleShowSearchInput}
@@ -200,6 +205,9 @@ export default function Header(props) {
               collapseRef.current?.updateCollapseHeight(param)
             }
           />
+          <div className='px-4 pt-2 pb-2'>
+            <CopilotMobileMenuTrigger onAfterOpen={() => setOpen(false)} />
+          </div>
         </div>
       </Collapse>
     </div>

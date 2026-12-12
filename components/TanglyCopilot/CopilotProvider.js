@@ -65,8 +65,18 @@ export function CopilotProvider({ children, post = null }) {
   const [showAdminAuthBar, setShowAdminAuthBar] = useState(false)
 
   const abortRef = useRef(null)
+  const streamAnimRef = useRef(null)
   const commandInputRef = useRef(null)
   const workspaceInputRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (streamAnimRef.current?.rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(streamAnimRef.current.rafId)
+      }
+      streamAnimRef.current = null
+    }
+  }, [])
 
   const currentContext = useMemo(
     () => ({
@@ -200,6 +210,27 @@ export function CopilotProvider({ children, post = null }) {
       abortRef.current.abort()
       abortRef.current = null
     }
+    const anim = streamAnimRef.current
+    if (anim) {
+      anim.stopRequested = true
+      if (anim.rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(anim.rafId)
+      }
+      const targetId = anim.assistantId
+      const pendingCards = anim.queuedCards || []
+      streamAnimRef.current = null
+      setMessages(prev =>
+        prev.map(m =>
+          m.id === targetId
+            ? {
+                ...m,
+                isStreaming: false,
+                ...(pendingCards.length ? { cards: [...(m.cards || []), ...pendingCards] } : {})
+              }
+            : m
+        )
+      )
+    }
     setIsStreaming(false)
     setReasoningStatus('')
   }, [])
@@ -245,6 +276,13 @@ export function CopilotProvider({ children, post = null }) {
       }
 
       if (abortRef.current) abortRef.current.abort()
+      if (streamAnimRef.current) {
+        streamAnimRef.current.stopRequested = true
+        if (streamAnimRef.current.rafId && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(streamAnimRef.current.rafId)
+        }
+        streamAnimRef.current = null
+      }
       const controller = new AbortController()
       abortRef.current = controller
 
@@ -261,6 +299,83 @@ export function CopilotProvider({ children, post = null }) {
         text: '',
         cards: [],
         isStreaming: true
+      }
+
+      const animSession = {
+        rafId: 0,
+        assistantId,
+        pendingText: '',
+        queuedCards: [],
+        sseEnded: false,
+        donePayload: null,
+        headerCache: '',
+        stopRequested: false
+      }
+      streamAnimRef.current = animSession
+
+      const finalizeStreamSession = () => {
+        if (streamAnimRef.current !== animSession || animSession.stopRequested) return
+        animSession.rafId = 0
+        const done = animSession.donePayload || {}
+        const cardsToMount = animSession.queuedCards.splice(0)
+        if (done.remainingTurns !== undefined) {
+          setQuota(prev => ({ ...prev, remaining: Number(done.remainingTurns) }))
+        }
+        setMessages(prev =>
+          prev.map(m =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  isStreaming: false,
+                  cards: cardsToMount.length ? [...(m.cards || []), ...cardsToMount] : m.cards,
+                  ...(done.model ? { model: done.model } : {}),
+                  ...(done.cache || animSession.headerCache
+                    ? { cache: done.cache || animSession.headerCache }
+                    : {}),
+                  ...(done.usage ? { usage: done.usage } : {})
+                }
+              : m
+          )
+        )
+        setIsStreaming(false)
+        setReasoningStatus('')
+        streamAnimRef.current = null
+      }
+
+      const scheduleAnimTick = () => {
+        if (animSession.stopRequested || animSession.rafId || streamAnimRef.current !== animSession) {
+          return
+        }
+        const runTick = () => {
+          animSession.rafId = 0
+          if (animSession.stopRequested || streamAnimRef.current !== animSession) return
+          if (animSession.pendingText.length > 0) {
+            const cps = Array.from(animSession.pendingText)
+            const rem = cps.length
+            let take = 1
+            if (rem > 300) take = Math.min(18, Math.ceil(rem / 26))
+            else if (rem > 120) take = 8
+            else if (rem > 40) take = 4
+            else if (rem > 12) take = 2
+            const emitSlice = cps.slice(0, take).join('')
+            animSession.pendingText = cps.slice(take).join('')
+            setMessages(prev =>
+              prev.map(m => (m.id === assistantId ? { ...m, text: (m.text || '') + emitSlice } : m))
+            )
+          }
+
+          if (animSession.pendingText.length > 0) {
+            scheduleAnimTick()
+          } else if (animSession.sseEnded) {
+            finalizeStreamSession()
+          }
+        }
+
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          animSession.rafId = window.requestAnimationFrame(runTick)
+        } else {
+          animSession.rafId = setTimeout(runTick, 16)
+        }
       }
 
       const historySnapshot = [...messages, userMsg]
@@ -295,7 +410,7 @@ export function CopilotProvider({ children, post = null }) {
           })
         })
 
-        const headerCache = res.headers.get('X-Copilot-Cache')
+        animSession.headerCache = res.headers.get('X-Copilot-Cache') || ''
         const headerRemaining = res.headers.get('X-Copilot-Remaining-Turns')
         if (headerRemaining !== null && !isNaN(Number(headerRemaining))) {
           setQuota(prev => ({ ...prev, remaining: Number(headerRemaining) }))
@@ -309,10 +424,6 @@ export function CopilotProvider({ children, post = null }) {
         const reader = res.body.getReader()
         const decoder = new TextDecoder()
         let buf = ''
-
-        const applyAssistantUpdate = updater => {
-          setMessages(prev => prev.map(m => (m.id === assistantId ? updater(m) : m)))
-        }
 
         const handleSseBlock = block => {
           if (!block.trim()) return
@@ -334,28 +445,34 @@ export function CopilotProvider({ children, post = null }) {
             setReasoningStatus(data.text || '')
           } else if (evtName === 'delta') {
             setReasoningStatus('')
-            applyAssistantUpdate(m => ({ ...m, text: (m.text || '') + (data.text || '') }))
+            animSession.pendingText += String(data.text || '')
+            scheduleAnimTick()
           } else if (evtName === 'card') {
-            applyAssistantUpdate(m => ({ ...m, cards: [...(m.cards || []), data] }))
+            animSession.queuedCards.push(data)
+            if (animSession.sseEnded && !animSession.pendingText) {
+              finalizeStreamSession()
+            }
           } else if (evtName === 'done') {
             setReasoningStatus('')
-            if (data.remainingTurns !== undefined) {
-              setQuota(prev => ({ ...prev, remaining: Number(data.remainingTurns) }))
+            animSession.donePayload = data
+            animSession.sseEnded = true
+            if (!animSession.pendingText) {
+              finalizeStreamSession()
+            } else {
+              scheduleAnimTick()
             }
-            applyAssistantUpdate(m => ({
-              ...m,
-              isStreaming: false,
-              model: data.model,
-              cache: data.cache || headerCache,
-              usage: data.usage
-            }))
           } else if (evtName === 'error') {
             setReasoningStatus('')
-            applyAssistantUpdate(m => ({
-              ...m,
-              isStreaming: false,
-              text: m.text || `⚠️ ${data.message || '请求暂时遇到波动，请稍后重试。'}`
-            }))
+            animSession.sseEnded = true
+            setMessages(prev =>
+              prev.map(m =>
+                m.id === assistantId
+                  ? { ...m, isStreaming: false, text: m.text || `⚠️ ${data.message || '请求暂时遇到波动，请稍后重试。'}` }
+                  : m
+              )
+            )
+            setIsStreaming(false)
+            streamAnimRef.current = null
           }
         }
 
@@ -369,10 +486,22 @@ export function CopilotProvider({ children, post = null }) {
         }
         if (buf.trim()) handleSseBlock(buf)
 
-        setMessages(prev =>
-          prev.map(m => (m.id === assistantId ? { ...m, isStreaming: false } : m))
-        )
+        if (!animSession.sseEnded) {
+          animSession.sseEnded = true
+          if (!animSession.pendingText) {
+            finalizeStreamSession()
+          } else {
+            scheduleAnimTick()
+          }
+        }
       } catch (err) {
+        animSession.stopRequested = true
+        if (animSession.rafId && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(animSession.rafId)
+        }
+        if (streamAnimRef.current === animSession) {
+          streamAnimRef.current = null
+        }
         if (err.name !== 'AbortError') {
           setMessages(prev =>
             prev.map(m =>
@@ -382,9 +511,9 @@ export function CopilotProvider({ children, post = null }) {
             )
           )
         }
-      } finally {
         setIsStreaming(false)
         setReasoningStatus('')
+      } finally {
         abortRef.current = null
       }
     },
@@ -522,16 +651,36 @@ export function CopilotProvider({ children, post = null }) {
         .tc-aurora-frame {
           background: linear-gradient(
             120deg,
-            rgba(16, 185, 129, 0.35),
-            rgba(59, 130, 246, 0.32),
-            rgba(245, 158, 11, 0.28),
-            rgba(16, 185, 129, 0.35)
+            rgba(16, 185, 129, 0.24),
+            rgba(148, 163, 184, 0.22),
+            rgba(217, 119, 6, 0.2),
+            rgba(16, 185, 129, 0.24)
           );
           background-size: 260% 260%;
           animation: tcAuroraFlow 8s ease infinite;
         }
         .tc-pulse-dot {
           animation: tcPulse 2s ease-in-out infinite;
+        }
+        @keyframes tcCursorBlink {
+          0%,
+          49% {
+            opacity: 1;
+          }
+          50%,
+          100% {
+            opacity: 0.15;
+          }
+        }
+        .tc-stream-cursor {
+          display: inline-block;
+          width: 2px;
+          height: 0.95em;
+          margin-left: 3px;
+          vertical-align: text-bottom;
+          border-radius: 9999px;
+          background: #10b981;
+          animation: tcCursorBlink 0.9s ease-in-out infinite;
         }
         .tc-thin-scroll::-webkit-scrollbar {
           height: 5px;

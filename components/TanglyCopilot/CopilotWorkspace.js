@@ -40,17 +40,28 @@ function renderInlineMarkdown(text) {
   })
 }
 
-function SafeMessageMarkdown({ text }) {
+function SafeMessageMarkdown({ text, showCursor = false }) {
   const lines = String(text || '').split(/\r?\n/)
+  let lastNonEmptyIdx = -1
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].trim()) {
+      lastNonEmptyIdx = i
+      break
+    }
+  }
+  const cursorEl = showCursor ? <span className='tc-stream-cursor' aria-hidden='true' /> : null
+
   return (
     <div className='space-y-2 text-[13px] sm:text-sm leading-relaxed text-neutral-800 dark:text-neutral-200 break-words'>
       {lines.map((line, i) => {
         const trimmed = line.trim()
+        const tailCursor = i === lastNonEmptyIdx ? cursorEl : null
         if (!trimmed) return <div key={i} className='h-1' />
         if (trimmed.startsWith('### ')) {
           return (
             <h4 key={i} className='text-sm font-bold text-neutral-950 dark:text-white pt-1'>
               {renderInlineMarkdown(trimmed.slice(4))}
+              {tailCursor}
             </h4>
           )
         }
@@ -58,6 +69,7 @@ function SafeMessageMarkdown({ text }) {
           return (
             <h3 key={i} className='text-sm font-bold text-neutral-950 dark:text-white pt-1.5'>
               {renderInlineMarkdown(trimmed.slice(3))}
+              {tailCursor}
             </h3>
           )
         }
@@ -67,6 +79,7 @@ function SafeMessageMarkdown({ text }) {
               <span className='text-emerald-500 font-bold shrink-0'>•</span>
               <span className='min-w-0 flex-1'>
                 {renderInlineMarkdown(trimmed.replace(/^([-*]|\d+\.)\s+/, ''))}
+                {tailCursor}
               </span>
             </div>
           )
@@ -77,11 +90,18 @@ function SafeMessageMarkdown({ text }) {
               key={i}
               className='border-l-2 border-emerald-500/60 pl-2.5 italic text-xs text-neutral-600 dark:text-neutral-400'>
               {renderInlineMarkdown(trimmed.slice(2))}
+              {tailCursor}
             </blockquote>
           )
         }
-        return <p key={i}>{renderInlineMarkdown(trimmed)}</p>
+        return (
+          <p key={i}>
+            {renderInlineMarkdown(trimmed)}
+            {tailCursor}
+          </p>
+        )
       })}
+      {lastNonEmptyIdx === -1 && cursorEl}
     </div>
   )
 }
@@ -124,17 +144,32 @@ export function CopilotWorkspace() {
   const [touchDeltaY, setTouchDeltaY] = useState(0)
 
   const touchStartYRef = useRef(0)
-  const scrollEndRef = useRef(null)
+  const scrollContainerRef = useRef(null)
+  const shouldAutoScrollRef = useRef(true)
+  const lastMsg = messages[messages.length - 1]
 
   useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [messages.length, reasoningStatus])
+    if (lastMsg?.role === 'user') {
+      shouldAutoScrollRef.current = true
+    }
+    const el = scrollContainerRef.current
+    if (!el || !shouldAutoScrollRef.current) return
+    el.scrollTop = el.scrollHeight
+  }, [messages.length, lastMsg?.role, lastMsg?.text?.length, lastMsg?.cards?.length, reasoningStatus])
 
   if (!enabled || !isOpen) return null
+
+  const handleMessagesScroll = () => {
+    const el = scrollContainerRef.current
+    if (!el) return
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    shouldAutoScrollRef.current = distFromBottom <= 96
+  }
 
   const handleSend = e => {
     if (e) e.preventDefault()
     if (!draft.trim() || isStreaming) return
+    shouldAutoScrollRef.current = true
     const q = draft
     setDraft('')
     sendMessage(q)
@@ -188,7 +223,7 @@ export function CopilotWorkspace() {
         }
         className={`fixed z-50 flex flex-col overflow-hidden transition-all duration-200 backdrop-blur-2xl shadow-2xl ${
           isAdmin
-            ? 'border border-amber-400/70 bg-stone-50/96 dark:bg-neutral-950/96 ring-1 ring-amber-500/30'
+            ? 'border border-amber-400/70 bg-stone-50/95 dark:bg-neutral-950/95 ring-1 ring-amber-500/30'
             : 'border border-neutral-200/90 dark:border-neutral-800 bg-white/95 dark:bg-neutral-950/95'
         } ${
           isModalDesktop
@@ -292,7 +327,10 @@ export function CopilotWorkspace() {
         )}
 
         {/* 对话内容区 */}
-        <div className='flex-1 overflow-y-auto px-4 py-4 space-y-4 tc-thin-scroll'>
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleMessagesScroll}
+          className='flex-1 overflow-y-auto px-4 py-4 space-y-4 tc-thin-scroll'>
           {messages.length === 0 && (
             <div className='space-y-4 py-2'>
               <div className='rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-900/70 p-4'>
@@ -346,10 +384,10 @@ export function CopilotWorkspace() {
                 ) : (
                   <div className='w-full max-w-full rounded-2xl border border-neutral-200/75 dark:border-neutral-800 bg-white/90 dark:bg-neutral-900/90 px-3.5 py-3 shadow-sm'>
                     {msg.text ? (
-                      <SafeMessageMarkdown text={msg.text} />
+                      <SafeMessageMarkdown text={msg.text} showCursor={Boolean(msg.isStreaming)} />
                     ) : msg.isStreaming ? (
                       <div className='flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 py-1'>
-                        <span className='h-2 w-2 rounded-full bg-emerald-500 tc-pulse-dot' />
+                        <span className='h-2 w-2 rounded-full bg-emerald-500 tc-pulse-dot shrink-0' />
                         <span>{reasoningStatus || '正在检索并组织回答...'}</span>
                       </div>
                     ) : null}
@@ -384,14 +422,12 @@ export function CopilotWorkspace() {
             )
           })}
 
-          {isStreaming && reasoningStatus && (
+          {isStreaming && reasoningStatus && Boolean(lastMsg?.text) && (
             <div className='flex items-center gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-800/50 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200'>
-              <span className='h-2 w-2 rounded-full bg-emerald-500 tc-pulse-dot' />
+              <span className='h-2 w-2 rounded-full bg-emerald-500 tc-pulse-dot shrink-0' />
               <span>{reasoningStatus}</span>
             </div>
           )}
-
-          <div ref={scrollEndRef} />
         </div>
 
         {/* 私人秘书快捷指令栏 */}

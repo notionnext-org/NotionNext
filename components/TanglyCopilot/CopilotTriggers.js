@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useCopilot } from './CopilotProvider'
 
 /**
- * 1. 顶部导航栏流光唤醒胶囊
+ * 1. 顶部导航栏刊物风唤醒胶囊（桌面端展示，移动端留白给完整品牌标题）
  */
 export function CopilotNavbarTrigger() {
   const { enabled, isOpen, isAdmin, openWorkspace, brandName } = useCopilot()
@@ -17,22 +17,50 @@ export function CopilotNavbarTrigger() {
       data-testid='tc-navbar-trigger'
       onClick={() => openWorkspace()}
       aria-label={`打开 ${brandName}`}
-      className={`group relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
+      className={`group relative inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
         isAdmin
-          ? 'bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-amber-400/60 text-amber-800 dark:text-amber-200'
+          ? 'border border-amber-400/60 bg-amber-500/15 text-amber-800 dark:text-amber-200'
           : isOpen
-            ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-sm'
-            : 'border border-neutral-300/80 dark:border-neutral-700/80 bg-white/80 dark:bg-neutral-900/80 text-neutral-800 dark:text-neutral-100 hover:border-emerald-500/60 shadow-sm'
+            ? 'border border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-950 shadow-sm'
+            : 'border border-neutral-900/15 dark:border-white/15 bg-white/90 dark:bg-neutral-900/95 text-neutral-700 dark:text-neutral-200 hover:border-emerald-500/60 hover:text-neutral-950 dark:hover:text-white'
       }`}>
       <span
-        className={`h-1.5 w-1.5 rounded-full tc-pulse-dot ${
+        className={`h-1.5 w-1.5 shrink-0 rounded-full tc-pulse-dot ${
           isAdmin ? 'bg-amber-400' : 'bg-emerald-500'
         }`}
       />
       <span>{isAdmin ? '私人秘书' : '问 AI'}</span>
-      <kbd className='hidden sm:inline-flex items-center rounded bg-neutral-100 dark:bg-neutral-800 px-1 py-0.5 text-[10px] font-mono text-neutral-500 dark:text-neutral-400'>
-        ⌘K
-      </kbd>
+      <kbd className='inline-flex items-center font-mono text-[10px] opacity-60'>⌘K</kbd>
+    </button>
+  )
+}
+
+/**
+ * 1b. 移动端折叠菜单内嵌 AI 入口
+ */
+export function CopilotMobileMenuTrigger({ onAfterOpen }) {
+  const { enabled, isAdmin, openWorkspace } = useCopilot()
+  if (!enabled) return null
+
+  return (
+    <button
+      type='button'
+      data-testid='tc-mobile-menu-trigger'
+      onClick={() => {
+        onAfterOpen?.()
+        openWorkspace()
+      }}
+      className={`flex w-full items-center justify-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition ${
+        isAdmin
+          ? 'border-amber-400/60 bg-amber-500/10 text-amber-700 dark:text-amber-200'
+          : 'border-neutral-900/15 dark:border-white/15 bg-white/90 dark:bg-neutral-900/95 text-neutral-800 dark:text-neutral-100 hover:border-emerald-500/60'
+      }`}>
+      <span
+        className={`h-2 w-2 shrink-0 rounded-full tc-pulse-dot ${
+          isAdmin ? 'bg-amber-400' : 'bg-emerald-500'
+        }`}
+      />
+      <span>{isAdmin ? '进入私人秘书工作台 →' : '问 Tangly Copilot（双站 AI 顾问）→'}</span>
     </button>
   )
 }
@@ -194,7 +222,7 @@ export function CopilotHeroCommandBar() {
 }
 
 /**
- * 3. 底部悬浮“胶囊灵动岛（Dynamic Island Pill）”
+ * 3. 右下角同材质微光悬浮入口（刊物极简风：移动端与目录按钮垂直对齐且绝无 ⌘K 与正文遮挡）
  */
 export function CopilotDynamicIsland() {
   const { enabled, isOpen, isAdmin, openWorkspace, sendMessage, chips, currentContext } = useCopilot()
@@ -227,13 +255,16 @@ export function CopilotDynamicIsland() {
   return (
     <div
       data-testid='tc-dynamic-island'
-      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
-      className='fixed left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-1.5rem)] flex flex-col items-center gap-2 pointer-events-none'>
+      style={{
+        bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+        right: 'calc(1rem + env(safe-area-inset-right, 0px))'
+      }}
+      className='fixed sm:right-6 z-40 flex flex-col items-end gap-2 pointer-events-none'>
       {deepHint && !compact && (
         <button
           type='button'
           onClick={() => sendMessage(hintQuestion, { viewMode: 'split' })}
-          className='pointer-events-auto max-w-[340px] sm:max-w-[440px] truncate rounded-full border border-emerald-400/40 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md px-3.5 py-1.5 text-[11px] font-medium text-neutral-800 dark:text-emerald-200 shadow-lg hover:border-emerald-500 transition-all'>
+          className='pointer-events-auto hidden sm:inline-flex max-w-[340px] truncate rounded-full border border-emerald-500/35 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-xl px-3.5 py-1.5 text-[11px] font-medium text-neutral-800 dark:text-emerald-200 shadow-lg hover:border-emerald-500 transition-all'>
           💡 灵动追问：{hintQuestion}
         </button>
       )}
@@ -242,25 +273,58 @@ export function CopilotDynamicIsland() {
         type='button'
         onClick={() => openWorkspace()}
         aria-label='唤醒 Tangly Copilot'
-        className={`pointer-events-auto inline-flex items-center gap-2 rounded-full backdrop-blur-xl shadow-2xl transition-all duration-300 ${
+        className={`pointer-events-auto inline-flex items-center rounded-full backdrop-blur-xl transition-all duration-300 ${
           isAdmin
-            ? 'border border-amber-400/70 bg-neutral-950/95 text-amber-200'
-            : 'border border-neutral-800/80 dark:border-neutral-200/20 bg-neutral-950/92 dark:bg-neutral-100/95 text-white dark:text-neutral-950'
-        } ${compact ? 'px-3.5 py-2 text-xs' : 'px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-medium'}`}>
-        <span
-          className={`h-2 w-2 rounded-full tc-pulse-dot ${
-            isAdmin ? 'bg-amber-400' : 'bg-emerald-400 dark:bg-emerald-600'
-          }`}
-        />
-        <span className='whitespace-nowrap'>
-          {compact
-            ? isAdmin
-              ? '私人秘书'
-              : 'Tangly Copilot'
-            : isAdmin
-              ? '👑 Chief of Staff · 私人秘书就绪 ⌘K'
-              : 'Tangly Copilot · 问实战 / 找方案 ⌘K'}
-        </span>
+            ? 'border border-amber-400/65 bg-neutral-950/95 text-amber-200 shadow-[0_10px_30px_rgba(0,0,0,0.48)]'
+            : 'border border-neutral-900/15 dark:border-white/20 bg-white/95 dark:bg-neutral-900/95 text-neutral-900 dark:text-neutral-100 shadow-[0_8px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.65)] hover:border-emerald-500/60 dark:hover:border-emerald-400/50'
+        } ${
+          compact
+            ? 'h-11 w-11 justify-center p-0 sm:w-auto sm:px-4 sm:gap-2'
+            : 'h-11 px-3.5 sm:px-4 gap-2'
+        }`}>
+        {compact ? (
+          <>
+            <span className='relative inline-flex sm:hidden items-center justify-center' aria-hidden='true'>
+              <svg className='h-4 w-4' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8'>
+                <path
+                  strokeLinecap='round'
+                  strokeLinejoin='round'
+                  d='M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z'
+                />
+              </svg>
+              <span
+                className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full tc-pulse-dot ${
+                  isAdmin ? 'bg-amber-400' : 'bg-emerald-500'
+                }`}
+              />
+            </span>
+            <span className='hidden sm:inline-flex items-center gap-2 whitespace-nowrap text-xs font-semibold'>
+              <span
+                className={`h-2 w-2 rounded-full tc-pulse-dot ${
+                  isAdmin ? 'bg-amber-400' : 'bg-emerald-500'
+                }`}
+              />
+              <span>{isAdmin ? '私人秘书' : 'Copilot'}</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full tc-pulse-dot ${
+                isAdmin ? 'bg-amber-400' : 'bg-emerald-500'
+              }`}
+            />
+            <span className='sm:hidden whitespace-nowrap text-xs font-semibold'>
+              {isAdmin ? '秘书' : '问 AI'}
+            </span>
+            <span className='hidden sm:inline-flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm font-medium'>
+              <span>{isAdmin ? 'Chief of Staff · 私人秘书' : '问 Tangly'}</span>
+              <kbd className='rounded border border-neutral-200 dark:border-white/15 bg-neutral-100/80 dark:bg-white/10 px-1.5 py-0.5 text-[10px] font-mono text-neutral-500 dark:text-neutral-300'>
+                ⌘K
+              </kbd>
+            </span>
+          </>
+        )}
       </button>
     </div>
   )
