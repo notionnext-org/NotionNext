@@ -771,7 +771,7 @@ async function runHeadlessUiCheck(baseUrl) {
   }
 }
 
-function readCloudflareAuthToken() {
+function readCloudflareAuthToken(allowRefresh = true) {
   if (process.env.CLOUDFLARE_API_TOKEN) return process.env.CLOUDFLARE_API_TOKEN.trim()
   if (process.env.CF_API_TOKEN) return process.env.CF_API_TOKEN.trim()
   const candidates = [
@@ -801,9 +801,17 @@ function readCloudflareAuthToken() {
   if (parsedCandidates.length === 0) return ''
   const now = Date.now()
   const valid = parsedCandidates
-    .filter(c => !c.expMs || c.expMs > now)
+    .filter(c => !c.expMs || c.expMs > now + 15000)
     .sort((a, b) => (b.expMs - a.expMs) || (a.order - b.order))
   if (valid.length > 0) return valid[0].token
+  if (allowRefresh) {
+    try {
+      spawnSync('npx', ['--yes', 'wrangler', 'whoami'], { stdio: 'ignore', shell: true })
+      return readCloudflareAuthToken(false)
+    } catch {
+      // fallback to latest available token below
+    }
+  }
   return parsedCandidates.sort((a, b) => (b.expMs - a.expMs) || (a.order - b.order))[0].token
 }
 
