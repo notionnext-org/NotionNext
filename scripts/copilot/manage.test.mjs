@@ -16,7 +16,12 @@ import {
   unlockDeviceQuota
 } from '../../lib/copilot/storage.js'
 import { handleAdminRequest } from '../../lib/copilot/handlers/admin.js'
-import { handleChatRequest } from '../../lib/copilot/handlers/chat.js'
+import {
+  SSE_HEADERS,
+  createMetaStrippingEmitter,
+  handleChatRequest,
+  selectCitationsFromProse
+} from '../../lib/copilot/handlers/chat.js'
 import { createNextApiAdapter } from '../../lib/copilot/node/nextAdapter.js'
 
 test('sliceMarkdownByHeadings slices H2/H3 sections cleanly within budget', () => {
@@ -242,4 +247,76 @@ test('createNextApiAdapter bridges Node req/res for JSON and SSE streams', async
   )
   assert.equal(ended, true)
   assert.ok(chunks.join('').includes('event: delta'))
+})
+
+test('SSE_HEADERS enforce zero-buffer edge streaming', () => {
+  assert.equal(SSE_HEADERS['content-type'], 'text/event-stream; charset=utf-8')
+  assert.ok(SSE_HEADERS['cache-control'].includes('no-transform'))
+  assert.equal(SSE_HEADERS['x-accel-buffering'], 'no')
+})
+
+test('createMetaStrippingEmitter streams prose immediately and strips split TC_META comments safely', () => {
+  const streamed = []
+  const emitter = createMetaStrippingEmitter(d => streamed.push(d))
+  emitter.push('结论：双轨分离最稳 [1]。')
+  emitter.push('这里还有比较运算符 a < b 和 <div>示例</div>。\n')
+  assert.equal(streamed.length, 2)
+  assert.ok(streamed.join('').includes('<div>示例</div>'))
+
+  // Split <!--TC_META:...--> across 4 awkward chunk boundaries
+  emitter.push('结尾补充<!-')
+  emitter.push('-TC_META:{"products":["tangly-starter"],')
+  emitter.push('"lead":{"direction":"AI工作流顾问","painPoint":"架构诊断"}}')
+  emitter.push('-->')
+  const { meta } = emitter.flush()
+
+  assert.equal(
+    streamed.join(''),
+    '结论：双轨分离最稳 [1]。这里还有比较运算符 a < b 和 <div>示例</div>。\n结尾补充'
+  )
+  assert.deepEqual(meta, {
+    products: ['tangly-starter'],
+    lead: { direction: 'AI工作流顾问', painPoint: '架构诊断' }
+  })
+
+  // Malformed JSON inside TC_META must safely discard marker and preserve trailing text
+  const badOut = []
+  const badEmitter = createMetaStrippingEmitter(d => badOut.push(d))
+  badEmitter.push('正文\n<!--TC_META:{broken-json-->保留末尾文字')
+  const badRes = badEmitter.flush()
+  assert.equal(badRes.meta, null)
+  assert.equal(badOut.join(''), '正文\n保留末尾文字')
+})
+
+test('selectCitationsFromProse maps [n] markers strictly to public retrieved chunks', () => {
+  const chunks = [
+    {
+      scope: 'public',
+      title: '第一篇',
+      url: 'https://blog.tangly1024.com/article/one',
+      summary: 's1',
+      category: 'AI'
+    },
+    {
+      scope: 'private_admin',
+      title: '私密草稿',
+      url: 'https://notion.so/secret',
+      summary: 'secret'
+    },
+    {
+      scope: 'public',
+      title: '第三篇',
+      url: 'https://blog.tangly1024.com/article/three',
+      summary: 's3',
+      category: '交易'
+    }
+  ]
+  const picked = selectCitationsFromProse('参考 [3] 和 [1] 以及越权 [2] 和重复 [3]。', chunks, [chunks[0]])
+  assert.equal(picked.length, 2)
+  assert.equal(picked[0].url, 'https://blog.tangly1024.com/article/three')
+  assert.equal(picked[1].url, 'https://blog.tangly1024.com/article/one')
+
+  const fallback = selectCitationsFromProse('没有标注编号的回答', chunks, [chunks[0]])
+  assert.equal(fallback.length, 1)
+  assert.equal(fallback[0].title, '第一篇')
 })
