@@ -6,6 +6,7 @@
  *   node scripts/copilot/manage.mjs init --authorized=yes
  *   node scripts/copilot/manage.mjs sync --authorized=yes
  *   node scripts/copilot/manage.mjs deploy --authorized=yes [--kv-namespace-id=...] [--project=...]
+ *   node scripts/copilot/manage.mjs status [--project=notionnext-org-blog] [--account-id=...] [--deployment-id=...] [--logs]
  *   node scripts/copilot/manage.mjs verify --target=local --port=3099
  *   node scripts/copilot/manage.mjs verify --target=live --url=https://blog.tangly1024.com --authorized=yes
  *   node scripts/copilot/manage.mjs rollback --authorized=yes
@@ -998,6 +999,80 @@ async function runModeDeploy(args) {
   )
 }
 
+async function runModeStatus(args) {
+  const token = readCloudflareAuthToken()
+  if (!token) {
+    throw new Error('Missing Cloudflare OAuth/API token; run `npx --yes wrangler login` first')
+  }
+  const projectName = String(args.project || process.env.CF_PAGES_PROJECT || 'notionnext-org-blog').trim()
+  const explicitAccountId = args['account-id'] || process.env.CLOUDFLARE_ACCOUNT_ID || ''
+  const resolvedAccountId = await resolveCloudflareAccountId(token, explicitAccountId)
+
+  let depId = String(args['deployment-id'] || '').trim()
+  if (!depId) {
+    const list = await cfApiRequest(
+      token,
+      `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}/deployments?per_page=8`
+    )
+    const prod = (Array.isArray(list) ? list : []).find(d => d?.environment === 'production') || list?.[0]
+    depId = prod?.id || ''
+    if (!depId) {
+      throw new Error('No deployments found for target Cloudflare Pages project')
+    }
+  }
+
+  const dep = await cfApiRequest(
+    token,
+    `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}/deployments/${encodeURIComponent(depId)}`
+  )
+
+  let tailLogs = []
+  let functionsCompiled = null
+  if (args.logs) {
+    const logRes = await cfApiRequest(
+      token,
+      `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}/deployments/${encodeURIComponent(depId)}/history/logs`
+    )
+    const entries = Array.isArray(logRes?.data) ? logRes.data : []
+    const allLines = entries
+      .map(item => String(item?.line || '').trimEnd())
+      .filter(Boolean)
+      .map(line =>
+        line
+          .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
+          .replace(/\b(AIza[0-9A-Za-z_-]{16,}|secret_[0-9A-Za-z_-]{16,}|ntn_[0-9A-Za-z_-]{16,})\b/g, '[REDACTED]')
+      )
+    functionsCompiled = allLines.some(l => /functions|worker bundle|compiled.*functions/i.test(l))
+    tailLogs = allLines.slice(-40)
+  }
+
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        mode: 'status',
+        deploymentId: dep?.id || depId,
+        url: dep?.url || '',
+        environment: dep?.environment || '',
+        createdOn: dep?.created_on || '',
+        commit: dep?.deployment_trigger?.metadata?.commit_hash?.slice(0, 8) || '',
+        latestStage: dep?.latest_stage || null,
+        stages: Array.isArray(dep?.stages)
+          ? dep.stages.map(s => ({
+              name: s.name,
+              status: s.status,
+              startedOn: s.started_on || null,
+              endedOn: s.ended_on || null
+            }))
+          : [],
+        ...(args.logs ? { functionsCompiled, logLinesCount: tailLogs.length, tailLogs } : {})
+      },
+      null,
+      2
+    )
+  )
+}
+
 async function runModeRollback(args) {
   requireAuthorization(args, 'rollback (还原Notion配置开关)')
   const res = await rollbackNotionCopilotSetup({
@@ -1030,10 +1105,12 @@ async function main() {
       return runModeVerify(args)
     case 'deploy':
       return runModeDeploy(args)
+    case 'status':
+      return runModeStatus(args)
     case 'rollback':
       return runModeRollback(args)
     default:
-      throw new Error(`Unsupported mode: ${args.mode}. Use plan|init|sync|deploy|verify|rollback`)
+      throw new Error(`Unsupported mode: ${args.mode}. Use plan|init|sync|deploy|status|verify|rollback`)
   }
 }
 
