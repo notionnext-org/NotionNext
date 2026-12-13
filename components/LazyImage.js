@@ -36,6 +36,11 @@ export default function LazyImage({
   style,
   loading
 }) {
+  const defaultSiteTitle = siteConfig('TITLE') || siteConfig('AUTHOR') || 'Tangly'
+  const resolvedAlt =
+    alt && alt !== 'notion image' && alt !== 'Lazy loaded image'
+      ? alt
+      : title || `${defaultSiteTitle} 配图`
   const maxWidth = siteConfig('IMAGE_COMPRESS_WIDTH')
   const targetImageWidth = getTargetImageWidth(width, maxWidth)
   const defaultPlaceholderSrc = siteConfig('IMG_LAZY_LOAD_PLACEHOLDER')
@@ -162,7 +167,7 @@ export default function LazyImage({
     ref: imageRef,
     src: currentSrc,
     'data-src': src, // 存储原始图片地址
-    alt: alt || 'Lazy loaded image',
+    alt: resolvedAlt,
     onLoad: handleThumbnailLoaded,
     onError: handleImageError,
     className: `${className || ''}${imageLoaded ? '' : ' lazy-image-placeholder'}`,

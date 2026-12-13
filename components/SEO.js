@@ -16,7 +16,8 @@ const SEO = props => {
   const { children, siteInfo, post, NOTION_CONFIG } = props
   const PATH = siteConfig('PATH')
   const LINK = normalizeSiteUrl(
-    siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
+    (process.env.NEXT_PUBLIC_SITE_MODE ? process.env.NEXT_PUBLIC_LINK : null) ||
+      siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
   )
   const SUB_PATH = siteConfig('SUB_PATH', '')
   let url = PATH?.length ? createSiteUrl(LINK, SUB_PATH) || LINK : LINK
@@ -65,12 +66,31 @@ const SEO = props => {
     keywords = post?.tags?.join(',')
   }
   if (meta) {
-    url = createSiteUrl(url, meta.slug) || url
+    const cleanMetaSlug = String(meta.slug || '').split('#')[0].split('?')[0]
+    url = createSiteUrl(url, cleanMetaSlug) || url
     image = getAbsoluteImageUrl(meta.image || '/bg_image.jpg', LINK)
   }
-  const TITLE = siteConfig('TITLE')
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+  const resolvedSiteInfo =
+    siteMode === 'seo'
+      ? {
+          ...siteInfo,
+          title: 'Tangly SEO & GEO Lab',
+          description:
+            '30 秒同步检测独立站技术 SEO 漏水点与 ChatGPT/Gemini/Perplexity AI 引用就绪度（GEO），配套《2026 SEO & GEO 实战 12 讲》边学边测。'
+        }
+      : siteMode === 'starter'
+        ? {
+            ...siteInfo,
+            title: 'Tangly Launchpad · 一人公司商业工场',
+            description:
+              '3 分钟推演一人公司 MVP 商业闭环与三级定价，严选交付 Tangly OS 商业官网套件、深度 SEO/GEO 体检包与 1v1 架构诊断。'
+          }
+        : siteInfo
+  const canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\/+$/, '') || LINK
+  const TITLE = resolvedSiteInfo?.title || siteConfig('TITLE')
   const title = meta?.title || TITLE
-  const description = meta?.description || `${siteInfo?.description}`
+  const description = meta?.description || `${resolvedSiteInfo?.description || ''}`
   const type = meta?.type === 'Post' ? 'article' : meta?.type || 'website'
   const ENABLE_RSS = siteConfig('ENABLE_RSS')
   // 订阅文件的绝对地址，与 lib/utils/rss.js 的静态输出路径保持一致
@@ -162,7 +182,7 @@ const SEO = props => {
         name='viewport'
         content='width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, viewport-fit=cover'
       />
-      <meta name='robots' content='follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1' />
+      <meta name='robots' content={meta?.robots || 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'} />
       <meta charSet='UTF-8' />
       <meta name='format-detection' content='telephone=no' />
       <meta name='mobile-web-app-capable' content='yes' />
@@ -196,7 +216,7 @@ const SEO = props => {
       )}
 
       {/* 基础SEO元数据 */}
-      <link rel='canonical' href={url} />
+      <link rel='canonical' href={canonicalUrl} />
       {/* RSS 自动发现：浏览器地址栏与阅读器依赖此声明 */}
       {ENABLE_RSS && rssUrl && (
         <link
@@ -285,7 +305,7 @@ const SEO = props => {
         type='application/ld+json'
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(
-            generateStructuredData(meta, siteInfo, url, image, AUTHOR, LINK)
+            generateStructuredData(meta, siteInfo, canonicalUrl, image, AUTHOR, LINK)
           )
         }}
       />
@@ -326,11 +346,24 @@ export const generateStructuredData = (
   author,
   siteUrl
 ) => {
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+  const brandTitle =
+    siteMode === 'seo'
+      ? 'Tangly SEO & GEO Lab'
+      : siteMode === 'starter'
+        ? 'Tangly Launchpad · 一人公司商业工场'
+        : siteInfo?.title
+  const brandDescription =
+    siteMode === 'seo'
+      ? '30 秒同步检测独立站技术 SEO 漏水点与 ChatGPT/Gemini/Perplexity AI 引用就绪度（GEO），配套《2026 SEO & GEO 实战 12 讲》边学边测。'
+      : siteMode === 'starter'
+        ? '3 分钟推演一人公司 MVP 商业闭环与三级定价，严选交付 Tangly OS 商业官网套件、深度 SEO/GEO 体检包与 1v1 架构诊断。'
+        : siteInfo?.description
   const baseData = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: siteInfo?.title,
-    description: siteInfo?.description,
+    name: brandTitle,
+    description: brandDescription,
     url: siteUrl,
     author: {
       '@type': 'Person',
@@ -338,7 +371,7 @@ export const generateStructuredData = (
     },
     publisher: {
       '@type': 'Organization',
-      name: siteInfo?.title,
+      name: brandTitle,
       logo: {
         '@type': 'ImageObject',
         url: getAbsoluteImageUrl(siteInfo?.icon, siteUrl)
@@ -425,7 +458,28 @@ const getSEOMeta = (props, router, locale) => {
 
   const TITLE = siteConfig('TITLE')
   switch (router.route) {
-    case '/':
+    case '/': {
+      const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+      if (siteMode === 'seo') {
+        return {
+          title: 'Tangly SEO & GEO Lab | AI 时代独立站实时体检舱与 12 讲实战手册',
+          description:
+            '30 秒同步检测独立站技术 SEO 漏水点与 ChatGPT/Gemini/Perplexity AI 引用就绪度（GEO），配套《2026 SEO & GEO 实战 12 讲》边学边测。',
+          image: `${siteInfo?.pageCover || '/images/default.png'}`,
+          slug: '',
+          type: 'website'
+        }
+      }
+      if (siteMode === 'starter') {
+        return {
+          title: 'Tangly Launchpad · 一人公司商业工场 | 3 分钟 MVP 沙盒与商业官网套件',
+          description:
+            '3 分钟推演一人公司 MVP 商业闭环与三级定价，严选交付 Tangly OS 商业官网套件、深度 SEO/GEO 体检包与 1v1 架构诊断。',
+          image: `${siteInfo?.pageCover || '/images/default.png'}`,
+          slug: '',
+          type: 'website'
+        }
+      }
       return {
         title: `${siteInfo?.title} | ${siteInfo?.description}`,
         description: `${siteInfo?.description}`,
@@ -433,6 +487,7 @@ const getSEOMeta = (props, router, locale) => {
         slug: '',
         type: 'website'
       }
+    }
     case '/archive':
       return {
         title: `${locale.NAV.ARCHIVE} | ${siteInfo?.title}`,
@@ -491,6 +546,41 @@ const getSEOMeta = (props, router, locale) => {
         slug: 'search/' + (keyword || ''),
         type: 'website'
       }
+    case '/playbook/[slug]':
+      return {
+        title: post
+          ? `${post?.title} | Tangly SEO & GEO Lab`
+          : 'Tangly SEO & GEO Lab',
+        description: post?.summary || siteInfo?.description,
+        type: 'Post',
+        slug: post?.slug
+          ? String(post.slug).replace(/^\/+/, '').startsWith('playbook/')
+            ? String(post.slug).replace(/^\/+/, '')
+            : `playbook/${String(post.slug).replace(/^\/+/, '')}`
+          : 'playbook',
+        image: post?.pageCoverThumbnail || `${siteInfo?.pageCover}`,
+        category: post?.moduleTitle || post?.category || 'SEO & GEO 实战',
+        tags: post?.tags || ['SEO', 'GEO', 'llms.txt', 'NotionNext'],
+        publishDay: post?.publishDay,
+        lastEditedDay: post?.lastEditedDay
+      }
+    case '/orders/lookup': {
+      const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+      const brandName =
+        siteMode === 'seo'
+          ? 'Tangly SEO & GEO Lab'
+          : siteMode === 'starter'
+            ? 'Tangly Launchpad'
+            : siteInfo?.title || 'Tangly 1024'
+      return {
+        title: `已购订单与交付提取中心 | ${brandName}`,
+        description: '凭订单邮箱或提取凭证码自助找回已购报告、Credits 额度与商业源码套件。',
+        image: `${siteInfo?.pageCover || '/images/default.png'}`,
+        slug: 'orders/lookup',
+        robots: 'noindex, follow',
+        type: 'website'
+      }
+    }
     case '/404':
       return {
         title: `${siteInfo?.title} | ${locale.NAV.PAGE_NOT_FOUND}`,
