@@ -63,6 +63,13 @@ export default function AlgoliaSearchModal({ cRef }) {
   const restoringFocus = useRef(false)
   const titleId = useId()
   const router = useRouter()
+  const { NOTION_CONFIG } = useGlobal() || {}
+  const copilotRaw = siteConfig('COPILOT_ENABLE', false, NOTION_CONFIG)
+  const isCopilotEnabled =
+    copilotRaw === true ||
+    copilotRaw === 'true' ||
+    copilotRaw === 'Yes' ||
+    copilotRaw === 1
   const appId = siteConfig('ALGOLIA_APP_ID')
   const searchKey = siteConfig('ALGOLIA_SEARCH_ONLY_APP_KEY')
   const indexName = siteConfig('ALGOLIA_INDEX')
@@ -90,13 +97,14 @@ export default function AlgoliaSearchModal({ cRef }) {
   /**
    * 快捷键设置
    */
+  // 开启 Tangly Copilot 时将 Ctrl+K 让给 Copilot，顶栏搜索按钮与 openSearch() 仍正常打开 Algolia 搜索弹窗
   useHotkeys(
     'ctrl+k',
     e => {
       e.preventDefault()
       openSearch()
     },
-    { enabled: Boolean(appId) }
+    { enabled: Boolean(appId) && !isCopilotEnabled }
   )
   // 修改快捷键的使用逻辑
   useHotkeys(
@@ -291,7 +299,7 @@ export default function AlgoliaSearchModal({ cRef }) {
       inert={isModalOpen ? undefined : ''}
       className={`${
         isModalOpen ? 'opacity-100' : 'invisible opacity-0 pointer-events-none'
-      } z-30 fixed h-screen w-screen left-0 top-0 sm:mt-[10vh] flex items-start justify-center mt-0`}>
+      } fixed inset-0 z-[80] flex items-start justify-center px-3 sm:px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:pt-[10vh] pb-[max(1rem,env(safe-area-inset-bottom))]`}>
       {/* 模态框 */}
       <div
         ref={dialogRef}
@@ -301,14 +309,14 @@ export default function AlgoliaSearchModal({ cRef }) {
         tabIndex={-1}
         className={`${
           isModalOpen ? 'opacity-100' : 'invisible opacity-0 translate-y-10'
-        } max-h-[80vh] flex flex-col justify-between w-full min-h-[10rem] h-full md:h-fit max-w-xl dark:bg-hexo-black-gray dark:border-gray-800 bg-white dark:bg- p-5 rounded-lg z-50 shadow border hover:border-blue-600 duration-300 transition-all `}>
+        } relative z-10 max-h-full sm:max-h-[min(80vh,100%)] flex flex-col justify-between w-full min-h-[10rem] h-auto max-w-xl dark:bg-hexo-black-gray dark:border-gray-800 bg-white p-4 sm:p-5 rounded-lg shadow-2xl border border-gray-200 hover:border-gray-300 dark:hover:border-gray-600 duration-300 transition-all overflow-hidden`}>
         <div className='flex justify-between items-center'>
           <div id={titleId} className='text-2xl text-blue-600 dark:text-yellow-600 font-bold'>
             搜索
           </div>
           <div>
             <button type='button' aria-label='关闭搜索'
-              className='text-gray-600 fa-solid fa-xmark p-1 cursor-pointer hover:text-blue-600'
+              className='text-gray-600 dark:text-gray-300 fa-solid fa-xmark p-2 cursor-pointer hover:text-blue-600'
               onClick={closeModal} />
           </div>
         </div>
@@ -320,7 +328,7 @@ export default function AlgoliaSearchModal({ cRef }) {
           onChange={e => handleInputChange(e)}
           onFocus={() => setIsInputFocused(true)} // 聚焦时
           onBlur={() => setIsInputFocused(false)} // 失去焦点时
-          className='text-black dark:text-gray-200 bg-gray-50 dark:bg-gray-600 outline-blue-500 w-full px-4 my-2 py-1 mb-4 border rounded-md'
+          className='text-black dark:text-gray-200 bg-gray-50 dark:bg-gray-600 focus:outline-none w-full px-4 my-2 py-1 mb-4 border rounded-md'
           ref={inputRef}
         />
 
@@ -339,7 +347,7 @@ export default function AlgoliaSearchModal({ cRef }) {
             </p>
           </div>
         )}
-        <ul className='flex-1 overflow-auto'>
+        <ul className='min-h-0 flex-1 overflow-y-auto'>
           {searchResults.map((result, index) => (
             <li
               key={result.objectID}
@@ -356,7 +364,7 @@ export default function AlgoliaSearchModal({ cRef }) {
           ))}
         </ul>
         <Pagination totalPage={totalPage} page={page} switchPage={switchPage} />
-        <div className='flex items-center justify-between mt-2 sm:text-sm text-xs dark:text-gray-300'>
+        <div className='flex flex-wrap items-center justify-between gap-2 mt-2 sm:text-sm text-xs dark:text-gray-300'>
           {totalHit === 0 && (
             <div className='flex items-center'>
               {ShortCutActions.map((action, index) => {
@@ -391,7 +399,7 @@ export default function AlgoliaSearchModal({ cRef }) {
       {/* 遮罩 */}
       <div
         onClick={closeModal}
-        className='z-30 fixed top-0 left-0 w-full h-full flex items-center justify-center glassmorphism'
+        className='fixed inset-0 z-0 glassmorphism'
       />
     </div>
   )
