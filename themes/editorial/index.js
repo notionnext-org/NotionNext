@@ -250,7 +250,8 @@ const LayoutSlug = props => {
 
               <WWAds orientation='horizontal' className='my-8 w-full' />
 
-              {edConfig('EDITORIAL_POST_DETAIL_TAG', true) &&
+              {post?.type !== 'Page' &&
+                edConfig('EDITORIAL_POST_DETAIL_TAG', true) &&
                 Array.isArray(post?.tagItems) &&
                 post.tagItems.length > 0 && (
                   <div className='mt-8 flex flex-wrap items-center gap-2'>
@@ -264,7 +265,7 @@ const LayoutSlug = props => {
                 <ShareBar post={post} />
               </div>
 
-              <PostNavAround prev={prev} next={next} />
+              {post?.type !== 'Page' && <PostNavAround prev={prev} next={next} />}
 
               <div className='mt-10'>
                 <Comment frontMatter={post} />
@@ -302,8 +303,8 @@ const LayoutSlug = props => {
                 </div>
               </div>
 
-              <PostGroupLatest {...props} />
-              <CategoryGroup {...props} />
+              {post?.type !== 'Page' && <PostGroupLatest {...props} />}
+              {post?.type !== 'Page' && <CategoryGroup {...props} />}
               <TouchMeCard />
             </div>
           </aside>
@@ -312,7 +313,7 @@ const LayoutSlug = props => {
 
       <CatalogFloat post={post} />
 
-      {Array.isArray(recommendPosts) && recommendPosts.length > 0 && (
+      {post?.type !== 'Page' && Array.isArray(recommendPosts) && recommendPosts.length > 0 && (
         <PostListSimpleHorizontal
           kicker='READ NEXT'
           title={locale.COMMON.RELATE_POSTS}

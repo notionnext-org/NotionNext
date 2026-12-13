@@ -33,6 +33,19 @@ const NotionPage = ({ post, className }) => {
     autoScrollToHash()
   }, [])
 
+  useEffect(() => {
+    const root = articleRef.current
+    if (!root) return
+    const fallbackTitle = post?.title ? `${post.title} 配图` : 'Tangly 实战配图'
+    const imgs = root.querySelectorAll('img')
+    imgs.forEach((img, idx) => {
+      const currentAlt = (img.getAttribute('alt') || '').trim()
+      if (!currentAlt || currentAlt === 'notion image' || currentAlt === 'Lazy loaded image') {
+        img.setAttribute('alt', `${fallbackTitle} #${idx + 1}`)
+      }
+    })
+  }, [post?.title, post?.id])
+
   // 页面文章发生变化时会执行的勾子
   useEffect(() => {
     // 相册视图点击禁止跳转，只能放大查看图片

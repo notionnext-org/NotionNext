@@ -14,3 +14,17 @@
 - **配套单元测试**：`node --test scripts/copilot/manage.test.mjs`
 - **失败日志与安全约束**：失败日志脱敏落盘至 `results/copilot/last-error.log`，控制台仅打印静态排障指引
 - **本地机密文件**：`.env.copilot.local`（已加入 `.gitignore`，切勿提交）
+
+## Tangly 双翼商业化矩阵（`blog` + `seo` + `starter` + Lemon Squeezy）(`scripts/matrix/manage.mjs`)
+
+- **唯一主入口**：`scripts/matrix/manage.mjs`（`yarn matrix:manage`，支持 `plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | verify | rollback`）
+- **导出隔离后处理钩子**：`scripts/matrix/prepare-site-export.mjs`（挂载于 `yarn export` 末尾，依据 `NEXT_PUBLIC_SITE_MODE=blog|seo|starter` 自动生成隔离的 `out/robots.txt`、`out/llms.txt`、`out/sitemap.xml` 与纯 ASCII 301 `out/_redirects`）
+- **快捷包装入口**：
+  - `node scripts/rebuild-seo-notion.js --authorized=yes`：幂等创建/复用 `Tangly SEO & GEO Lab · 12 讲实战手册` Notion 库、锁定 `Config` 表并写入 12 讲完整正文，回写 `SEO_NOTION_DB_ID` 至 `.env.copilot.local`
+  - `node scripts/clean-starter-notion.js --authorized=yes`：清理旧 `Starter` / `LP-xxx` 残留并统一 `www` (`apps/home`) 与 `starter` 描述口径为 `Tangly Launchpad · 一人公司商业工场`
+  - `node scripts/setup-lemonsqueezy-webhook.js --authorized=yes`：自动生成 64 位 `LEMONSQUEEZY_WEBHOOK_SECRET` 并在提供 `LEMONSQUEEZY_API_KEY` + `LEMONSQUEEZY_STORE_ID` 时自动通过 REST API 注册生产 Webhook
+- **核心交付与防呆流程**：
+  - `node scripts/matrix/manage.mjs package-product01 --authorized=yes [--upload-kv=yes]`：构建脱敏 `dist-products/tangly-os-pro-v1.0.zip` 并执行全量秘钥正则扫描，可选同步至共享 KV `billing:asset:product01-zip-b64` 支持 `/api/billing/download?format=zip` 鉴权下载
+  - `node scripts/matrix/manage.mjs deploy --authorized=yes [--reuse-starter-out]`：配置三站 CF Pages 环境变量、Secrets 与共享 `COPILOT_KV`，并将预构建的 Starter + `functions/` + 纯 Web Standard `lib/` 同步至 `tangly-sites` 工作树
+  - `node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]`：验证 6 项线上端到端断言（Starter 清零、5+ 条旧中文 URL 301、SSRF 拦截与 `<5s` 体检、MVP 沙盒 L0 `X-Cache: HIT`、Webhook 401/200 HMAC 验真+CRM 入账自动归档、`/orders/lookup` 找回与三站 `TanglyMatrixBar` + `?theme=` 封堵），并在 `--screenshots` 模式下采集桌面 `1280×820` 与移动端 `390×844` 截图至 `results/matrix/screenshots/`
+- **配套单元测试**：`node ./node_modules/jest/bin/jest.js __tests__/matrix/ssrf-audit-billing.test.js`
