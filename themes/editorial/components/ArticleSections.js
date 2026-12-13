@@ -59,8 +59,8 @@ export const ReadingProgress = () => {
  * 文章页居中对称刊物头信息与封面
  */
 export const ArticleInfo = ({ post }) => {
-  const showCategory = edConfig('EDITORIAL_POST_DETAIL_CATEGORY', true)
-  const showTag = edConfig('EDITORIAL_POST_DETAIL_TAG', true)
+  const showCategory = post?.type !== 'Page' && edConfig('EDITORIAL_POST_DETAIL_CATEGORY', true)
+  const showTag = post?.type !== 'Page' && edConfig('EDITORIAL_POST_DETAIL_TAG', true)
   const showIcon = edConfig('EDITORIAL_POST_TITLE_ICON', false)
   const showCover =
     post?.type &&

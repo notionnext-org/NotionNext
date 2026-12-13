@@ -140,6 +140,24 @@ export function CopilotProvider({ children, post = null }) {
     }
   }, [postsIndex.length])
 
+  // Listen to global open-copilot triggers (e.g. from TanglyMatrixBar / CTA buttons)
+  useEffect(() => {
+    if (!enabled || typeof window === 'undefined') return
+    const handleOpenEvent = evt => {
+      setIsOpen(true)
+      const q = evt?.detail?.query
+      if (q && typeof q === 'string') {
+        setTimeout(() => {
+          if (workspaceInputRef.current) workspaceInputRef.current.focus()
+        }, 80)
+      } else {
+        setTimeout(() => workspaceInputRef.current?.focus(), 60)
+      }
+    }
+    window.addEventListener('tangly:open-copilot', handleOpenEvent)
+    return () => window.removeEventListener('tangly:open-copilot', handleOpenEvent)
+  }, [enabled])
+
   // Global hotkeys: Cmd/Ctrl + K opens Copilot, Ctrl + Shift + A toggles Admin input, Esc closes
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return

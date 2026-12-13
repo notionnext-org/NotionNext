@@ -106,7 +106,7 @@ const Style = () => {
       /* 顶部粘性毛玻璃导航栏 */
       #theme-editorial .ed-header {
         position: sticky;
-        top: 0;
+        top: var(--tangly-matrix-bar-offset, 0px);
         z-index: 40;
         background: color-mix(in srgb, var(--ed-bg) 85%, transparent);
         backdrop-filter: saturate(140%) blur(14px);

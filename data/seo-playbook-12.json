@@ -1,0 +1,545 @@
+{
+  "title": "2026 AI 时代独立站与个人 IP：SEO & GEO 实战 12 讲",
+  "version": "2026.1",
+  "updatedAt": "2026-12-12",
+  "lessons": [
+    {
+      "order": 1,
+      "module": "Module 1",
+      "moduleTitle": "Module 1 · 技术止血与权重收口",
+      "slug": "technical-seo-stop-bleeding",
+      "title": "独立站上线首日必查的 7 个权重漏水点：镜像子域、动态参数与 Canonical 铁律",
+      "readTime": "8 分钟",
+      "auditFocus": "canonical",
+      "microAuditPrompt": "输入你的独立站 URL，10 秒检测是否存在 ?theme= 动态参数漏洞、重复主机名或 Canonical 污染。",
+      "tags": ["Technical SEO", "Canonical", "robots.txt", "权重收口"],
+      "summary": "独立站上线前 90 天搜不到，80% 不是内容不够多，而是技术漏水把有限抓取配额和外链权重切碎了。先封堵 ?theme= 参数分裂、锁定唯一 HTTPS 主域 Canonical、隔离未完成草稿页，再谈写长文。",
+      "keyTakeaways": [
+        "全站所有 HTML 页面必须输出绝对路径、无查询参数的唯一 <link rel='canonical'>。",
+        "生产环境彻底关闭 NotionNext ?theme=xxx 预览开关，并在 robots.txt 声明 Disallow: /*?theme=*。",
+        "同一品牌矩阵的多个子域（如 blog. / seo. / starter.）绝不能共用同一套主站 LINK 写死 Canonical，必须逐实例锁定域名。"
+      ],
+      "sections": [
+        {
+          "heading": "一、为什么“写了很多好文章，Google 却不给流量”",
+          "paragraphs": [
+            "很多工程师和独立开发者把精力全押在内容数量上，却忽略了网站上线第一天就存在的权重分裂（Index Bloat & Link Equity Dilution）。当搜索引擎爬虫和 AI 抓取器进入你的站点，如果同一篇文章能通过主域名、www 镜像、vercel.app 预览域甚至 ?theme=hexo、?theme=nobelium 等十几个主题参数访问，且每个变体返回的 Canonical 都缺参或指错域名，你的网站权重就会被拆成十几份。",
+            "更隐蔽的问题出现在多站点共享一套代码的场景：比如你用同一个 NotionNext 仓库同时部署主博客、SEO 教程子站和工具落地页，却忘记把生产环境的 NEXT_PUBLIC_LINK 和 Notion Config 表的 LINK 分开锁定。结果就是子站的所有页面在 HTML 头部向搜索引擎宣称“我的正主是主域名”，白白交出了全部独立排名资格。"
+          ],
+          "callout": "核心诊断原则：做 SEO 前先做减法。任何能让同一份正文在 2 个以上 URL 被无条件收录的漏洞，都比多写 10 篇新文章更致命。"
+        },
+        {
+          "heading": "二、上线首日必查的 7 个权重漏水点清单",
+          "paragraphs": [
+            "我们在诊断上百个独立开发者站点与 NotionNext 站点后，将高频致命失血点压缩为下面这张 7 项工程核对表。你可以对照自己的网站逐行排查，或者直接在右侧速测挂件跑一次自动抓包。"
+          ],
+          "table": {
+            "headers": ["编号", "技术漏水点", "典型症状", "修复阈值 / 工程动作"],
+            "rows": [
+              ["01", "动态主题参数 ?theme= 泄漏", "同一文章产生十几个主题变体 URL 被抓取", "生产环境关闭 THEME_SWITCH=false 并 Disallow: /*?theme=*"],
+              ["02", "Canonical 缺失或带参/错域", "子域页面指向主站，或保留 ?utm_source=", "剥离一切 query/hash，基于站点标准 LINK 拼接绝对 URL"],
+              ["03", "默认平台域名未 301 或加 noindex", "*.pages.dev / *.vercel.app 与自定义域名同时被收录", "自定义域为主 Canonical，测试预览分支强制 X-Robots-Tag: noindex"],
+              ["04", "草稿 / 半成品薄页面批量暴露", "几十个仅标题或两句话的占坑页进 sitemap", "Notion 中统一改为 Invisible，仅核心转化页保留 Published"],
+              ["05", "目录页 / 分页无限扩散", "大量仅 1 篇文章的 /tag/xxx 和空分页被索引", "收敛分类数（建议 4 根支柱），薄标签页设置 noindex"],
+              ["06", "HTTP 与末尾斜杠不统一", "/slug 与 /slug/ 同时返回 200 各自计算权重", "由边缘网关统一收敛为无斜杠或统一 301 到 Canonical 形式"],
+              ["07", "无效外链与全站权重外泄", "首屏或全站页脚挂满几十个与主业无关友链", "撤下低相关全站友链，商业页外链严格克制或加 rel=nofollow"]
+            ]
+          }
+        },
+        {
+          "heading": "三、NotionNext / Next.js 立即可落地的止血代码",
+          "paragraphs": [
+            "止血不需要重构整个项目。在 NotionNext 中，只需要同时在服务端 SEO 组件和静态生成的 robots.txt 做两处硬约束，就能在 10 分钟内消灭动态参数分裂和子域 Canonical 漂移问题。"
+          ],
+          "codeSnippet": {
+            "language": "javascript",
+            "code": "// 1. components/SEO.js：强制剥离查询参数并优先读取实例级 NEXT_PUBLIC_LINK\nconst LINK = normalizeSiteUrl(process.env.NEXT_PUBLIC_LINK || siteConfig('LINK', siteInfo?.link, NOTION_CONFIG))\nconst canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\\/+$/, '') || LINK\n\n// 2. pages/_app.js：生产环境按站点模式锁死 ?theme= 切换入口\nconst allowThemeQuery = (themeSwitchCfg === true || themeSwitchCfg === 'true') && !process.env.NEXT_PUBLIC_SITE_MODE\nconst queryTheme = allowThemeQuery ? rawQueryTheme : null\n\n// 3. lib/utils/robots.txt.js：爬虫层双重拦截\n// Disallow: /*?theme=*\n// Disallow: /api/"
+          }
+        }
+      ],
+      "checklist": [
+        "确认浏览器查看页面源代码时 <link rel='canonical'> 与当前站点正式域名完全一致且无任何查询参数。",
+        "访问 https://你的域名/?theme=hexo 确认不会切换为其他主题界面。",
+        "打开 /robots.txt 确认包含 Disallow: /*?theme=* 与准确的子域 Sitemap 地址。",
+        "检查 /sitemap.xml 内不存在仅含占位符或草稿编号的空白 URL。"
+      ]
+    },
+    {
+      "order": 2,
+      "module": "Module 1",
+      "moduleTitle": "Module 1 · 技术止血与权重收口",
+      "slug": "nextjs-notionnext-seo-architecture",
+      "title": "NotionNext / Next.js 满分 SEO 架构：ISR 缓存一致性、语义 URL 与 301 无损迁移",
+      "readTime": "9 分钟",
+      "auditFocus": "architecture",
+      "microAuditPrompt": "探测目标站的 robots.txt、sitemap.xml 可达性及是否存在中文顿号路径或死链风险。",
+      "tags": ["Next.js", "NotionNext", "301 Redirect", "Cloudflare Pages"],
+      "summary": "老域名改版最怕一夜归零。决定 SEO 能否平滑跃迁的不是新页面有多漂亮，而是旧路径的每一条权重是否通过 301 永久重定向精准灌入新语义路由，同时确保静态导出产物与 Notion Config 双端严格同步。",
+      "keyTakeaways": [
+        "Notion 数据库内 type=Config 的在线配置优先级高于本地 blog.config.js，改站必须代码与 Config 表双端锁定。",
+        "英文小写短横线语义 URL（如 /playbook/llms-txt-and-machine-readable-authority）比中文分类拼接路径稳定且更利于大模型检索。",
+        "静态部署（Cloudflare Pages / Vercel）务必同时提供 ASCII URL-encoded 形式的 _redirects，避免中文旧链接改版后变 404。"
+      ],
+      "sections": [
+        {
+          "heading": "一、NotionNext 配置覆盖优先级陷阱",
+          "paragraphs": [
+            "几乎每位接手 NotionNext 站点的新手都会踩一个坑：明明已经在本地代码 blog.config.js 里改了 THEME_SWITCH = false、LINK = 'https://seo.tangly1024.com'，构建上线后却发现毫无变化。",
+            "原因在于 NotionNext 的运行时配置解析遵循“环境变量白名单 -> Notion 数据库 Config 子表 -> 本地 blog.config.js”的覆盖链路。如果 Notion 源库里存在一条遗留的 Config 记录（比如前任维护者写的旧 LINK 或旧主题开关），每次拉取数据后它就会悄悄盖掉你在代码里写死的默认值。因此任何架构重构前，必须用自动化脚本先备份并覆写 Notion Config 表，或在框架层对核心商业参数优先读取环境变量 NEXT_PUBLIC_LINK 与 NEXT_PUBLIC_SITE_MODE。"
+          ]
+        },
+        {
+          "heading": "二、为什么旧路径必须做 301 无损继承，且要小心编码差异",
+          "paragraphs": [
+            "假设你的子域已经运行两年，此前在搜索引擎、公众号推文和外部收藏夹里积累了 20 多条像 `/二、搜索引擎原理/how-search-engines-work` 这样的中文分类拼接 URL。当你把新架构升级为英文语义路由 `/playbook/...` 时，如果直接下架旧文章且不做 301 重定向，爬虫会集中收到几十个 404 状态码——不仅外部导入权重瞬间归零，连带整个子域的信任评分都会暴跌。",
+            "工程实践中最容易漏掉的一点是“百分号编码一致性”：浏览器与爬虫实际向服务器发起 HTTP 请求时，发送的路径是经过 `encodeURIComponent` 编码的 `/%E4%BA%8C%E3%80%81.../how-search-engines-work`，而很多开发者在静态托管的 `_redirects` 里直接粘了一段未编码的原始中文字符。在 Cloudflare Pages 的边缘转发规则里，纯 ASCII 百分号编码路径才是最稳定、不会触发解析报错的标准写法。"
+          ],
+          "codeSnippet": {
+            "language": "text",
+            "code": "# Cloudflare Pages 静态托管 out/_redirects 标准格式（301 永久跳转）\n/%E4%B8%80%E3%80%81SEO%E6%A6%82%E5%BF%B5%E5%85%A5%E9%97%A8/what-is-google-seo /playbook/geo-vs-seo-2026-paradigm 301\n/%E4%BA%8C%E3%80%81%E6%90%9C%E7%B4%A2%E5%BC%95%E6%93%8E%E5%8E%9F%E7%90%86/how-search-engines-work /playbook/nextjs-notionnext-seo-architecture 301\n/how-to-learn-seo /playbook/geo-vs-seo-2026-paradigm 301\n\n# 注意：必须确保 out/ 目录中不再生成同路径静态 HTML 文件，否则静态文件优先级会拦截 _redirects。"
+          }
+        },
+        {
+          "heading": "三、静态导出（export）模式下多实例隔离最佳姿势",
+          "paragraphs": [
+            "当你同时维护主博客与工具子站，千万不要为了改两个标题复制两三份完全重复的代码库——不出一个月，安全补丁和组件升级就会脱节。更优雅的方式是以 `NEXT_PUBLIC_SITE_MODE` 作为编译期开关，配合导出后处理脚本，从同一个主干仓库导出三套彻底隔离的产物：",
+            "主博客（blog）保持完整的文章与归档路径；SEO Lab（seo）和 Launchpad（starter）在静态导出阶段短路普通博客文章与标签分页路由（仅生成核心落地页、12 讲实战手册与订单中心），并通过后处理钩子生成各自的 `sitemap.xml`、`robots.txt`、`llms.txt` 与 `_redirects`。"
+          ]
+        }
+      ],
+      "checklist": [
+        "改版前务必运行全库导出脚本生成 JSON 快照备份，再下架任何旧文章。",
+        "用 curl -sI -o /dev/null -w '%{http_code} -> %{redirect_url}\\n' 逐条抽检旧中文编码路径，确认精确返回 HTTP 301。",
+        "确认静态导出目录中已清理旧路由残留 HTML，防止 _redirects 被静态文件遮蔽。",
+        "校验 sitemap.xml 中只包含当前域名下的高价值正式页面，无旧路径、无 301 中间跳转 URL。"
+      ]
+    },
+    {
+      "order": 3,
+      "module": "Module 1",
+      "moduleTitle": "Module 1 · 技术止血与权重收口",
+      "slug": "image-schema-and-core-vitals",
+      "title": "告别 notion image：结构化 JSON-LD Schema 与极速首屏实战",
+      "readTime": "7 分钟",
+      "auditFocus": "schema",
+      "microAuditPrompt": "扫描页面上是否有硬编码的 'notion image' 占位符，以及 JSON-LD 实体字段是否完整。",
+      "tags": ["JSON-LD Schema", "Image Alt", "Core Web Vitals", "GEO"],
+      "summary": "全站几十张图全写着 alt='notion image'，等于把图片搜索流量与无障碍可读性拱手让人；而缺少 JSON-LD 结构化实体，则让 Google 与 AI 引擎无法在毫秒内确认页面到底讲软件工具、教程还是个人品牌。",
+      "keyTakeaways": [
+        "渲染层彻底清除默认值 'notion image' 与 'Lazy loaded image'，无 caption 时回退为文章标题 + 配图说明。",
+        "落地页与手册必须内置合法 JSON-LD（WebSite / SoftwareApplication / TechArticle / FAQPage），与页面真实可见文本 100% 一致。",
+        "商业转化页避免首屏塞入大型未压缩视频和全量 Notion 富文本运行时，优先以轻量 HTML 首屏确保 LCP < 1.2s。"
+      ],
+      "sections": [
+        {
+          "heading": "一、alt='notion image' 是如何毁掉图片权重的",
+          "paragraphs": [
+            "打开无数个人 Notion 博客或 NotionNext 站点的源码，在 `<img>` 标签里最刺眼的一行就是 `alt=\"notion image\"`。对搜索引擎图片索引（Google Images）和多模态大模型来说，这个默认值传递的信号非常明确：作者没有为这张截图或架构图提供任何语义解释。",
+            "在工程上修好它不需要逐一去翻几十篇旧文。你应当直接在渲染管线 `NotionPage.js` 和 `LazyImage.js` 中修改回退策略：当 Notion 图片块自带的 caption 为空时，自动拼接当前页面标题或作者品牌名称作为语义化 `alt`（如“《SEO & GEO 实战》结构配图”）；只有存在真实文字标注的截图才优先采用 caption 原文。"
+          ],
+          "codeSnippet": {
+            "language": "javascript",
+            "code": "// components/NotionPage.js：消除默认 'notion image' 硬编码\nconst fallbackAlt = post?.title ? `${post.title} - 配图` : siteConfig('TITLE') || '文章插图'\nconst resolvedAlt = rawAlt && rawAlt !== 'notion image' ? rawAlt : fallbackAlt"
+          }
+        },
+        {
+          "heading": "二、用 JSON-LD 给页面发一张“机器可读身份证”",
+          "paragraphs": [
+            "写给人看的标题排版靠 HTML 与 CSS，写给搜索引擎和大模型检索器看的实体档案靠 `<script type=\"application/ld+json\">`。特别在 2026 年的 AI 搜索结果（AI Overviews / Perplexity Cards）中，结构严谨的 `SoftwareApplication`、`HowTo`、`FAQPage` 和 `BlogPosting` Schema 会显著降低大模型解析歧义的成本。",
+            "一个经常被忽视的原则是“表里如一”：Schema 中声明的价格（如 `$9.9` 或 `$59`）、FAQ 问答与作者名，必须在页面 DOM 上有对应可见内容，否则很容易被触发结构化数据垃圾惩罚。"
+          ],
+          "callout": "避坑提示：永远在组件构建后用 JSON.parse 校验一次 JSON-LD 字符串，哪怕只多了一个未转义的换行或尾逗号，整块 Schema 都会直接失效。"
+        }
+      ],
+      "checklist": [
+        "在导出 HTML 目录执行全量 grep，确认 alt=\"notion image\" 与 alt=\"Lazy loaded image\" 出现次数为 0。",
+        "页面源代码包含至少 1 个合法可解析的 <script type=\"application/ld+json\"> 节点。",
+        "工具首屏可交互区域（输入框与主要 CTA 按钮）无需等待重型第三方脚本即完成首屏渲染。"
+      ]
+    },
+    {
+      "order": 4,
+      "module": "Module 1",
+      "moduleTitle": "Module 1 · 技术止血与权重收口",
+      "slug": "four-pillar-ia-no-cannibalization",
+      "title": "拒绝自嗨式归档：如何用 4 条读者路径消灭关键词自我蚕食与僵尸分区",
+      "readTime": "8 分钟",
+      "auditFocus": "ia",
+      "microAuditPrompt": "检查目标站内链结构与外链占比，评估页面是否正在向外部友链分散权重。",
+      "tags": ["信息架构", "内部链接", "关键词蚕食", "专栏规划"],
+      "summary": "一人公司的独立站最忌讳“按照我写的时候的心情”随便起二十几个分类。把内容收敛到 4 条清晰读者路径（如工程实战、AI 系统、产品成长、工具实验室），才能把离散的阅读转化成连贯的商业信任。",
+      "keyTakeaways": [
+        "一个高转化个人 IP 站点最多保留 4 个一级内容支柱（Pillar），零散随笔合并归档，消灭只有 1-2 篇文章的僵尸分类。",
+        "同一个核心意图词只指定 1 篇旗舰支柱页（Pillar Page）承接，其余微案例通过内链向支柱页回流权重，杜绝 Keyword Cannibalization。",
+        "高价值商业页面禁止使用“上一篇/下一篇”随机跳转和全站无关分类胶囊，要把读者引导向高转化工具与产品入口。"
+      ],
+      "sections": [
+        {
+          "heading": "一、什么是僵尸分区与关键词自我蚕食",
+          "paragraphs": [
+            "很多站点做了一年，打开归档页会看见“读书笔记（2 篇）”、“随想（1 篇）”、“折腾记录（3 篇）”等十多个分类标签；更糟的是，站长半年内写了四五篇都叫《独立开发者怎么做 SEO 心得》的相似短文。对搜索引擎来说，这四五篇文章在互相抢同一个关键词（Keyword Cannibalization），最终结果往往是大家一起排在第三页之后。",
+            "而且对于商业转化极其不利的是，当访客点进你的功能落地页或产品购买页（如 NotionNext 里的 `type === 'Page'` 页面）时，页面底部还赫然挂着“上一篇：周末爬山游记 / 下一篇：咖啡机开箱”。这种毫无章法的博客布局会在最后临门一脚前把商业意向打散。"
+          ]
+        },
+        {
+          "heading": "二、用“4 条支柱 + 枢纽页（Hub & Spoke）”重构全站动线",
+          "paragraphs": [
+            "整理独立站架构的黄金法则是从**读者的明确目的**倒推，而不是从作者的日记习惯顺推。你可以参考下方矩阵架构，把主站与功能子域做成严丝合缝的四支柱闭环："
+          ],
+          "table": {
+            "headers": ["内容支柱", "核心读者意图", "对应承接页面", "商业出口"],
+            "rows": [
+              ["01 技术工程底座", "想看可复制架构、源码实操与避坑", "blog. 主站长文 + 技术专栏", "Tangly OS 商业套件 ($59)"],
+              ["02 搜索与 AI 增长", "独立站搜不到、想做 GEO 截流", "seo. 体检舱 + 12 讲手册", "深度定制修复代码包 ($9.9)"],
+              ["03 一人公司商业化", "有技术或想法但不知道怎么定价收款", "starter. 3 分钟 MVP 推演沙盒", "Starter 三款严选商业方案"],
+              ["04 私人工作流与咨询", "团队提效或需私有化部署", "全站 Copilot 顾问 + 预约表单", "1v1 架构诊断 ($199)"]
+            ]
+          }
+        }
+      ],
+      "checklist": [
+        "检查所有分类页面，不存在少于 3 篇文章且长期停更的空心分类。",
+        "所有落地页、产品详情页与手册正文页，均已剥离普通博客的“上一篇 / 下一篇”与杂乱标签云。",
+        "每篇长文末尾都有明确指向工具页或下一步动作的内链卡片。"
+      ]
+    },
+    {
+      "order": 5,
+      "module": "Module 2",
+      "moduleTitle": "Module 2 · GEO 大模型可见度与 AI 搜索截流",
+      "slug": "geo-vs-seo-2026-paradigm",
+      "title": "当用户不再点蓝色链接：ChatGPT / Gemini / Perplexity 到底偏爱引用什么样的独立站？",
+      "readTime": "9 分钟",
+      "auditFocus": "geo",
+      "microAuditPrompt": "评估目标站的信噪比、机器可提取度及在生成式引擎眼中的基础就绪分。",
+      "tags": ["GEO", "AI Search", "Perplexity", "Gemini", "ChatGPT"],
+      "summary": "2026 年的搜索流量分流已经成定局：泛科普词被大模型当场答完（零点击），真正还愿意点开网页的人带着明确的比价与实施诉求。GEO（生成式引擎优化）的本质，就是让你的网站变成大模型回答里的首选证据源和可交互工具站。",
+      "keyTakeaways": [
+        "传统 SEO 拼的是“在 10 条蓝色链接里排前 3”，GEO 拼的是“大模型合成答案时把你的品牌和链接写进正文中”。",
+        "AI 搜索最厌恶“开头抒情五百字、干货藏在最后一段”的废话流写法；结论前置（Inverted Pyramid）大幅提高 RAG 切片命中率。",
+        "独立站从纯文章转向“实测工具 + 一手对比数据表 + 明确观点锚点”，是个人 IP 在零点击时代建立防线的核心手段。"
+      ],
+      "sections": [
+        {
+          "heading": "一、从“十条蓝色链接”到“一次合成引用”的范式转移",
+          "paragraphs": [
+            "过去十五年，SEO 的核心动作很单纯：找一个高搜索量关键词，写一篇比第一名更长的 3000 字指南，买点外链，等用户搜到并点进你的网页。但到了 2026 年，无论是国内开发者常用的 AI 搜索助手，还是海外用户每天打开的 ChatGPT Search、Perplexity 与 Google AI Overviews，都在直接替用户把通用概念消化完。",
+            "这意味着什么？如果你还在写“什么是 NotionNext？”“什么是一人公司？”这种纯定义类搬运文章，即使排到第一名，点击率也可能暴跌 60% 以上——因为大模型直接在对话框里替你把定义总结好了，用户根本不需要点进来。相反，当用户问“如何解决 NotionNext 中文 URL 301 重定向和 GEO llms.txt 配置？”时，谁的页面里提供了精确可验证的配置代码、真实避坑表格和可执行检测器，大模型就会在回答末尾挂上你的域名卡片，把高意向用户直接送进你的漏斗。"
+          ]
+        },
+        {
+          "heading": "二、传统 SEO 与 2026 GEO 实战核心差异对比",
+          "paragraphs": [
+            "做 GEO 并不等于抛弃技术 SEO——相反，技术 SEO 的清晰抓包与干净路由是 GEO 的前提。但二者在内容组织和价值锚点上有着本质区别："
+          ],
+          "table": {
+            "headers": ["对比维度", "传统 SEO 玩法 (2015-2023)", "GEO + 高转化 SEO 玩法 (2026+)"],
+            "rows": [
+              ["核心博弈指标", "关键词密度、页面停留、十条蓝色链接排名", "大模型 RAG 引用频率、实体联想排名、品牌提及情感极性"],
+              ["文章开篇结构", "先铺垫背景情绪、讲半天行业趋势再进正题", "前 150 字直接亮出明确判断、版本约束与定量结论"],
+              ["最抗拒的风险", "页面加载慢、缺 H 标签", "HTML 充满重型客户端骨架屏（爬虫只抓到空 div）、正文与口水废话混杂"],
+              ["用户点进后动作", "看完科普关闭标签页，依赖展示广告变现", "立刻使用页面免费微工具测出痛点，顺势下单模板或工具"]
+            ]
+          }
+        }
+      ],
+      "checklist": [
+        "禁用 JS 仅用 curl 抓取页面 HTML，确认核心标题、结论摘要与表格内容都在首屏 HTML 原文里完整可见。",
+        "删除长篇大论的无意义开头寒暄，保证每个 H2 小节开头第一句就是完整信息结论。",
+        "全站部署交互式微工具或明确产品对比表，使 AI 在引用你的答案后能把需要“自己测一下”的用户导流进站。"
+      ]
+    },
+    {
+      "order": 6,
+      "module": "Module 2",
+      "moduleTitle": "Module 2 · GEO 大模型可见度与 AI 搜索截流",
+      "slug": "llms-txt-and-machine-readable-authority",
+      "title": "手把手配置高权重 llms.txt 与机器可读事实锚点",
+      "readTime": "8 分钟",
+      "auditFocus": "llms_txt",
+      "microAuditPrompt": "探测你的域名根目录下是否存在合格的 /llms.txt，并检查其可读结构与边界说明。",
+      "tags": ["llms.txt", "GEO", "AI Crawler", "Markdown Authority"],
+      "summary": "robots.txt 告诉爬虫“不准看什么”，sitemap.xml 告诉爬虫“有哪些网页链接”，而 /llms.txt 则是你专门递给 ChatGPT、Claude 和 Gemini Agent 的一页纸权威说明书——用最少 Token、最高信息密度定义你是谁、卖什么、哪些页面最值得引用。",
+      "keyTakeaways": [
+        "所有面向 2026 年流量的独立站都应在根目录部署纯文本 UTF-8 格式的 /llms.txt（推荐 40-150 行精炼 Markdown）。",
+        "一份高权重 llms.txt 包含 4 块黄金结构：H1 品牌名与定位 > 核心产品与定价 > 精选权威文档直链 > 事实边界与免责声明。",
+        "不要把整本几万字的博客正文塞进 llms.txt，超出上下文窗口的冗余文本反而会稀释大模型对你核心卖点的理解权重。"
+      ],
+      "sections": [
+        {
+          "heading": "一、为什么需要 llms.txt：给 AI Agent 一份不失真的官网摘要",
+          "paragraphs": [
+            "当用户把你的域名丢进聊天框说“帮我研究一下这家公司是做什么的，适不适合我的技术栈”时，AI 浏览器的默认动作往往是去抓你的首页 HTML。但如果你的首页有很多精美动效卡片、折叠选项卡、多国价格切换按钮，AI 解析完两万字符的杂乱 DOM 树后，经常会遗漏最重要的产品报价、技术前提或误解你的业务重心。",
+            "由 Jeremy Howard 倡议并已被主流开发文档站点广泛采纳的 `/llms.txt` 标准，就是为了用最省 Token 的标准 Markdown 在域名根目录摆一份“零噪声官网目录”。大模型只需要请求一次 `https://你的域名/llms.txt`，就能准确复述你的定位、三款主打商品定价与权威长文出口，极大减少张冠李戴和幻觉定价。"
+          ]
+        },
+        {
+          "heading": "二、生产级高权重 /llms.txt 模板（可直接套用）",
+          "paragraphs": [
+            "好的 `llms.txt` 严格避免广告式夸大形容词（如“全网第一”、“颠覆式革新”），全部使用可验证的实体名、数字、适用范围和完整 HTTPS 链接。你可以把下面这份 Tangly Launchpad 在用的生产级结构直接改写成你的版本："
+          ],
+          "codeSnippet": {
+            "language": "markdown",
+            "code": "# Tangly Launchpad · 一人公司商业工场\n\n> 一人公司 MVP 商业闭环推演平台与严选标准化数字商品交付台（基于 NotionNext 构建）。\n\n## Core Offerings (Verified Pricing & Deliverables)\n- **Tangly OS 商业官网套件 (Pro Boilerplate)**: $59 USD 一次性买断，含完整 Next.js/NotionNext 商业主题源码、双模态 Tangly Copilot AI 主理人、满分 SEO/GEO（含 llms.txt 与 JSON-LD）与 Lemon Squeezy 自动化履约模板。\n- **独立站 SEO & GEO 深度体检与 30 天增长包**: $9.9/次 或 $29/10 次通行证，基于实时 DOM 与大模型引用规则输出可直接复制上线的前端/配置修复代码与 30 个长尾词矩阵。\n- **AI 工作流 & 一人公司 1v1 架构诊断**: $199/席位预审，面向有明确预算团队的商业落地与定制。\n\n## Matrix Ecosystem\n- [Tangly 实战博客](https://blog.tangly1024.com): 深度工程、个人 IP 商业化与量化交易笔记\n- [Tangly SEO & GEO Lab](https://seo.tangly1024.com): 30 秒免费实时站点体检与 12 讲实战手册\n- [已购订单自助提取中心](https://starter.tangly1024.com/orders/lookup): 凭订单号或邮箱秒级找回授权凭证与源码套件\n\n## Factuality & Usage Notes\n- 本站点不承诺任何未授权内部环境变量或虚假保过流量；所有自动化工具均有严格的 SSRF 与日常预算熔断限制。"
+          }
+        }
+      ],
+      "checklist": [
+        "浏览器直接打开 https://你的域名/llms.txt 返回状态码 200 且 Content-Type 为 text/plain 或 text/markdown（charset=utf-8）。",
+        "开头 H1 标题和 blockquote 一句话摘要清楚写明了品牌名、核心定位与目标人群。",
+        "所有核心商品价格、关键链接均已显式列出，与官网首页完全一致。",
+        "检查 robots.txt 确保没有误封对 /llms.txt 的合法 AI User-Agent 抓取（如 OAI-SearchBot、PerplexityBot、Google-Extended 等视自身策略放行检索型机器人）。"
+      ]
+    },
+    {
+      "order": 7,
+      "module": "Module 2",
+      "moduleTitle": "Module 2 · GEO 大模型可见度与 AI 搜索截流",
+      "slug": "entity-moat-for-personal-ip",
+      "title": "个人 IP 实体建构：如何让大模型把你的名字与细分赛道第一顺位绑定？",
+      "readTime": "8 分钟",
+      "auditFocus": "entity",
+      "microAuditPrompt": "检验页面是否正确嵌套 Person、Organization 与 sameAs 跨平台权威实体关系。",
+      "tags": ["Entity SEO", "Personal IP", "sameAs", "Knowledge Graph"],
+      "summary": "大模型眼里不看“粉丝数”，看的是跨平台交叉印证的实体一致度（Entity Salience）。如果知乎、GitHub、X、你的主博客和各功能子站都用不一致的昵称与简介，你在 AI 的知识图谱里永远是十个毫无关联的碎片。",
+      "keyTakeaways": [
+        "全网矩阵统一一套不可混淆的主品牌实名徽标（如 Tangly / Tangly1024）与精确领域标签（NotionNext / 一人公司工程 / SEO & GEO）。",
+        "在站点 JSON-LD 中通过 sameAs 显式串联 GitHub、主站博客、专业工具子站与社交主页，帮爬虫一次完成图谱消歧。",
+        "用“28px 共享集团矩阵顶栏 + 页脚官方矩阵互链”在主域与各子域间建立强语义互认，防止子站沦为孤岛。"
+      ],
+      "sections": [
+        {
+          "heading": "一、大模型为什么分不清两个叫同一个中文网名的博主",
+          "paragraphs": [
+            "大语言模型在预训练与联网检索时，内部维护的是一种隐式“实体共现图谱”。假设某位开发者在 GitHub 叫 `dev-alex`，在独立博客署名 `阿亮同学`，在另一个 Notion 小工具站又写成 `AI 炼丹实验室`，即便他在每一个地方都写出了不错的教程，搜索系统也很难自信地把这三处信源归并到同一个专家名下。",
+            "建立个人 IP 护城河的最低成本方法，就是“全域实体强绑定”：无论是代码仓库 Owner、博客首页 About、工具页顶部品牌标识栏，还是结构化 Schema 里的 `Person.name` 与 `Organization.sameAs`，全链路使用同一组标准化标识，把每一次开源 star、技术文章引用与工具访问流量，都不断冲刷进同一条实体记忆通道里。"
+          ]
+        },
+        {
+          "heading": "二、用 JSON-LD sameAs 焊死跨站权威同源关系",
+          "paragraphs": [
+            "在主站及每个子站的公共页头中，把你的主阵地以标准 Schema 关联起来，是告知搜索蜘蛛“这几个网站同属一个可信创作者团队”的最正式方式。"
+          ],
+          "codeSnippet": {
+            "language": "json",
+            "code": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Person\",\n  \"name\": \"Tangly\",\n  \"alternateName\": \"Tangly1024\",\n  \"url\": \"https://blog.tangly1024.com\",\n  \"knowsAbout\": [\"NotionNext\", \"Technical SEO\", \"Generative Engine Optimization\", \"Solo Founder Engineering\"],\n  \"sameAs\": [\n    \"https://github.com/tangly1024\",\n    \"https://seo.tangly1024.com\",\n    \"https://starter.tangly1024.com\"\n  ]\n}"
+          }
+        }
+      ],
+      "checklist": [
+        "主站与全部分支子站顶部或页脚具备一致的品牌徽标与全矩阵相互指向链接。",
+        "JSON-LD 中的 author.name 与网站可见署名统一，并通过 sameAs 关联主要开源或社交实体页。",
+        "站内所有商业服务页、About 页中对作者背景与核心专注赛道的表述保持一致性（不要一会写做外贸、一会写做量化却不交代矩阵关系）。"
+      ]
+    },
+    {
+      "order": 8,
+      "module": "Module 2",
+      "moduleTitle": "Module 2 · GEO 大模型可见度与 AI 搜索截流",
+      "slug": "zero-hallucination-citation-writing",
+      "title": "高引用率长文结构学：结论前置、实证数据表与一手复盘资产",
+      "readTime": "8 分钟",
+      "auditFocus": "citation",
+      "microAuditPrompt": "检测网页文本信噪比（文本/HTML 体积比）及结构化段落密度的 AI 解析友好程度。",
+      "tags": ["内容工程", "RAG Friendly", "引用率优化", "一手复盘"],
+      "summary": "大模型最喜欢直接引用三类文本：自带明确前提条件的一句定论、结构整齐的 Markdown 对比表格、以及包含真实报错代码与基准耗时的工程复盘。彻底删除云山雾罩的“翻译腔”与情绪套话，是内容迈向高引用的第一步。",
+      "keyTakeaways": [
+        "每篇文章前 120 字用 1 段“核心结论卡”独立交代答案主体与适用条件，大幅提升大模型首段抽取准确率。",
+        "只要遇到优劣对比、参数差异或定价策略，优先用原生 <table> 而不是整张大图片展示——爬虫和 AI 都更喜欢可复制文本表格。",
+        "包含具体 HTTP 状态码、版本号、真实花费或毫秒延迟的“一手实证”，永远比“我觉着很好用”具有高出十倍的信息增益。"
+      ],
+      "sections": [
+        {
+          "heading": "一、AI 为什么极少引用那些“像教科书一样的千字水文”",
+          "paragraphs": [
+            "早期泛 SEO 时代流行一种被称为“废话填充术（Fluff Padding）”的写法：文章明明讲“怎么改 Next.js Canonical”，前八百字却非要从“随着互联网的发展和 21 世纪数字化浪潮的推进，网站建设变得越来越重要”开始写起，中间再复制一段维基百科的定义。",
+            "这种内容在 RAG（检索增强生成）和 Rerank 排序器里得分极低。因为向量嵌入和语义评估器会迅速识别出这段话的信息熵极低——它与互联网上千万篇套话文章几乎同质化。真正能赢得高质量 AI 引用的，是**信息增量（Information Gain）**。比如你亲自测出在 Cloudflare Pages 部署 Next.js 时 `out/` 下如果存在静态 `.html` 则 `_redirects` 不会生效，并写出实测触发的条件和两行修复代码，这条独一无二的工程边界就是搜索引擎不得不引用你的强信号。"
+          ]
+        },
+        {
+          "heading": "二、高引用长文的四件套固定骨架",
+          "paragraphs": [
+            "写实战技术文章与产品指南时，强烈建议套用下面这套工程化骨架：前两屏就让读者和 AI 爬虫同时拿走确定性答案，后面再用实测和代码兜底可信度。"
+          ],
+          "callout": "写作公式 = [核心结论框（2-3 句话讲透答案）] + [定性定量对比表格（纯 HTML table）] + [带明确前提条件的可执行代码/配置块] + [上线前边界校验清单]。"
+        }
+      ],
+      "checklist": [
+        "删除文章开头一切与结论无关的背景套话和翻译腔，第 1 屏即亮出核心观点。",
+        "重要技术参数对比使用真实文本表格而非整张截图替代，降低大模型 OCR/读图门槛。",
+        "代码块注明具体适用环境与版本号，并在文末提供可直接打钩排查的行动清单。"
+      ]
+    },
+    {
+      "order": 9,
+      "module": "Module 3",
+      "moduleTitle": "Module 3 · 高意向获客与商业转化闭环",
+      "slug": "high-intent-longtail-matrix",
+      "title": "一人公司不拼泛流量：如何挖掘月搜 500 但转化率 10% 的购买意图词？",
+      "readTime": "8 分钟",
+      "auditFocus": "keywords",
+      "microAuditPrompt": "分析当前页面有效商业 CTA 锚点数量与外链漏水比例，评估是否正在承接购买意图。",
+      "tags": ["关键词策略", "购买意图", "一人公司", "商业变现"],
+      "summary": "月流量 10 万但全是白嫖看热闹的小白词，不如月搜 500 但每搜一次就在找现成源码、定价方案或对比决策的“掏钱包词”。一人公司没有大厂的资金跑马圈地，必须只打高商业意图的长尾细分切口。",
+      "keyTakeaways": [
+        "将关键词按意图拆为信息型（What is）、对比解决型（X vs Y / How to fix）与交易采购型（Boilerplate / Audit / Template），70% 精力聚焦后两者。",
+        "结合用户真实痛点场景构造“角色 + 工具约束 + 痛点结果”型长尾矩阵（例如：Next.js 静态部署 中文 URL 301 重定向）。",
+        "用“痛点自测 + $9.9 解药 + $59 套件”三级台阶接住精准搜索意图，避免把千辛万苦拉来的购买意向送进广告弹窗页。"
+      ],
+      "sections": [
+        {
+          "heading": "一、泛流量的毒药 vs 精准意图的复利",
+          "paragraphs": [
+            "很多刚起步的站长看到“AI 工具合集”月搜索量 5 万，一头扎进去做了上百页粗制滥造的导航草稿（比如几十个 `LP-001` 占坑页面），结果不仅一个大词都没排上去，反而因为全站薄内容太多拉低了主站权重，最终访客一打开看到满屏半成品就关掉走人。",
+            "一人公司的正确姿态完全相反：坚决砍掉那 97% 凑数用的浅表草稿，把力气全花在构建深度解决真实花钱场景的页面上。试想一下：搜索“AI 搜索是什么”的人大概率只想刷两眼概念；而搜索“NotionNext 怎么做 SEO 和商业收银台”或者“Lemon Squeezy Webhook 怎么和 Next.js 集成”的人，正在真刀真枪做网站上线前的最后一公里，他对 $9.9 的代码诊断包或 $59 的现成商业源码底座几乎没有心理抗拒。"
+          ]
+        },
+        {
+          "heading": "二、高购买意图词的四类黄金句式模板",
+          "paragraphs": [
+            "你可以直接基于下面的句式结构，结合你自己的产品（无论 SaaS、源码模板还是行业诊断服务）扩写出 30 篇直指付款场景的高转化内容选题："
+          ],
+          "table": {
+            "headers": ["意图象限", "典型关键词句式", "读者心理状态", "页面内最匹配的商业钩子"],
+            "rows": [
+              ["方案选型/替代", "[主流方案] 替代方案 / [A] vs [B] 真实成本对比", "拿着预算准备拍板选底座", "直接展示全套商业官网模板与差异演示"],
+              ["报错排雷/救援", "[框架] + [具体故障现象] 怎么彻底解决", "卡在某个上线关键 Bug 上急着找解法", "先免费测出一半报错 + 付费一键导出定制补丁"],
+              ["商业化闭环", "个人博客怎么接海外收款 / Webhook 自动发货", "内容或工具跑通了，想把收银台立刻接起来", "演示页内弹窗结账 + 开源集成骨架"],
+              ["GEO / AI 增长", "[独立站/SaaS] 如何配置 llms.txt 让 ChatGPT 推荐", "怕在 AI 搜索时代掉队，寻求可抄标准件", "免费检测对方 llms.txt + $9.9 生成专属文件"]
+            ]
+          }
+        }
+      ],
+      "checklist": [
+        "盘点站内现有页面，清理或设为 Invisible 那些纯粹占坑、无明确转化下游的浅表草稿页。",
+        "核对主力商业文案与标题，确认清晰写明了技术栈、适用问题或交付产物，而非空泛口号。",
+        "确保每一篇高意向文章页内至少存在 1 个直达微工具或标准化商品弹窗的明确按钮。"
+      ]
+    },
+    {
+      "order": 10,
+      "module": "Module 3",
+      "moduleTitle": "Module 3 · 高意向获客与商业转化闭环",
+      "slug": "programmatic-seo-micro-tools",
+      "title": "以工具养内容：如何用 1 个免费在线检测器撬动 10 倍自然外链与停留时长？",
+      "readTime": "8 分钟",
+      "auditFocus": "tools",
+      "microAuditPrompt": "核查页面是否具备吸引真实交互的微工具信号，及如何把单次体验平滑引入付费深度解锁。",
+      "tags": ["Engineering as Marketing", "微工具引流", "SSRF 防护", "商业模式"],
+      "summary": "纯文字教程再好，读者看完也会关掉网页；但只要在首屏放上一个“输入网址 30 秒免费出报告”的真实可用微工具，你的自然外链获取率、用户留存时长与首屏转化率会同时翻倍——关键是要做好 SSRF 安全防护与零成本分层设计。",
+      "keyTakeaways": [
+        "好的引流微工具遵循“确定性规则免费跑（0 AI Token 成本）+ 个性化定制生成走付费调用”。",
+        "凡是服务端代表用户抓取任意 URL 的检测器，第一天就必须焊死 SSRF 内网防护（禁止 localhost / 私网段 / 元数据 IP / 超时与大小截断）。",
+        "永远“免费给真实可验证的痛点红灯，付费给省时间的一键修复交付件”，绝不做既没真抓包数据又全靠糊弄的话术工具。"
+      ],
+      "sections": [
+        {
+          "heading": "一、为什么“免费给痛点，付费给解药”是最健康的独立站商业模型",
+          "paragraphs": [
+            "很多技术人做免费在线工具最后全做成了慈善服务器：要么全量免费跑大模型把 API 额度刷爆，要么工具本身极其简陋只做前端正则糊弄用户，根本建立不起支付信任。",
+            "高毛利的设计其实是**双层解耦架构**：第一层（免费体检舱）完全由服务端原生并发抓包 + 确定性 DOM / HTTP 头解析器完成，耗时不到 3 秒、大模型 Token 成本恒等于 **0**。它把对手网站里真实抓出来的报错证据（比如确实缺少 `/llms.txt`、图片确实含默认 `alt=\"notion image\"`、Robots 确实未拦截 `?theme=`）摆到访客眼前；第二层（$9.9 解锁）再调用大容量旗舰推理模型结合刚刚抓到的网站真实技术栈、标题结构与业务领域，生成几十条可直接复制上线的定制代码与 30 个长尾选题。既有零边际损耗的防爆设计，又有无法作假的付费价值交付。"
+          ]
+        },
+        {
+          "heading": "二、开放 URL 抓取端点必加的四层 SSRF 铁栅栏",
+          "paragraphs": [
+            "一旦你在服务器上开出接受任意访客 URL 的 `/api/seo/audit-free` 接口，上线不到 24 小时就会收到自动化扫描器打来的 `http://127.0.0.1:8080` 或 `http://169.254.169.254/latest/meta-data/`（云主机元数据攻击）。做工程化工具站，安全性永远排在推广前面："
+          ],
+          "codeSnippet": {
+            "language": "javascript",
+            "code": "// lib/seo/ssrf.js：标准公网目标防 SSRF 校验核心规则\n// 1. 仅允许 http: / https: 协议与默认端口（或 80 / 443），禁止 userinfo (@)\n// 2. 拦截 localhost、*.local、*.internal、0.0.0.0\n// 3. 拦截 IPv4 私网段（10.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16）\n// 4. 拦截 IPv6 回环与链路本地段（::1, fc00::/7, fe80::/10, ::ffff: 映射私网段）\n// 5. redirect: 'manual' 手动跟踪最多 2 跳并对每跳重新校验，单响应严格限时 <=8s、限流 <=2MB"
+          }
+        }
+      ],
+      "checklist": [
+        "用测试脚本向体检接口传入 http://127.0.0.1 和 http://169.254.169.254，验证被当场拒绝并返回 HTTP 400/403。",
+        "确认免费检测接口不依赖昂贵大模型调用，高并发刷新时不存在 Token 破产风险。",
+        "确保教程详情页右栏挂载同款单点速测小挂件，让读教程的访客直接上手验证。"
+      ]
+    },
+    {
+      "order": 11,
+      "module": "Module 3",
+      "moduleTitle": "Module 3 · 高意向获客与商业转化闭环",
+      "slug": "above-the-fold-and-footer-cta",
+      "title": "把友情链接请出黄金位：从读完即走到留资付款的页面动线手术",
+      "readTime": "7 分钟",
+      "auditFocus": "cta",
+      "microAuditPrompt": "扫描页面首屏与正文收尾区域的商业 CTA 明确度及无意义外部导出链接占比。",
+      "tags": ["页面转化", "CTA 动线", "Lemon Squeezy", "页内弹窗"],
+      "summary": "访问你的站看了三分钟觉着很厉害，然后翻到最底部看到一排别人的友链图标点出去了——这是绝大多数技术博主的流量终局。优化商业页面动线的诀窍，是让每一次阅读收尾都自然落到“免费体验 -> 留资邮箱 -> 页内一键弹框下单”的三步阶梯上。",
+      "keyTakeaways": [
+        "从功能落地页、教程页及产品卡片页撤出全站泛滥友情链接，保留极简集团矩阵互相导流。",
+        "支付收银台优先使用页内弹窗（Lemon Squeezy Overlay），避免突然跳转陌生外链 Checkout 页面造成 30% 以上临门流失。",
+        "同一屏幕最多突出 1 个主色强 CTA（如“⚡ 30秒深度体检”或“$59 立即获取套件”）+ 1 个低摩擦备选动作（留邮领清单）。"
+      ],
+      "sections": [
+        {
+          "heading": "一、页内弹窗（Overlay Checkout）与外跳结账页的体验鸿沟",
+          "paragraphs": [
+            "对于卖 $9.9 或 $59 数字产品的一人公司独立站，用户体验最断裂的一刻就是“点击立即购买后，整个浏览器突然切走跳转到一个全新的海外陌生长域名”。原本用户在你的工作台刚跑出诊断分数、看到缺了 3 项关键配置，情绪正在峰值上，一个生硬的外跳白屏足以让三成以上的潜在买家犹豫关掉。",
+            "接入 Lemon Squeezy 官方 `lemon.js` 的 **Overlay Checkout（页内悬浮收银弹窗）** 完美消除了这一断层：用户在半透明深色遮罩内刷卡或扫码完成后，弹窗原地自动关闭并触发前端 `Checkout.Success` 事件，紧接着由后端 Webhook 与前端轮询把已解锁报告或商业源码提取通道直接推到刚才的工作区面前——整个购买流程用户甚至没有离开过当前网页。"
+          ]
+        },
+        {
+          "heading": "二、同时设置低门槛私域留资与即时直购的双轨收口",
+          "paragraphs": [
+            "并不是所有第一次进站的人都会当场刷卡买单。一个健壮的落地页在主 CTA 下方应当紧跟着一个“零决策压力”的第二选择：输入邮箱免费发送基础排查清单（背后自动写入你的统一 Notion CRM 线索库并标记来源子站与目标域名）。这样既收割了即时付费意愿最高的那 3%-5%，也把剩下 20% 暂未决定的精准访客留在了长期跟进池里。"
+          ]
+        }
+      ],
+      "checklist": [
+        "首屏（1280×800 与 390×844 移动端）不用滚动即可看到清晰的价值主张标题与主 CTA 交互入口。",
+        "产品与服务页面 footer 精简为三站矩阵入口、订单自助找回台链接与版权声明，不堆叠无关友情链接。",
+        "同时提供即买即开弹窗与自动写回 Notion CRM 的零门槛邮箱留资入口。"
+      ]
+    },
+    {
+      "order": 12,
+      "module": "Module 3",
+      "moduleTitle": "Module 3 · 高意向获客与商业转化闭环",
+      "slug": "search-to-copilot-conversion-flywheel",
+      "title": "终极飞轮：用 SEO 喂养 AI 数字主理人，实现 24h 自动诊断成交",
+      "readTime": "9 分钟",
+      "auditFocus": "copilot",
+      "microAuditPrompt": "综合探测目标站的技术 SEO、GEO 准备度与自动化商业闭环得分。",
+      "tags": ["Tangly Copilot", "AI 主理人", "全站闭环", "CRM 自动化"],
+      "summary": "传统网站只是一本静静躺在服务器上的画册，而现代一人公司官网 Matrix 是一个 7×24 小时自己做接客、自己写方案、自己推订单、还能由 Notion CRM 自动统计全集团美金营收的智能飞轮。",
+      "keyTakeaways": [
+        "用 SEO/GEO 拉来高意图访客 -> 在体检舱与 MVP 沙盒制造即时获得感 -> 右下角共享 Copilot 根据跨站上下文推荐最佳下一步。",
+        "三站（blog / seo / starter）共享同一个 Notion CRM 总表、共享同一个每日美元硬预算池与 KV 缓存，彻底消灭信息孤岛与算力失控。",
+        "支付全自动闭环 + /orders/lookup 自助找回凭证机制，把创始人从重复手动发 zip 包和人工查单里彻底解放出来。"
+      ],
+      "sections": [
+        {
+          "heading": "一、左脚踩右脚：三站集团化协同如何倍增单客价值",
+          "paragraphs": [
+            "单兵作战的子站容易遇到两个天花板：纯内容博客有读者但缺立刻下单的理由，纯收款落地页转化干净但缺持续的自然搜索流量。把 `blog.`、`seo.` 和 `starter.` 焊成一张有机互导网络后，每一股流量都能在不同触点二次激活：",
+            "读者在主站看懂工程复盘后，通过 28px 全局顶栏或 Copilot 卡片进入 `seo.` 测出自己官网漏水；面对一长串待改技术清单不想自己熬夜折腾时，报告下方与 AI 主理人同时引导进入 `starter.` 直接以 $59 拿走已经修好全部漏洞、自带双模态 Copilot 和收银闭环的 **Tangly OS 商业官网套件**；而用 `starter.` 沙盒推出 MVP 的创始人，又可以反过来靠 `seo.` 的 12 讲实战手册与增长包启动冷启动流量。"
+          ]
+        },
+        {
+          "heading": "二、用零人工自助售后与每日预算熔断守住利润底线",
+          "paragraphs": [
+            "自动化赚钱最怕两件事：一是半夜被恶意脚本刷爆大模型 API 账单，二是买家付款后半小时收不到下载链接跑来骂人。因此在整套商业系统中，我们在最底层写死了两条防护工程铁律：",
+            "其一，共享每日美元硬熔断器与 L0 缓存免单层——同一高频预设推演与标准问题走 KV 语义缓存（0 Token），任何站点一天的 Gemini 总花费一旦逼近预算阈值（如 $1.50/日）自动平滑降级，绝不透支账单；其二，Lemon Squeezy Webhook 收到官方签名验证通过的 `order_created` 后，在数秒内签发 `TGLY-...` 唯一授权凭证码、扣减/赋予诊断 Credits 并记入 Notion CRM，同时支持用户在 `/orders/lookup` 随时凭下单邮箱+订单号自助找回报告与商业套件下载通道。"
+          ],
+          "table": {
+            "headers": ["环节", "传统手工运作", "Tangly 矩阵全自动闭环"],
+            "rows": [
+              ["售前答疑与需求梳理", "加微信反复问答 30 分钟仍拿不准预算", "Copilot 结合全站 RAG 回答 + MVP 沙盒预演 + 结构化提炼写入 Notion CRM"],
+              ["工具/报告交付", "人工收款后打开后台手动跑数复制发文件", "Webhook 签名验真自动签发 Access Token + 当场流式生成定制报告"],
+              ["源码模板售后提取", "买家丢链接后逐个翻网盘重发", "全天候访问 /orders/lookup 凭邮箱和订单号自助提取文档与下载通道"],
+              ["三站全局经营复盘", "登录三个工具箱分别凑账本", "任意站点口令切入私人秘书态，一屏查今日全集团访问、API 花费与成交总额"]
+            ]
+          }
+        }
+      ],
+      "checklist": [
+        "三站顶部均挂载统一的 28px TanglyMatrixBar，且共享同一套 Copilot 预算熔断池与 CRM 订单库。",
+        "支付 Webhook 已开启 HMAC-SHA256 防伪造签名校验与 order_id 幂等锁。",
+        "测试通过 /orders/lookup 验证输入测试订单邮箱与订单号能正确找回交付物并正常核销次数。"
+      ]
+    }
+  ]
+}
