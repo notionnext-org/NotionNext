@@ -1399,8 +1399,21 @@ async function captureMatrixScreenshots(urls = []) {
       await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
       await new Promise(r => setTimeout(r, 700))
       const mobileInspect = await evalJs(`
+        const bar = document.querySelector('[data-testid="tangly-matrix-bar"]');
+        const barRect = bar ? bar.getBoundingClientRect() : null;
+        const links = bar ? Array.from(bar.querySelectorAll('nav a')) : [];
+        const firstTop = links[0] ? links[0].getBoundingClientRect().top : 0;
+        const mobileNavSingleLine =
+          Boolean(barRect) &&
+          links.length >= 3 &&
+          links.every(el => {
+            const r = el.getBoundingClientRect();
+            return Math.abs(r.top - firstTop) <= 2 && r.bottom <= barRect.bottom + 1;
+          });
         return {
-          overflowMobile: document.documentElement.scrollWidth > window.innerWidth + 2
+          overflowMobile: document.documentElement.scrollWidth > window.innerWidth + 2,
+          mobileBarHeight: barRect ? Math.round(barRect.height) : 0,
+          mobileNavSingleLine
         };
       `)
       const mobileShot = await send('Page.captureScreenshot', { format: 'png' })
@@ -1418,8 +1431,15 @@ async function captureMatrixScreenshots(urls = []) {
     }
     ws.close()
     const pass =
-      results.every(r => r.desktop?.hasMatrixBar && !r.desktop?.overflowDesktop && !r.mobile?.overflowMobile) &&
-      logs.length === 0
+      results.every(
+        r =>
+          r.desktop?.hasMatrixBar &&
+          r.desktop?.barHeight === 28 &&
+          !r.desktop?.overflowDesktop &&
+          !r.mobile?.overflowMobile &&
+          r.mobile?.mobileBarHeight === 28 &&
+          r.mobile?.mobileNavSingleLine === true
+      ) && logs.length === 0
     return { pass, results, exceptionCount: logs.length }
   } finally {
     try {
