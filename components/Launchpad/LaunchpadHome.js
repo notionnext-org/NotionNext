@@ -250,7 +250,7 @@ function LaunchpadWorkspace() {
               <div className='mt-2 flex flex-wrap items-center justify-between gap-3 sm:col-span-12'>
                 <div className='text-[11px] text-zinc-500'>
                   匿名访客每日 3 次免费定制推演 · 预设胶囊走 L0 缓存免单秒出
-                  {remaining !== null && ` · 今日剩余 ${remaining} 次`}
+                  {remaining !== null && ` · 今日剩余 ${String(remaining)} 次`}
                 </div>
                 <button
                   type='submit'
@@ -471,7 +471,11 @@ function LaunchpadWorkspace() {
               先摸清您的业务阶段与预算，再决定是否付款预约
             </h3>
 
-            <form onSubmit={submitPrequalification} className='mt-4 space-y-3 text-xs'>
+            <form
+              onSubmit={e => {
+                void submitPrequalification(e)
+              }}
+              className='mt-4 space-y-3 text-xs'>
               <div>
                 <label className='mb-1 block text-zinc-300'>1. 当前业务与团队阶段</label>
                 <select

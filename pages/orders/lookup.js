@@ -215,7 +215,7 @@ export default function OrderLookupPage() {
   )
 }
 
-export async function getStaticProps() {
+export function getStaticProps() {
   return {
     props: {
       siteInfo: {

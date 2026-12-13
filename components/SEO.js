@@ -16,7 +16,7 @@ const SEO = props => {
   const { children, siteInfo, post, NOTION_CONFIG } = props
   const PATH = siteConfig('PATH')
   const LINK = normalizeSiteUrl(
-    process.env.NEXT_PUBLIC_LINK ||
+    (process.env.NEXT_PUBLIC_SITE_MODE ? process.env.NEXT_PUBLIC_LINK : null) ||
       siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
   )
   const SUB_PATH = siteConfig('SUB_PATH', '')

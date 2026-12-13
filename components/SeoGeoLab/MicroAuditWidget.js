@@ -60,7 +60,11 @@ export default function MicroAuditWidget({ focus = 'llms_txt', defaultPrompt = '
         {defaultPrompt || meta.desc}
       </p>
 
-      <form onSubmit={runQuickAudit} className='mt-3 space-y-2'>
+      <form
+        onSubmit={e => {
+          void runQuickAudit(e)
+        }}
+        className='mt-3 space-y-2'>
         <input
           type='text'
           value={url}

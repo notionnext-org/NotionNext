@@ -255,7 +255,7 @@ export default function PlaybookSlugPage({ lesson, allLessons }) {
   )
 }
 
-export async function getStaticPaths() {
+export function getStaticPaths() {
   const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
   if (siteMode && siteMode !== 'seo') {
     return {
@@ -270,7 +270,7 @@ export async function getStaticPaths() {
   }
 }
 
-export async function getStaticProps({ params }) {
+export function getStaticProps({ params }) {
   const lessons = Array.isArray(playbookData?.lessons) ? playbookData.lessons : []
   const lesson = lessons.find(l => l.slug === params?.slug) || null
   if (!lesson) {

@@ -178,7 +178,11 @@ export default function LemonOverlayModal({
         </div>
 
         {!fallbackLeadMode ? (
-          <form onSubmit={startCheckout} className='mt-4 space-y-3'>
+          <form
+            onSubmit={e => {
+              void startCheckout(e)
+            }}
+            className='mt-4 space-y-3'>
             <div>
               <label className='mb-1 block text-xs font-medium text-zinc-300'>
                 接收交付凭证的邮箱（支付后自动绑定 /orders/lookup 提取）
@@ -211,7 +215,11 @@ export default function LemonOverlayModal({
             ✅ 已写入 Tangly Notion CRM（🔥高意向购买单）！站长将第一时间发送专属收款与交付凭证给您。
           </div>
         ) : (
-          <form onSubmit={submitEarlyBirdLead} className='mt-4 space-y-3'>
+          <form
+            onSubmit={e => {
+              void submitEarlyBirdLead(e)
+            }}
+            className='mt-4 space-y-3'>
             <div className='rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200'>
               {errorMsg}
             </div>

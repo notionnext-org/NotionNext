@@ -432,7 +432,11 @@ function SeoGeoLabWorkspace() {
 
               {/* 双轨转化按钮 */}
               <div className='grid gap-4 rounded-2xl border border-emerald-500/20 bg-emerald-950/15 p-4 sm:grid-cols-12 sm:items-center'>
-                <form onSubmit={submitChecklistLead} className='space-y-2 sm:col-span-5'>
+                <form
+                  onSubmit={e => {
+                    void submitChecklistLead(e)
+                  }}
+                  className='space-y-2 sm:col-span-5'>
                   <div className='text-xs font-semibold text-zinc-200'>
                     📩 免费领《独立站 SEO &amp; GEO 基础排查清单》
                   </div>
