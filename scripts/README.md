@@ -37,6 +37,6 @@
   - `node scripts/setup-lemonsqueezy-webhook.js --authorized=yes`：自动生成 64 位 `LEMONSQUEEZY_WEBHOOK_SECRET` 并在提供 `LEMONSQUEEZY_API_KEY` + `LEMONSQUEEZY_STORE_ID` 时自动通过 REST API 注册生产 Webhook
 - **核心交付与防呆流程**：
   - `node scripts/matrix/manage.mjs package-product01 --authorized=yes [--upload-kv=yes]`：构建脱敏 `dist-products/tangly-os-pro-v1.0.zip` 并执行全量秘钥正则扫描，可选同步至共享 KV `billing:asset:product01-zip-b64` 支持 `/api/billing/download?format=zip` 鉴权下载
-  - `node scripts/matrix/manage.mjs deploy --authorized=yes [--reuse-starter-out]`：配置三站 CF Pages 环境变量、Secrets 与共享 `COPILOT_KV`，并将预构建的 Starter + `functions/` + 纯 Web Standard `lib/` 同步至 `tangly-sites` 工作树
-  - `node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]`：验证 6 项线上端到端断言（Starter 清零、5+ 条旧中文 URL 301、SSRF 拦截与 `<5s` 体检、MVP 沙盒 L0 `X-Cache: HIT`、Webhook 401/200 HMAC 验真+CRM 入账自动归档、`/orders/lookup` 找回与三站 `TanglyMatrixBar` + `?theme=` 封堵），并在 `--screenshots` 模式下采集桌面 `1280×820` 与移动端 `390×844` 截图至 `results/matrix/screenshots/`
+  - `node scripts/matrix/manage.mjs deploy --authorized=yes [--reuse-starter-out]`：配置三站 CF Pages 环境变量、Secrets 与共享 `COPILOT_KV`，并将预构建的 Starter + 纯 Web Standard `functions/`（自动剔除 VitePress 专用 `docs-chat.ts`）+ `lib/` 同步至 `tangly-sites` 工作树
+  - `node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]`：验证 6 项线上端到端断言（Starter 清零、5+ 条旧中文 URL 301、SSRF 拦截与 `<5s` 体检、MVP 沙盒 L0 `X-Cache: HIT`、Webhook 401/200 HMAC 验真+CRM 入账自动归档、`/orders/lookup` 找回与三站 `TanglyMatrixBar` + `?theme=` 封堵），并在 `--screenshots` 模式下采集桌面 `1280×820` 与移动端 `390×844` 截图至 `results/matrix/screenshots/`，含移动端顶栏 28px 单行防折行校验
 - **配套单元测试**：`node ./node_modules/jest/bin/jest.js __tests__/matrix/ssrf-audit-billing.test.js`
