@@ -1103,6 +1103,11 @@ function syncStarterPrebuiltToTanglySites(wtDir) {
 
   fs.rmSync(targetFnDir, { recursive: true, force: true })
   copyRecursive(fnDir, targetFnDir)
+  // docs-chat.ts is only for VitePress docs site and pulls external @ai-sdk/google
+  const unusedDocsChat = path.join(targetFnDir, 'api', 'docs-chat.ts')
+  if (fs.existsSync(unusedDocsChat)) {
+    fs.rmSync(unusedDocsChat, { force: true })
+  }
 
   // Copy Edge-compatible Web Standard lib/ modules referenced by functions/api/*
   fs.rmSync(targetLibDir, { recursive: true, force: true })
