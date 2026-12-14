@@ -63,6 +63,10 @@ export async function getStaticProps({ params: { category }, locale }) {
 }
 
 export async function getStaticPaths() {
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+  if (siteMode === 'seo' || siteMode === 'starter') {
+    return { paths: [], fallback: false }
+  }
   const from = 'category-paths'
   const { categoryOptions } = await fetchGlobalAllData({ from })
   const categories = Array.isArray(categoryOptions) ? categoryOptions : []

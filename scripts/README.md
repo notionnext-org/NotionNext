@@ -1,0 +1,42 @@
+# Scripts 公共运维与工具索引
+
+编写或扩展任何自动化、运维与发布脚本时，请保持单一入口与 `plan / apply / verify / rollback` 四阶段防呆，禁止使用带日期的一次性脚本。
+
+## Tangly Copilot 全自动部署、知识库同步与验收 (`scripts/copilot/manage.mjs`)
+
+- **唯一主入口**：`scripts/copilot/manage.mjs`（支持 `plan | init | sync | deploy | status | verify | rollback`）
+- **npm/yarn 快捷命令**：
+  - `yarn copilot:manage plan`：只读预检环境凭证与 Notion 配置差异（无副作用）
+  - `yarn copilot:init`：注入 Notion `CONFIG-TABLE` (`COPILOT_*` 开关)，禁用旧版 AI 挂件项，并幂等创建私有 CRM 线索表与运行日报表
+  - `yarn copilot:sync`：执行双站四源（博客 / 主站 / NotionNext 文档 / 私有草稿物理隔离）增量切片与向量索引同步，输出 `public/copilot-index.json` 与 `results/copilot/private-index.json`
+  - `yarn copilot:verify`（完整参数：`node scripts/copilot/manage.mjs verify --target=local|live|inprocess [--port=3099|--url=https://blog.tangly1024.com] --authorized=yes [--ui] [--screenshots]`）：运行全部 5 项端到端验收断言（含 SSE `no-transform` 防缓冲头、真实 `firstDeltaMs` TTFT 与 `deltaChunkCount >= 2` 分片校核）、可选无头 Chromium UI 检验（含 `next/dynamic` 懒加载水合等待、390px 移动端顶栏零重叠与标题零截断碰撞盒、右下角悬浮入口与目录按钮零重叠及可选落盘 `results/copilot/screenshots/*.png`）并自动归档 `[E2E-TEST]` 测试数据，输出 `results/copilot/verify-<target>-latest.json`
+  - `node scripts/copilot/manage.mjs deploy --authorized=yes [--account-id=...] [--kv-namespace-id=...] [--project=...]`：上传公/私向量索引到远端 Cloudflare KV、自动注入 Pages Secrets（优先读取当前未过期的 `~/.wrangler/config/default.toml` OAuth 凭据并在过期时自动调用 `wrangler whoami` 续期，或使用 `CLOUDFLARE_API_TOKEN`），并通过 Cloudflare API 自动绑定 `COPILOT_KV`（Production + Preview）及补充 `NEXT_PUBLIC_COPILOT_ENABLE` / `NODE_VERSION` / `YARN_VERSION` 后读回校验（保留既有环境配置）
+  - `node scripts/copilot/manage.mjs status [--project=notionnext-org-blog] [--account-id=...] [--deployment-id=...] [--logs]`：只读查询 Cloudflare Pages 部署阶段、`stages` 明细与可选远端 Functions 编译/构建日志尾部摘要
+  - `node scripts/copilot/manage.mjs rollback --authorized=yes`：回滚 Notion `CONFIG-TABLE` 变更
+- **配套单元测试**：`node --test scripts/copilot/manage.test.mjs`
+- **失败日志与安全约束**：失败日志脱敏落盘至 `results/copilot/last-error.log`，控制台仅打印静态排障指引
+- **本地机密文件**：`.env.copilot.local`（已加入 `.gitignore`，切勿提交）
+
+## Algolia 索引审计、备份与清理 (`scripts/algolia/prune-index.mjs`)
+
+- **唯一主入口**：`scripts/algolia/prune-index.mjs`（支持 `plan | apply | verify | rollback` 四阶段防呆）
+- **常用命令**：
+  - `node scripts/algolia/prune-index.mjs plan --site-url=<站点URL>`：自动从 `/archive` 与 `/sitemap.xml`（兼容 `SUB_PATH`）对账有效文章与线上索引，报告落盘到 `results/algolia/plan-*.json`（支持 `--dry-run`）
+  - `node scripts/algolia/prune-index.mjs apply --site-url=<站点URL> --plan=<plan.json> --authorized="<原因>"`：需配置环境变量 `ALGOLIA_ADMIN_APP_KEY`；删除前强制导出快照到 `results/algolia/backup-*.json`（高删除比例需显式 `--allow-high-ratio`，超过 24 小时旧计划需重新生成或显式 `--allow-stale-plan`）
+  - `node scripts/algolia/prune-index.mjs verify --apply=<apply.json>`：读回线上索引校验零残留（存在残留时退出码 `2`）
+  - `node scripts/algolia/prune-index.mjs rollback --backup=<backup.json> --authorized="<原因>"`：基于快照恢复记录
+- **配套单元测试**：`node --test scripts/algolia/prune-index.test.mjs`
+
+## Tangly 双翼商业化矩阵（`blog` + `seo` + `starter` + Lemon Squeezy）(`scripts/matrix/manage.mjs`)
+
+- **唯一主入口**：`scripts/matrix/manage.mjs`（`yarn matrix:manage`，支持 `plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | verify | rollback`）
+- **导出隔离后处理钩子**：`scripts/matrix/prepare-site-export.mjs`（挂载于 `yarn export` 末尾，依据 `NEXT_PUBLIC_SITE_MODE=blog|seo|starter` 自动生成隔离的 `out/robots.txt`、`out/llms.txt`、`out/sitemap.xml` 与纯 ASCII 301 `out/_redirects`）
+- **快捷包装入口**：
+  - `node scripts/rebuild-seo-notion.js --authorized=yes`：幂等创建/复用 `Tangly SEO & GEO Lab · 12 讲实战手册` Notion 库、锁定 `Config` 表并写入 12 讲完整正文，回写 `SEO_NOTION_DB_ID` 至 `.env.copilot.local`
+  - `node scripts/clean-starter-notion.js --authorized=yes`：清理旧 `Starter` / `LP-xxx` 残留并统一 `www` (`apps/home`) 与 `starter` 描述口径为 `Tangly Launchpad · 一人公司商业工场`
+  - `node scripts/setup-lemonsqueezy-webhook.js --authorized=yes`：自动生成 64 位 `LEMONSQUEEZY_WEBHOOK_SECRET` 并在提供 `LEMONSQUEEZY_API_KEY` + `LEMONSQUEEZY_STORE_ID` 时自动通过 REST API 注册生产 Webhook
+- **核心交付与防呆流程**：
+  - `node scripts/matrix/manage.mjs package-product01 --authorized=yes [--upload-kv=yes]`：构建脱敏 `dist-products/tangly-os-pro-v1.0.zip` 并执行全量秘钥正则扫描，可选同步至共享 KV `billing:asset:product01-zip-b64` 支持 `/api/billing/download?format=zip` 鉴权下载
+  - `node scripts/matrix/manage.mjs deploy --authorized=yes [--reuse-starter-out]`：配置三站 CF Pages 环境变量、Secrets 与共享 `COPILOT_KV`，并将预构建的 Starter + 纯 Web Standard `functions/`（自动剔除 VitePress 专用 `docs-chat.ts`）+ `lib/` 同步至 `tangly-sites` 工作树
+  - `node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]`：验证 6 项线上端到端断言（Starter 清零、5+ 条旧中文 URL 301、SSRF 拦截与 `<5s` 体检、MVP 沙盒 L0 `X-Cache: HIT`、Webhook 401/200 HMAC 验真+CRM 入账自动归档、`/orders/lookup` 找回与三站 `TanglyMatrixBar` + `?theme=` 封堵），并在 `--screenshots` 模式下采集桌面 `1280×820` 与移动端 `390×844` 截图至 `results/matrix/screenshots/`，含移动端顶栏 28px 单行防折行校验
+- **配套单元测试**：`node ./node_modules/jest/bin/jest.js __tests__/matrix/ssrf-audit-billing.test.js`

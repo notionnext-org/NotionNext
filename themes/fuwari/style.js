@@ -449,7 +449,7 @@ const Style = () => {
     }
     #theme-fuwari .fuwari-float-wrap {
       right: max(1rem, calc((100vw - 72rem) / 2 - 2.8rem));
-      bottom: 1.15rem;
+      bottom: calc(1.15rem + env(safe-area-inset-bottom, 0px));
     }
     #theme-fuwari .fuwari-toc-mobile {
       position: fixed;
@@ -465,7 +465,7 @@ const Style = () => {
     #theme-fuwari .fuwari-toc-panel {
       position: absolute;
       right: .8rem;
-      bottom: 4.35rem;
+      bottom: calc(4.35rem + env(safe-area-inset-bottom, 0px));
       width: min(21rem, calc(100vw - 1.6rem));
       max-height: 58vh;
       overflow: hidden;
@@ -473,7 +473,7 @@ const Style = () => {
     @media (max-width: 1280px) {
       #theme-fuwari .fuwari-float-wrap {
         right: 1.05rem;
-        bottom: 1rem;
+        bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
       }
     }
     #theme-fuwari .fuwari-social-btn {

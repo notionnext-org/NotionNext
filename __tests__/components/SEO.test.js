@@ -5,13 +5,15 @@ jest.mock('@/lib/config', () => ({
   siteConfig: jest.fn()
 }))
 
+let mockGlobalState = {
+  locale: {
+    NAV: { ARCHIVE: 'Archive', SEARCH: 'Search', PAGE_NOT_FOUND: 'Not Found' },
+    COMMON: { CATEGORY: 'Category', TAGS: 'Tags' }
+  }
+}
+
 jest.mock('@/lib/global', () => ({
-  useGlobal: () => ({
-    locale: {
-      NAV: { ARCHIVE: 'Archive', SEARCH: 'Search', PAGE_NOT_FOUND: 'Not Found' },
-      COMMON: { CATEGORY: 'Category', TAGS: 'Tags' }
-    }
-  })
+  useGlobal: () => mockGlobalState
 }))
 
 const { siteConfig } = require('@/lib/config')
@@ -214,5 +216,91 @@ describe('font config defaults', () => {
     const fontConfig = require('@/conf/font.config')
 
     expect(fontConfig.FONT_URL).toBe(process.env.NEXT_PUBLIC_FONT_URL)
+  })
+})
+
+describe('SEO PWA viewport and dynamic theme chrome', () => {
+  afterEach(() => {
+    mockGlobalState = {
+      locale: {
+        NAV: { ARCHIVE: 'Archive', SEARCH: 'Search', PAGE_NOT_FOUND: 'Not Found' },
+        COMMON: { CATEGORY: 'Category', TAGS: 'Tags' }
+      }
+    }
+  })
+
+  it('includes viewport-fit=cover and switches theme-color/color-scheme with isDarkMode', () => {
+    siteConfig.mockImplementation((key, defaultVal) => {
+      if (key === 'PWA_ENABLE') return true
+      if (key === 'PWA_THEME_COLOR') return ''
+      if (key === 'PWA_BACKGROUND_COLOR') return '#ffffff'
+      if (key === 'BACKGROUND_DARK') return '#0d0f11'
+      return Object.prototype.hasOwnProperty.call(baseSiteConfig, key)
+        ? baseSiteConfig[key]
+        : defaultVal
+    })
+
+    mockGlobalState = {
+      ...mockGlobalState,
+      isDarkMode: false,
+      theme: 'editorial'
+    }
+
+    const { container, rerender } = render(
+      <SEO
+        siteInfo={{
+          title: 'Example Blog',
+          description: 'Example description',
+          icon: '/logo.png',
+          pageCover: '/cover.png',
+          link: 'https://example.com'
+        }}
+      />
+    )
+
+    expect(container.querySelector('meta[name="viewport"]')).toHaveAttribute(
+      'content',
+      expect.stringContaining('viewport-fit=cover')
+    )
+    expect(container.querySelector('meta[name="theme-color"]')).toHaveAttribute(
+      'content',
+      '#ffffff'
+    )
+    expect(container.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'light'
+    )
+    expect(
+      container.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+    ).toHaveAttribute('content', 'default')
+
+    mockGlobalState = {
+      ...mockGlobalState,
+      isDarkMode: true,
+      theme: 'editorial'
+    }
+    rerender(
+      <SEO
+        siteInfo={{
+          title: 'Example Blog',
+          description: 'Example description',
+          icon: '/logo.png',
+          pageCover: '/cover.png',
+          link: 'https://example.com'
+        }}
+      />
+    )
+
+    expect(container.querySelector('meta[name="theme-color"]')).toHaveAttribute(
+      'content',
+      '#07070a'
+    )
+    expect(container.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    )
+    expect(
+      container.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+    ).toHaveAttribute('content', 'black')
   })
 })

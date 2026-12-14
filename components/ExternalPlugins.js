@@ -132,6 +132,9 @@ const ExternalPlugin = props => {
   const COZE_BOT_ID = siteConfig('COZE_BOT_ID')
   const AI_CHAT_API = siteConfig('AI_CHAT_API')
   const DOCS_CHAT_API = siteConfig('DOCS_CHAT_API')
+  const COPILOT_RAW = siteConfig('COPILOT_ENABLE', false, NOTION_CONFIG)
+  const COPILOT_ENABLED =
+    COPILOT_RAW === true || COPILOT_RAW === 'true' || COPILOT_RAW === 'Yes'
   const HILLTOP_ADS_META_ID = siteConfig(
     'HILLTOP_ADS_META_ID',
     null,
@@ -273,19 +276,20 @@ const ExternalPlugin = props => {
       {FLUTTERINGRIBBON && <FlutteringRibbon />}
       {COMMENT_TWIKOO_COUNT_ENABLE && <TwikooCommentCounter {...props} />}
       {RIBBON && <Ribbon />}
-      {DIFY_CHATBOT_ENABLED && <DifyChatbot />}
+      {!COPILOT_ENABLED && DIFY_CHATBOT_ENABLED && <DifyChatbot />}
       {CUSTOM_RIGHT_CLICK_CONTEXT_MENU && (
         <CustomContextMenu {...props} canCopy={canCopy} />
       )}
       {!canCopy && <DisableCopy />}
-      {WEB_WHIZ_ENABLED && <WebWhiz />}
+      {!COPILOT_ENABLED && WEB_WHIZ_ENABLED && <WebWhiz />}
       {AD_WWADS_BLOCK_DETECT && <AdBlockDetect />}
       {TIANLI_KEY && <TianliGPT />}
       <VConsole />
       {ENABLE_NPROGRSS && <LoadingProgress />}
       {pluginsIdle && <AosAnimation />}
       {ANALYTICS_51LA_ID && ANALYTICS_51LA_CK && <LA51 />}
-      {AI_CHAT_API || DOCS_CHAT_API ? <DocsChat /> : COZE_BOT_ID && <Coze />}
+      {!COPILOT_ENABLED &&
+        (AI_CHAT_API || DOCS_CHAT_API ? <DocsChat /> : COZE_BOT_ID && <Coze />)}
 
       {ANALYTICS_51LA_ID && ANALYTICS_51LA_CK && (
         <>
@@ -298,7 +302,7 @@ const ExternalPlugin = props => {
         </>
       )}
 
-      {CHATBASE_ID && (
+      {!COPILOT_ENABLED && CHATBASE_ID && (
         <>
           <script
             id={CHATBASE_ID}
