@@ -110,13 +110,10 @@ const MyApp = ({ Component, pageProps }) => {
             <Component {...pageProps} />
           </>
         ) : (
-          <>
-            {showMatrixBar && <TanglyMatrixBar />}
-            <GLayout {...pageProps}>
-              <SEO {...pageProps} />
-              <Component {...pageProps} />
-            </GLayout>
-          </>
+          <GLayout {...pageProps}>
+            <SEO {...pageProps} />
+            <Component {...pageProps} />
+          </GLayout>
         )}
         <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
         <ExternalPlugins {...pageProps} />
@@ -125,6 +122,7 @@ const MyApp = ({ Component, pageProps }) => {
   )
   return (
     <>
+      {showMatrixBar && !isCustomCommercialShell && <TanglyMatrixBar />}
       {enableClerk ? (
         <ClerkProvider localization={zhCN}>{content}</ClerkProvider>
       ) : (
