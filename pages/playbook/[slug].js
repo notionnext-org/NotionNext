@@ -35,7 +35,7 @@ function PlaybookLessonContent({ lesson, allLessons }) {
         <div className='grid grid-cols-1 gap-8 lg:grid-cols-12'>
           {/* 主栏：纯净实战长文正文（无普通博客上下篇与杂乱推荐） */}
           <main className='min-w-0 lg:col-span-8'>
-            <article className='rounded-3xl border border-white/10 bg-[#10141d] p-6 sm:p-9'>
+            <article className='rounded-3xl border border-white/10 bg-[#10141d] p-6 sm:p-10'>
               <div className='flex flex-wrap items-center gap-2 font-mono text-xs text-emerald-400'>
                 <span>{lesson.moduleTitle}</span>
                 <span>·</span>
@@ -50,13 +50,15 @@ function PlaybookLessonContent({ lesson, allLessons }) {
 
               <p className='mt-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm leading-relaxed text-emerald-100'>
                 <strong className='text-emerald-300'>核心结论：</strong>
-                {lesson.summary}
+                {lesson.oneLiner || lesson.summary}
               </p>
 
               {Array.isArray(lesson.keyTakeaways) && lesson.keyTakeaways.length > 0 && (
-                <div className='mt-6 rounded-2xl border border-white/10 bg-black/30 p-5'>
-                  <div className='font-mono text-xs font-bold text-zinc-300'>本讲要点速览</div>
-                  <ul className='mt-2.5 space-y-1.5 text-sm text-zinc-300'>
+                <details className='mt-4 rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-xs text-zinc-300'>
+                  <summary className='cursor-pointer select-none font-mono font-semibold text-zinc-200 hover:text-emerald-300'>
+                    展开本讲 {lesson.keyTakeaways.length} 条要点
+                  </summary>
+                  <ul className='mt-3 space-y-1.5 border-t border-white/10 pt-3 text-sm leading-relaxed text-zinc-300'>
                     {lesson.keyTakeaways.map((t, i) => (
                       <li key={i} className='flex gap-2'>
                         <span className='text-emerald-400'>•</span>
@@ -64,7 +66,7 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </details>
               )}
 
               <div className='mt-8 space-y-8'>
@@ -74,7 +76,7 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                       {sec.heading}
                     </h2>
                     {(sec.paragraphs || []).map((p, pIdx) => (
-                      <p key={pIdx} className='text-[15px] leading-7 text-zinc-300'>
+                      <p key={pIdx} className='text-[15px] leading-8 text-zinc-300'>
                         {p}
                       </p>
                     ))}
@@ -141,22 +143,22 @@ function PlaybookLessonContent({ lesson, allLessons }) {
               {/* 商业闭环转换卡片 */}
               <div className='mt-10 rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/50 to-zinc-900 p-6'>
                 <div className='text-sm font-bold text-white'>
-                  要把本讲规范直接落到你的站点上？
+                  把本讲规范落到你的站点
                 </div>
                 <p className='mt-1.5 text-xs leading-relaxed text-zinc-300'>
-                  你可以先在右侧栏「边学边测」立刻抓包验证，或者以 <strong className='text-emerald-300'>$9.9</strong> 生成定制全站修复代码包；如果希望开箱直接拥有满分 SEO/GEO 与 AI 主理人的商业底座，可直接前往 Starter 获取 <strong className='text-amber-300'>Tangly OS 商业官网套件 ($59)</strong>。
+                  右侧「边学边测」可免费抓包，也可用 <strong className='text-emerald-300'>$9.9</strong> 生成定制修复代码包，或直接采用 <strong className='text-amber-300'>Tangly OS ($59)</strong>。
                 </p>
                 <div className='mt-4 flex flex-wrap gap-3'>
                   <button
                     type='button'
                     onClick={() => setCheckoutOpen(true)}
                     className='rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-400'>
-                    🔓 $9.9 解锁定制修复包
+                    🔓 $9.9 解锁修复包
                   </button>
                   <a
                     href='https://starter.tangly1024.com'
                     className='rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10'>
-                    🚀 获取 Tangly OS 商业官网套件 ($59) →
+                    查看 Tangly OS ($59) →
                   </a>
                 </div>
               </div>
@@ -191,7 +193,7 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                             ? 'bg-emerald-500/15 font-bold text-emerald-300 ring-1 ring-emerald-500/30'
                             : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
                         }`}>
-                        {String(item.order).padStart(2, '0')}. {item.title}
+                        {String(item.order).padStart(2, '0')}. {item.shortTitle || item.title}
                       </a>
                     )
                   })}
@@ -284,7 +286,8 @@ export function getStaticProps({ params }) {
         module: l.module,
         moduleTitle: l.moduleTitle,
         slug: l.slug,
-        title: l.title
+        title: l.title,
+        shortTitle: l.shortTitle || l.title
       })),
       post: {
         id: `playbook-${lesson.slug}`,

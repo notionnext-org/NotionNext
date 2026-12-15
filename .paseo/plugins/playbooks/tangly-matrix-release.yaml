@@ -16,7 +16,8 @@ steps:
     role: qa
     run: |
       node scripts/matrix/manage.mjs plan
-      npx jest __tests__/matrix/ssrf-audit-billing.test.js
+      node --test scripts/matrix/manage.test.mjs
+      npx jest __tests__/matrix/
   - id: notion-sync-and-package
     role: deployer
     needs: [preflight-and-tests]
@@ -38,4 +39,5 @@ steps:
     run: |
       node scripts/copilot/manage.mjs sync --authorized=yes
       node scripts/matrix/manage.mjs deploy --authorized=yes
+      node scripts/matrix/manage.mjs deploy-status --projects=seo,starter
       node scripts/matrix/manage.mjs verify --target=live --authorized=yes --screenshots
