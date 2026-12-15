@@ -7,24 +7,28 @@ const SITES = [
     id: 'blog',
     label: '📝 Blog 实战长文',
     shortLabel: '📝 Blog',
+    compactLabel: 'Blog',
     href: 'https://blog.tangly1024.com'
   },
   {
     id: 'docs',
     label: '📚 Docs 手册',
     shortLabel: '📚 Docs',
+    compactLabel: 'Docs',
     href: 'https://docs.tangly1024.com'
   },
   {
     id: 'seo',
     label: '🔍 SEO & GEO 体检台',
     shortLabel: '🔍 SEO',
+    compactLabel: 'SEO',
     href: 'https://seo.tangly1024.com'
   },
   {
     id: 'starter',
     label: '🚀 Starter 商业工场',
     shortLabel: '🚀 Starter',
+    compactLabel: 'Starter',
     href: 'https://starter.tangly1024.com'
   }
 ]
@@ -69,22 +73,22 @@ export default function TanglyMatrixBar({ activeSite = '' }) {
   return (
     <div
       data-testid='tangly-matrix-bar'
-      className='sticky top-0 z-[55] h-7 w-full overflow-hidden border-b border-white/10 bg-[#0b0d12]/95 text-[11px] text-zinc-300 backdrop-blur-md dark:bg-[#050608]/95'>
-      <div className='mx-auto flex h-full max-w-[85rem] items-center justify-between gap-2 px-2 sm:gap-3 sm:px-6'>
+      className='sticky top-0 z-[55] h-7 w-full max-w-full overflow-hidden border-b border-white/10 bg-[#07070a]/95 text-[11px] text-[#d6d3cb] backdrop-blur-md'>
+      <div className='mx-auto box-border flex h-full w-full max-w-[85rem] items-center justify-between gap-1.5 px-2 sm:gap-2.5 sm:px-3 lg:gap-3 lg:px-5'>
         <a
           href='https://www.tangly1024.com'
           target='_blank'
           rel='noreferrer'
-          className='inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] font-bold tracking-widest text-zinc-100 transition hover:text-emerald-400'>
-          <span className='inline-block h-1.5 w-1.5 rounded-full bg-emerald-400' />
-          <span className='hidden sm:inline'>TANGLY 1024</span>
-          <span className='sm:hidden'>TANGLY</span>
+          className='inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-[#f2f0eb] transition hover:text-[#ff5a1f] sm:gap-1.5 sm:tracking-widest'>
+          <span className='inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5a1f]' />
+          <span className='hidden lg:inline'>TANGLY 1024</span>
+          <span className='lg:hidden'>TANGLY</span>
         </a>
 
         <nav
           aria-label='Tangly 矩阵站点切换'
           style={{ flexWrap: 'nowrap' }}
-          className='scroll-hidden flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-1 overflow-x-auto overflow-y-hidden sm:justify-center sm:gap-2'>
+          className='scroll-hidden flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto overflow-y-hidden sm:gap-1 xl:justify-center xl:gap-2'>
           {SITES.map(site => {
             const isActive = resolvedSite === site.id
             return (
@@ -92,33 +96,34 @@ export default function TanglyMatrixBar({ activeSite = '' }) {
                 key={site.id}
                 href={site.href}
                 aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex h-5 shrink-0 items-center rounded-full px-1.5 font-medium whitespace-nowrap transition sm:px-2.5 ${
+                className={`inline-flex h-5 shrink-0 items-center rounded-full px-1.5 font-medium whitespace-nowrap transition sm:px-2 lg:px-2.5 ${
                   isActive
-                    ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
-                    : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-100'
+                    ? 'bg-[#ff5a1f]/15 text-[#ff8a5b] ring-1 ring-[#ff5a1f]/40'
+                    : 'text-[#9a968d] hover:bg-white/5 hover:text-[#f2f0eb]'
                 }`}>
-                <span className='hidden sm:inline'>{site.label}</span>
-                <span className='sm:hidden'>{site.shortLabel}</span>
+                <span className='hidden lg:inline'>{site.label}</span>
+                <span className='hidden sm:inline lg:hidden'>{site.shortLabel}</span>
+                <span className='sm:hidden'>{site.compactLabel}</span>
               </a>
             )
           })}
         </nav>
 
-        <div className='flex shrink-0 items-center gap-1.5 sm:gap-2'>
+        <div className='flex shrink-0 items-center gap-1 sm:gap-1.5 lg:gap-2'>
           {resolvedSite !== 'docs' && (
             <button
               type='button'
               onClick={openCopilot}
-              className='inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-white/5 px-2 text-[11px] font-medium whitespace-nowrap text-emerald-300 transition hover:bg-emerald-500/20'>
-              <span className='hidden sm:inline'>✨ Copilot 在线</span>
-              <span className='sm:hidden'>✨ AI</span>
+              className='inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-[#ff5a1f]/25 bg-[#ff5a1f]/10 px-1.5 text-[11px] font-medium whitespace-nowrap text-[#ff8a5b] transition hover:bg-[#ff5a1f]/20 sm:px-2'>
+              <span className='hidden lg:inline'>✨ Copilot 在线</span>
+              <span className='lg:hidden'>✨ AI</span>
             </button>
           )}
           <a
             href={ordersLookupHref}
-            className='inline-flex h-5 shrink-0 items-center rounded-full border border-white/10 px-2 text-[11px] whitespace-nowrap text-zinc-300 transition hover:border-white/25 hover:text-white'>
-            <span className='hidden md:inline'>📦 已购订单提取</span>
-            <span className='md:hidden'>📦 订单</span>
+            className='inline-flex h-5 shrink-0 items-center rounded-full border border-white/10 px-1.5 text-[11px] whitespace-nowrap text-[#d6d3cb] transition hover:border-white/25 hover:text-[#f2f0eb] sm:px-2'>
+            <span className='hidden lg:inline'>📦 已购订单提取</span>
+            <span className='lg:hidden'>📦 订单</span>
           </a>
         </div>
       </div>

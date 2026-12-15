@@ -116,28 +116,28 @@ export default function LemonOverlayModal({
   if (!isOpen || !skuConfig) return null
 
   return (
-    <div className='fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm'>
-      <div className='relative w-full max-w-md rounded-2xl border border-zinc-800 bg-[#11141b] p-6 text-zinc-100 shadow-2xl'>
+    <div className='fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm'>
+      <div className='relative w-full max-w-md rounded-2xl border border-white/15 bg-[#0e0f14] p-6 text-[#f2f0eb] shadow-2xl'>
         <button
           type='button'
           onClick={onClose}
           aria-label='关闭结账弹窗'
-          className='absolute top-4 right-4 rounded-lg px-2 py-1 text-xs text-zinc-400 hover:bg-white/10 hover:text-white'>
+          className='absolute top-4 right-4 rounded-lg px-2 py-1 text-xs text-[#9a968d] hover:bg-white/10 hover:text-[#f2f0eb]'>
           ✕
         </button>
 
-        <div className='inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300'>
+        <div className='inline-flex items-center gap-1.5 rounded-full border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#ff8a5b]'>
           <span>Creem 全球安全收银</span>
         </div>
 
-        <h3 className='mt-3 text-lg font-bold text-white'>{skuConfig.name}</h3>
-        <p className='mt-1.5 text-xs leading-relaxed text-zinc-400'>{skuConfig.deliverySummary}</p>
+        <h3 className='mt-3 text-lg font-bold text-[#f2f0eb]'>{skuConfig.name}</h3>
+        <p className='mt-1.5 text-xs leading-relaxed text-[#9a968d]'>{skuConfig.deliverySummary}</p>
 
-        <div className='mt-4 flex items-baseline gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3'>
-          <span className='font-mono text-2xl font-bold text-emerald-400'>${skuConfig.priceUsd}</span>
-          <span className='text-xs text-zinc-400'>USD</span>
+        <div className='mt-4 flex items-baseline gap-2 rounded-xl border border-white/10 bg-[#14161f] px-4 py-3'>
+          <span className='font-mono text-2xl font-bold text-[#ff5a1f]'>${skuConfig.priceUsd}</span>
+          <span className='text-xs text-[#9a968d]'>USD</span>
           {skuConfig.compareAtUsd && (
-            <span className='ml-2 text-xs text-zinc-500 line-through'>${skuConfig.compareAtUsd}</span>
+            <span className='ml-2 text-xs text-[#69665f] line-through'>${skuConfig.compareAtUsd}</span>
           )}
         </div>
 
@@ -148,7 +148,7 @@ export default function LemonOverlayModal({
             }}
             className='mt-4 space-y-3'>
             <div>
-              <label className='mb-1 block text-xs font-medium text-zinc-300'>
+              <label className='mb-1 block text-xs font-medium text-[#d6d3cb]'>
                 接收交付凭证的邮箱（支付后自动绑定 /orders/lookup 提取）
               </label>
               <input
@@ -157,7 +157,7 @@ export default function LemonOverlayModal({
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder='you@domain.com'
-                className='w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-emerald-500'
+                className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 text-sm text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
               />
             </div>
 
@@ -170,12 +170,12 @@ export default function LemonOverlayModal({
             <button
               type='submit'
               disabled={loading}
-              className='flex w-full items-center justify-center rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60'>
+              className='flex h-11 w-full items-center justify-center rounded-xl bg-[#ff5a1f] px-4 text-sm font-bold text-[#07070a] transition hover:bg-[#ff703a] disabled:opacity-60'>
               {loading ? '正在打开 Creem 安全结账页...' : `🔒 立即支付 $${skuConfig.priceUsd} 并原地解锁`}
             </button>
           </form>
         ) : leadSubmitted ? (
-          <div className='mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs leading-relaxed text-emerald-200'>
+          <div className='mt-4 rounded-xl border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 p-4 text-xs leading-relaxed text-[#ffb08f]'>
             ✅ 已写入 Tangly Notion CRM（🔥高意向购买单）！站长将第一时间发送专属收款与交付凭证给您。
           </div>
         ) : (
@@ -193,29 +193,29 @@ export default function LemonOverlayModal({
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder='请输入您的邮箱或微信号'
-              className='w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-emerald-500'
+              className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 text-sm text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
             />
             <input
               type='text'
               value={leadNote}
               onChange={e => setLeadNote(e.target.value)}
               placeholder='可选：补充您的网站 URL 或交付要求'
-              className='w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-emerald-500'
+              className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 text-sm text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
             />
             <button
               type='submit'
               disabled={loading}
-              className='flex w-full items-center justify-center rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-60'>
+              className='flex h-11 w-full items-center justify-center rounded-xl bg-[#ff5a1f] px-4 text-sm font-bold text-[#07070a] transition hover:bg-[#ff703a] disabled:opacity-60'>
               {loading ? '提交中...' : '📩 提交锁定席位 / 接收支付通道通知'}
             </button>
           </form>
         )}
 
-        <div className='mt-3 flex items-center justify-between text-[11px] text-zinc-500'>
+        <div className='mt-3 flex items-center justify-between text-[11px] text-[#9a968d]'>
           <span>Webhook 自动签发永久提取码</span>
           <a
             href={billingBase ? `${billingBase}/orders/lookup` : '/orders/lookup'}
-            className='text-zinc-300 underline hover:text-white'>
+            className='text-[#d6d3cb] underline hover:text-[#f2f0eb]'>
             已有订单？自助找回 →
           </a>
         </div>

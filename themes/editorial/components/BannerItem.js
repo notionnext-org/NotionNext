@@ -25,11 +25,11 @@ export default function BannerItem() {
           <span>{kicker}</span>
         </div>
 
-        <h2
+        <h1
           className='ed-serif text-xl font-bold leading-snug sm:text-2xl'
           style={{ color: 'var(--ed-text)' }}>
           {title}
-        </h2>
+        </h1>
 
         {description && (
           <p className='ed-muted text-sm leading-6'>{description}</p>

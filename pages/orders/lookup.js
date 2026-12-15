@@ -65,19 +65,19 @@ function OrderLookupContent() {
   }, [runLookup])
 
   return (
-    <div className='min-h-screen bg-[#090b10] text-zinc-100'>
+    <div className='min-h-screen bg-[#07070a] text-[#f2f0eb]'>
       <TanglyMatrixBar />
 
-      <main className='mx-auto max-w-3xl px-4 py-12 sm:px-6'>
-        <div className='rounded-3xl border border-white/15 bg-[#10141d] p-6 shadow-2xl sm:p-8'>
-          <div className='inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-300'>
+      <main className='mx-auto max-w-3xl px-4 py-10 sm:px-6'>
+        <div className='rounded-3xl border border-white/[0.12] bg-[#0e0f14] p-6 shadow-2xl sm:p-8'>
+          <div className='inline-flex items-center gap-2 rounded-full border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 px-3 py-1 font-mono text-[11px] font-bold text-[#ff8a5b]'>
             <span>📦 ZERO-SUPPORT SELF-SERVICE · 7×24 自助售后提取台</span>
           </div>
-          <h1 className='mt-4 text-2xl font-extrabold text-white sm:text-3xl'>
+          <h1 className='mt-4 text-2xl font-extrabold text-[#f2f0eb] sm:text-3xl'>
             已购订单、提取凭证码与报告自助找回
           </h1>
-          <p className='mt-2 text-xs leading-relaxed text-zinc-400'>
-            支持凭「购买邮箱 + Lemon Squeezy 订单号」或直接凭提取凭证码（如 <code className='text-emerald-300'>TGLY-OS-...</code>）秒级找回商业源码交付通道、Credits 余额与历史 SEO/GEO 报告。
+          <p className='mt-2 text-xs leading-relaxed text-[#9a968d]'>
+            支持凭「购买邮箱 + Creem 订单号」或直接凭提取凭证码（如 <code className='text-[#ff8a5b]'>TGLY-OS-...</code>）秒级找回商业源码交付通道、Credits 余额与历史 SEO/GEO 报告。
           </p>
 
           <form
@@ -88,35 +88,35 @@ function OrderLookupContent() {
             className='mt-6 space-y-3'>
             <div className='grid gap-3 sm:grid-cols-2'>
               <div>
-                <label className='mb-1 block text-xs text-zinc-400'>购买邮箱</label>
+                <label className='mb-1 block text-xs text-[#9a968d]'>购买邮箱</label>
                 <input
                   type='email'
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   placeholder='you@domain.com'
-                  className='w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400'
+                  className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 text-sm text-[#f2f0eb] outline-none focus:border-[#ff5a1f]'
                 />
               </div>
               <div>
-                <label className='mb-1 block text-xs text-zinc-400'>订单号 (Order ID / Number)</label>
+                <label className='mb-1 block text-xs text-[#9a968d]'>订单号 (Order ID / Number)</label>
                 <input
                   type='text'
                   value={orderId}
                   onChange={e => setOrderId(e.target.value)}
-                  placeholder='例如 1048291 或 #1001'
-                  className='w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400'
+                  placeholder='例如 ord_xxx 或 1001'
+                  className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 text-sm text-[#f2f0eb] outline-none focus:border-[#ff5a1f]'
                 />
               </div>
             </div>
 
             <div>
-              <label className='mb-1 block text-xs text-zinc-400'>或者直接输入提取凭证码（可选）</label>
+              <label className='mb-1 block text-xs text-[#9a968d]'>或者直接输入提取凭证码（可选）</label>
               <input
                 type='text'
                 value={accessToken}
                 onChange={e => setAccessToken(e.target.value)}
                 placeholder='TGLY-OS-XXXXXXXXXX'
-                className='w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 font-mono text-sm text-white outline-none focus:border-emerald-400'
+                className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 font-mono text-sm text-[#f2f0eb] outline-none focus:border-[#ff5a1f]'
               />
             </div>
 
@@ -130,7 +130,7 @@ function OrderLookupContent() {
               type='submit'
               disabled={loading}
               data-testid='lookup-submit'
-              className='w-full rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60'>
+              className='h-11 w-full rounded-xl bg-[#ff5a1f] px-5 text-sm font-bold text-[#07070a] transition hover:bg-[#ff703a] disabled:opacity-60'>
               {loading ? '正在检索订单账本...' : '🔍 立即查找并解锁交付物'}
             </button>
           </form>
@@ -140,22 +140,22 @@ function OrderLookupContent() {
               {orders.map(order => (
                 <div
                   key={order.orderId}
-                  className='rounded-2xl border border-emerald-500/30 bg-black/40 p-5'>
+                  className='rounded-2xl border border-[#ff5a1f]/30 bg-[#07070a]/70 p-5'>
                   <div className='flex flex-wrap items-center justify-between gap-2'>
                     <div>
-                      <div className='font-mono text-xs text-emerald-300'>
+                      <div className='font-mono text-xs text-[#ff8a5b]'>
                         订单 #{order.orderNumber || order.orderId} · {order.status.toUpperCase()}
                       </div>
-                      <h2 className='mt-1 text-base font-bold text-white'>{order.productName}</h2>
+                      <h2 className='mt-1 text-base font-bold text-[#f2f0eb]'>{order.productName}</h2>
                     </div>
-                    <div className='rounded-xl bg-emerald-500/15 px-3 py-1.5 font-mono text-xs text-emerald-300'>
+                    <div className='rounded-xl border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 px-3 py-1.5 font-mono text-xs text-[#ff8a5b]'>
                       剩余体检 Credits：{order.creditsRemaining}
                     </div>
                   </div>
 
-                  <div className='mt-4 rounded-xl border border-white/10 bg-zinc-900/90 p-3 font-mono text-xs'>
-                    <div className='text-zinc-400'>专属提取凭证码 / License Key：</div>
-                    <div className='mt-1 text-sm font-bold text-emerald-400 select-all'>
+                  <div className='mt-4 rounded-xl border border-white/10 bg-[#14161f] p-3 font-mono text-xs'>
+                    <div className='text-[#9a968d]'>专属提取凭证码 / License Key：</div>
+                    <div className='mt-1 text-sm font-bold text-[#ff5a1f] select-all'>
                       {order.accessToken}
                     </div>
                   </div>
@@ -164,30 +164,30 @@ function OrderLookupContent() {
                     {order.deliverables?.canDownloadProduct01 && (
                       <a
                         href={order.deliverables.downloadGuideUrl}
-                        className='rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-400'>
+                        className='rounded-xl bg-[#ff5a1f] px-4 py-2 text-xs font-bold text-[#07070a] hover:bg-[#ff703a]'>
                         ⬇️ 下载 Tangly OS 套件交付说明书 &amp; 源码地址
                       </a>
                     )}
                     <a
                       href={order.deliverables?.seoAuditPageUrl || `https://seo.tangly1024.com/?token=${encodeURIComponent(order.accessToken)}`}
-                      className='rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10'>
+                      className='rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-[#f2f0eb] hover:bg-white/10'>
                       ⚡ 前往 SEO Lab 使用体检额度 →
                     </a>
                   </div>
 
                   {Array.isArray(order.reports) && order.reports.length > 0 && (
                     <div className='mt-5 space-y-3 border-t border-white/10 pt-4'>
-                      <div className='text-xs font-bold text-zinc-300'>
+                      <div className='text-xs font-bold text-[#d6d3cb]'>
                         已生成的深度修复报告 ({order.reports.length})：
                       </div>
                       {order.reports.map(rep => (
                         <details
                           key={rep.reportId}
-                          className='rounded-xl border border-white/10 bg-zinc-950 p-3 text-xs'>
-                          <summary className='cursor-pointer font-semibold text-emerald-300'>
+                          className='rounded-xl border border-white/10 bg-[#14161f] p-3 text-xs'>
+                          <summary className='cursor-pointer font-semibold text-[#ff8a5b]'>
                             {rep.targetUrl} · {rep.createdAt?.slice(0, 10)} (点击展开完整修复代码)
                           </summary>
-                          <pre className='mt-3 max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-zinc-300'>
+                          <pre className='mt-3 max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-[#d6d3cb]'>
                             {rep.markdown}
                           </pre>
                         </details>

@@ -37,7 +37,7 @@ function renderInlineTokens(text, keyPrefix = 't') {
           <a
             key={key}
             href={href}
-            className='font-semibold text-emerald-400 underline underline-offset-2 hover:text-emerald-300'>
+            className='font-semibold text-[#ff8a5b] underline underline-offset-2 hover:text-[#ff5a1f]'>
             {label}
           </a>
         )
@@ -119,7 +119,7 @@ function renderSectionBody(lines, secKey) {
         <ul key={`${secKey}-ul-${i}`} className='space-y-1.5 text-sm leading-relaxed text-zinc-300'>
           {items.map((item, li) => (
             <li key={li} className='flex items-start gap-2'>
-              <span className='mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400' />
+              <span className='mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5a1f]' />
               <span>{renderInlineTokens(item, `${secKey}-li-${li}`)}</span>
             </li>
           ))}
@@ -166,9 +166,9 @@ export default function BlueprintRenderer({ markdown = '' }) {
       {sections.map((sec, idx) => (
         <div
           key={idx}
-          className='space-y-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-4'>
+          className='space-y-2.5 rounded-xl border border-white/10 bg-[#0e0f14] p-4'>
           {sec.heading && (
-            <h3 className='text-sm font-bold text-amber-300'>
+            <h3 className='text-sm font-bold text-[#ff8a5b]'>
               {renderInlineTokens(sec.heading, `sec-h-${idx}`)}
             </h3>
           )}
