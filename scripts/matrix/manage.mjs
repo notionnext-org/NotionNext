@@ -8,7 +8,7 @@
  *   node scripts/matrix/manage.mjs clean-starter --authorized=yes
  *   node scripts/matrix/manage.mjs package-product01 --authorized=yes [--upload-kv=yes]
  *   node scripts/matrix/manage.mjs setup-webhook --authorized=yes
- *   node scripts/matrix/manage.mjs deploy --authorized=yes [--skip-build] [--trigger-deploy=false] [--allow-unsynced-deploy=yes]
+ *   node scripts/matrix/manage.mjs deploy --authorized=yes [--skip-build] [--trigger-deploy=false] [--skip-cf-config] [--trigger-projects=blog,seo,starter] [--allow-unsynced-deploy=yes]
  *   node scripts/matrix/manage.mjs deploy-status [--projects=blog,seo,starter] [--expect-seo-sha=<sha>] [--expect-starter-sha=<sha>] [--logs]
  *   node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]
  *   node scripts/matrix/manage.mjs verify-local-ui --seo-dir=.tmp-out-seo --starter-dir=.tmp-out-starter --authorized=yes
@@ -1084,12 +1084,20 @@ async function configureCfProject({ token, accountId, projectName, kvId, plainEn
   }
 }
 
-async function triggerCfDeployment(token, accountId, projectName) {
-  return cfApiRequest(
-    token,
-    `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments`,
-    { method: 'POST' }
-  )
+export async function triggerCfDeployment(token, accountId, projectName, requestFn = cfApiRequest) {
+  try {
+    const res = await requestFn(
+      token,
+      `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments`,
+      { method: 'POST' }
+    )
+    return { id: res?.id || null, triggered: true, skipped304: false }
+  } catch (err) {
+    if (err?.status === 304) {
+      return { id: null, triggered: false, skipped304: true }
+    }
+    throw err
+  }
 }
 
 function syncStarterPrebuiltToTanglySites(wtDir) {
@@ -1292,17 +1300,37 @@ async function runDeploy(args) {
   const triggerDeploy = args['trigger-deploy'] !== 'false'
   const triggerStarterCf = args['trigger-starter-cf'] === 'yes'
   const skipGitGuard = args['allow-unsynced-deploy'] === 'yes'
+  const skipCfConfig = Boolean(args['skip-cf-config'])
+  const rawTriggerProjects = args['trigger-projects']
+  const triggerProjectKeys =
+    typeof rawTriggerProjects === 'string' && rawTriggerProjects.trim() !== ''
+      ? rawTriggerProjects
+          .split(',')
+          .map(s => s.trim().toLowerCase())
+          .filter(Boolean)
+      : ['blog', 'seo', ...(triggerStarterCf ? ['starter'] : [])]
+
+  if (triggerDeploy && triggerProjectKeys.length === 0) {
+    throw new Error('Missing valid --trigger-projects list (supported: blog, seo, starter)')
+  }
+  for (const key of triggerProjectKeys) {
+    if (!CF_PROJECTS[key]) {
+      throw new Error(`Unknown project key "${key}" in --trigger-projects (supported: ${Object.keys(CF_PROJECTS).join(', ')})`)
+    }
+  }
+
   const wtDir = path.resolve(String(args['tangly-sites-dir'] || DEFAULT_WT_STARTER_DIR))
+  const shouldCheckStarterRepo = triggerStarterCf || (triggerDeploy && triggerProjectKeys.includes('starter'))
 
   const rootRepoState = collectRepoGitState(ROOT_DIR, { fetchOriginMain: triggerDeploy && !skipGitGuard })
-  const starterRepoState = triggerStarterCf
+  const starterRepoState = shouldCheckStarterRepo
     ? collectRepoGitState(wtDir, { fetchOriginMain: !skipGitGuard })
     : null
   const gitGuard = evaluateDeployGitGuard({
     rootRepo: rootRepoState,
     starterRepo: starterRepoState,
     triggerDeploy,
-    triggerStarterCf,
+    triggerStarterCf: shouldCheckStarterRepo,
     skipGitGuard
   })
   if (!gitGuard.allowed) {
@@ -1340,68 +1368,81 @@ async function runDeploy(args) {
     PRODUCT01_DOWNLOAD_URL: process.env.PRODUCT01_DOWNLOAD_URL || ''
   }
 
-  const blogCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'notionnext-org-blog',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NEXT_PUBLIC_SITE_MODE: 'blog',
-      NEXT_PUBLIC_LINK: 'https://blog.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'magzine',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets
+  const makeSkippedCfg = key => ({
+    projectName: CF_PROJECTS[key].name,
+    kvBoundVerified: true,
+    skippedConfig: true,
+    repo: key === 'starter' ? 'tangly-sites' : 'NotionNext'
   })
 
-  const seoCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'notionnext-seo-lesson',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NOTION_PAGE_ID: seoDbId,
-      NEXT_PUBLIC_SITE_MODE: 'seo',
-      NEXT_PUBLIC_LINK: 'https://seo.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'editorial',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_POST_URL_PREFIX: 'playbook',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets,
-    buildConfigPatch: {
-      build_command: 'yarn export',
-      destination_dir: 'out',
-      root_dir: ''
-    }
-  })
+  const blogCfg = skipCfConfig
+    ? makeSkippedCfg('blog')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'notionnext-org-blog',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NEXT_PUBLIC_SITE_MODE: 'blog',
+          NEXT_PUBLIC_LINK: 'https://blog.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'magzine',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets
+      })
+
+  const seoCfg = skipCfConfig
+    ? makeSkippedCfg('seo')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'notionnext-seo-lesson',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NOTION_PAGE_ID: seoDbId,
+          NEXT_PUBLIC_SITE_MODE: 'seo',
+          NEXT_PUBLIC_LINK: 'https://seo.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'editorial',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_POST_URL_PREFIX: 'playbook',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets,
+        buildConfigPatch: {
+          build_command: 'yarn export',
+          destination_dir: 'out',
+          root_dir: ''
+        }
+      })
 
   // Configure tangly-sites-starter & prepare starter build
   let starterSyncMode = 'tangly_sites_prebuilt'
-  const starterCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'tangly-sites-starter',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NEXT_PUBLIC_SITE_MODE: 'starter',
-      NEXT_PUBLIC_LINK: 'https://starter.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'editorial',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets
-  })
+  const starterCfg = skipCfConfig
+    ? makeSkippedCfg('starter')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'tangly-sites-starter',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NEXT_PUBLIC_SITE_MODE: 'starter',
+          NEXT_PUBLIC_LINK: 'https://starter.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'editorial',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets
+      })
 
   let starterSyncResult = null
   if (starterCfg.repo === 'tangly-sites' && !args['skip-starter-export']) {
@@ -1437,10 +1478,8 @@ async function runDeploy(args) {
 
   let deploymentsTriggered = {}
   if (triggerDeploy) {
-    deploymentsTriggered.blog = (await triggerCfDeployment(token, accountId, 'notionnext-org-blog'))?.id
-    deploymentsTriggered.seo = (await triggerCfDeployment(token, accountId, 'notionnext-seo-lesson'))?.id
-    if (triggerStarterCf) {
-      deploymentsTriggered.starter = (await triggerCfDeployment(token, accountId, 'tangly-sites-starter'))?.id
+    for (const key of triggerProjectKeys) {
+      deploymentsTriggered[key] = await triggerCfDeployment(token, accountId, CF_PROJECTS[key].name)
     }
   }
 

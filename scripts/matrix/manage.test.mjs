@@ -4,7 +4,8 @@ import {
   evaluateDeployGitGuard,
   evaluateDeployStatusSnapshot,
   isCommitShaMatched,
-  parseCliArgs
+  parseCliArgs,
+  triggerCfDeployment
 } from './manage.mjs'
 
 test('evaluateDeployGitGuard blocks dirty or unsynced worktrees when triggering CF builds', () => {
@@ -176,8 +177,38 @@ test('parseCliArgs parses deploy-status and sync-only deploy options correctly',
   assert.equal(statusArgs['expect-starter-sha'], 'f905df3f')
   assert.equal(statusArgs.logs, true)
 
-  const deployArgs = parseCliArgs(['deploy', '--authorized=yes', '--trigger-deploy=false'])
+  const deployArgs = parseCliArgs([
+    'deploy',
+    '--authorized=yes',
+    '--trigger-deploy=false',
+    '--skip-cf-config',
+    '--trigger-projects=seo'
+  ])
   assert.equal(deployArgs.mode, 'deploy')
   assert.equal(deployArgs.authorized, 'yes')
   assert.equal(deployArgs['trigger-deploy'], 'false')
+  assert.equal(deployArgs['skip-cf-config'], true)
+  assert.equal(deployArgs['trigger-projects'], 'seo')
+})
+
+test('triggerCfDeployment tolerates HTTP 304 idempotently while rethrowing real API errors', async () => {
+  const created = await triggerCfDeployment('tok', 'acc', 'notionnext-seo-lesson', async () => ({ id: 'dep-1' }))
+  assert.deepEqual(created, { id: 'dep-1', triggered: true, skipped304: false })
+
+  const skipped = await triggerCfDeployment('tok', 'acc', 'notionnext-org-blog', async () => {
+    const err = new Error('Cloudflare API POST failed: HTTP 304')
+    err.status = 304
+    throw err
+  })
+  assert.deepEqual(skipped, { id: null, triggered: false, skipped304: true })
+
+  await assert.rejects(
+    () =>
+      triggerCfDeployment('tok', 'acc', 'notionnext-seo-lesson', async () => {
+        const err = new Error('Cloudflare API POST failed: HTTP 500')
+        err.status = 500
+        throw err
+      }),
+    /HTTP 500/
+  )
 })
