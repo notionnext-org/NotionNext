@@ -29,7 +29,7 @@
 
 ## Tangly 双翼商业化矩阵（`blog` + `seo` + `starter` + Lemon Squeezy）(`scripts/matrix/manage.mjs`)
 
-- **唯一主入口**：`scripts/matrix/manage.mjs`（`yarn matrix:manage`，支持 `plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | cancel-queued | verify | verify-local-ui | rollback`）
+- **唯一主入口**：`scripts/matrix/manage.mjs`（`yarn matrix:manage`，支持 `plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | cancel-queued | verify | verify-local-ui | audit-main | rollback`）
 - **导出隔离后处理钩子**：`scripts/matrix/prepare-site-export.mjs`（挂载于 `yarn export` 末尾，依据 `NEXT_PUBLIC_SITE_MODE=blog|seo|starter` 自动生成隔离的 `out/robots.txt`、`out/llms.txt`、`out/sitemap.xml` 与纯 ASCII 301 `out/_redirects`）
 - **快捷包装入口**：
   - `node scripts/rebuild-seo-notion.js --authorized=yes`：幂等创建/复用 `Tangly SEO & GEO Lab · 12 讲实战手册` Notion 库、锁定 `Config` 表并写入 12 讲完整正文，回写 `SEO_NOTION_DB_ID` 至 `.env.copilot.local`
@@ -42,4 +42,5 @@
   - `node scripts/matrix/manage.mjs cancel-queued (--dry-run | --authorized=yes) [--keep-projects=notionnext-seo-lesson,tangly-sites-starter]`：只读扫描或受保护清理同账户内非保留项目的排队构建（`queued/active`）与活跃预览构建，绝不删除保留项目、已结束或正在构建中的生产部署，证据落盘 `results/matrix/cancel-queued-latest.json`
   - `node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]`：验证 6 项线上端到端断言（Starter 清零、5+ 条旧中文 URL 301、SSRF 拦截与 `<5s` 体检、MVP 沙盒 L0 `X-Cache: HIT`、Webhook 401/200 HMAC 验真+CRM 入账自动归档、`/orders/lookup` 找回与三站 `TanglyMatrixBar` + `?theme=` 封堵），并在 `--screenshots` 模式下采集桌面 `1280×820` 与移动端 `390×844` 截图至 `results/matrix/screenshots/`，含移动端顶栏 28px 单行防折行与页面密度门禁校验
   - `node scripts/matrix/manage.mjs verify-local-ui --seo-dir=.tmp-out-seo --starter-dir=.tmp-out-starter --authorized=yes`：本地静态产物挂载预览服务器并运行无头 Chromium 桌面/移动截图（输出至 `results/matrix/screenshots/local-preview/`）与视觉密度防呆检查，证据落盘 `results/matrix/verify-local-ui-latest.json`
+  - `node scripts/matrix/manage.mjs audit-main [--url=https://www.tangly1024.com] [--article-path=<slug>] [--wait-ms=7000] [--skip-cf]`：只读采集主站 `notionnext-home` Cloudflare Pages 公开环境配置、`ads.txt` 与无头 Chromium（桌面 `1280×820` + 移动 `390×844`）首页/文章页实况截图（输出至 `results/matrix/screenshots/main-audit/`），并量化样式膨胀与 Google AdSense / 万维广告占屏侵入度，证据脱敏落盘 `results/matrix/audit-main-latest.json`
 - **配套单元测试**：`node --test scripts/matrix/manage.test.mjs`（校验 Git 防呆拦截、`deploy-status` 状态判定与 CLI 参数解析）与 `node ./node_modules/jest/bin/jest.js __tests__/matrix/`（覆盖 `ssrf-audit-billing.test.js` 与 `ui-density.test.js` 静态密度门禁）

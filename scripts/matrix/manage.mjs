@@ -13,6 +13,7 @@
  *   node scripts/matrix/manage.mjs cancel-queued (--dry-run | --authorized=yes) [--keep-projects=notionnext-seo-lesson,tangly-sites-starter]
  *   node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]
  *   node scripts/matrix/manage.mjs verify-local-ui --seo-dir=.tmp-out-seo --starter-dir=.tmp-out-starter --authorized=yes
+ *   node scripts/matrix/manage.mjs audit-main [--url=https://www.tangly1024.com] [--article-path=<slug>] [--wait-ms=7000] [--skip-cf]
  *   node scripts/matrix/manage.mjs rollback --authorized=yes
  */
 
@@ -2531,6 +2532,920 @@ async function runCancelQueued(args) {
   }
 }
 
+const SENSITIVE_KEY_PATTERN = /SECRET|TOKEN|KEY|PASSWORD|PRIVATE|WEBHOOK|AUTH|COOKIE|SALT|CREDENTIAL/i
+const NOTION_AUDIT_EXACT_KEYS = new Set([
+  'THEME',
+  'APPEARANCE',
+  'APPEARANCE_DARK_TIME',
+  'GLOBAL_CSS',
+  'GLOBAL_JS',
+  'CUSTOM_EXTERNAL_JS',
+  'CUSTOM_EXTERNAL_CSS',
+  'CUSTOM_MENU',
+  'AOS_ANIMATION',
+  'CAN_COPY',
+  'IMG_SHADOW',
+  'ANIMATE_CSS_URL',
+  'POST_URL_PREFIX',
+  'LINK',
+  'TITLE',
+  'DESCRIPTION',
+  'NEXT_PUBLIC_THEME',
+  'TANGLY_MATRIX_BAR'
+])
+const NOTION_AUDIT_PREFIX_PATTERN = /^(ADSENSE_|AD_WWADS_|TANGLY_|STARTER_|OPC_|SIMPLE_)/
+
+export function sanitizePublicConfigMap(rawMap = {}, { mode = 'notion' } = {}) {
+  if (!rawMap || typeof rawMap !== 'object') return {}
+  const out = {}
+  for (const key of Object.keys(rawMap).sort()) {
+    const entry = rawMap[key]
+    if (mode === 'cf') {
+      const entryType = String(entry?.type || 'plain_text')
+      if (entryType === 'secret_text') {
+        out[key] = { type: 'secret_text', configured: true }
+        continue
+      }
+      const rawVal = entry?.value ?? entry ?? ''
+      if (SENSITIVE_KEY_PATTERN.test(key)) {
+        out[key] = { type: entryType, configured: Boolean(rawVal), value: '[REDACTED]' }
+        continue
+      }
+      out[key] = { type: entryType, value: String(rawVal).slice(0, 500) }
+      continue
+    }
+
+    if (SENSITIVE_KEY_PATTERN.test(key)) {
+      if (rawValStringNonEmpty(entry)) out[key] = '[REDACTED]'
+      continue
+    }
+    if (!NOTION_AUDIT_EXACT_KEYS.has(key) && !NOTION_AUDIT_PREFIX_PATTERN.test(key)) {
+      continue
+    }
+    if (entry === undefined || entry === null) continue
+    if (typeof entry === 'boolean' || typeof entry === 'number') {
+      out[key] = entry
+    } else if (Array.isArray(entry)) {
+      out[key] = entry.slice(0, 20).map(v => String(v).slice(0, 200))
+    } else if (typeof entry === 'object') {
+      out[key] = JSON.stringify(entry).slice(0, 400)
+    } else {
+      const str = String(entry)
+      if (str.trim() !== '') out[key] = str.slice(0, 400)
+    }
+  }
+  return out
+}
+
+function rawValStringNonEmpty(val) {
+  return val !== undefined && val !== null && String(val).trim() !== ''
+}
+
+function summarizePageAds(page) {
+  const ad = page?.adInventory || {}
+  const adScripts = Array.isArray(ad.adScripts) ? ad.adScripts : []
+  const adsenseIns = Array.isArray(ad.adsenseIns) ? ad.adsenseIns : []
+  const autoPlacedNodes = Array.isArray(ad.autoPlacedNodes) ? ad.autoPlacedNodes : []
+  const adIframes = Array.isArray(ad.adIframes) ? ad.adIframes : []
+  const wwadsNodes = Array.isArray(ad.wwadsNodes) ? ad.wwadsNodes : []
+
+  const anchorOrFixedAdCount =
+    typeof ad.fixedAdCount === 'number'
+      ? ad.fixedAdCount
+      : adsenseIns.filter(x => x?.isFixedOrSticky).length +
+        autoPlacedNodes.filter(x => x?.isFixedOrSticky).length +
+        adIframes.filter(x => x?.isFixedOrSticky).length +
+        wwadsNodes.filter(x => x?.isFixedOrSticky).length
+
+  const fallbackVisible =
+    adsenseIns.filter(x => x?.visible).length +
+    autoPlacedNodes.filter(x => x?.visible).length +
+    wwadsNodes.filter(x => x?.visible).length
+
+  const visibleAdCount = typeof ad.visibleAdCount === 'number' ? ad.visibleAdCount : fallbackVisible
+
+  return {
+    adScriptCount: adScripts.length,
+    adsenseScriptLoaded: adScripts.some(s => /adsbygoogle|googlesyndication|doubleclick/i.test(String(s))),
+    wwadsScriptLoaded: adScripts.some(s => /wwads/i.test(String(s))),
+    adsenseInsCount: adsenseIns.length,
+    autoPlacedCount: autoPlacedNodes.length,
+    aswiftIframeCount: adIframes.length,
+    wwadsCount: wwadsNodes.length,
+    anchorOrFixedAdCount,
+    visibleAdCount,
+    vignetteDetected: Boolean(ad.vignetteDetected || adsenseIns.some(x => x?.vignetteLoaded)),
+    totalAdAreaPx: Number(ad.totalAdAreaPx || 0),
+    adViewportRatioPct: Number(ad.adViewportRatioPct || 0),
+    adDocumentRatioPct: Number(ad.adDocumentRatioPct || 0)
+  }
+}
+
+export function evaluateMainSiteAudit({
+  cfConfig = {},
+  notionConfig = {},
+  homeDesktop = {},
+  homeMobile = {},
+  articleDesktop = {},
+  articleMobile = {},
+  adsTxt = ''
+} = {}) {
+  const cfEnv = cfConfig?.productionEnvVars || {}
+  const cfTheme = String(cfEnv?.NEXT_PUBLIC_THEME?.value || cfEnv?.NEXT_PUBLIC_THEME || '').trim()
+  const detectedTheme = String(
+    notionConfig?.THEME ||
+      cfTheme ||
+      (homeDesktop?.themeIdFromDom === 'theme-tangly' ? 'tangly' : homeDesktop?.themeIdFromDom || '')
+  ).trim()
+
+  const themeIdentity = {
+    expectedTheme: 'tangly',
+    detectedTheme: detectedTheme || 'unknown',
+    isTanglyTheme: detectedTheme === 'tangly' || homeDesktop?.themeIdFromDom === 'theme-tangly',
+    hasPosterDom: Boolean(homeDesktop?.hasPosterDom),
+    hasLegacyBentoCss: Boolean(homeDesktop?.hasLegacyBentoCss)
+  }
+
+  const homeDesktopAds = summarizePageAds(homeDesktop)
+  const homeMobileAds = summarizePageAds(homeMobile)
+  const articleDesktopAds = summarizePageAds(articleDesktop)
+  const articleMobileAds = summarizePageAds(articleMobile)
+
+  const cfAdsenseId = String(cfEnv?.NEXT_PUBLIC_ADSENSE_GOOGLE_ID?.value || cfEnv?.NEXT_PUBLIC_ADSENSE_GOOGLE_ID || '').trim()
+  const notionAdsenseId = String(notionConfig?.ADSENSE_GOOGLE_ID || '').trim()
+  const cfWwadsId = String(
+    cfEnv?.NEXT_PUBLIC_WWAD_ID?.value || cfEnv?.AD_WWADS_ID?.value || cfEnv?.NEXT_PUBLIC_WWAD_ID || ''
+  ).trim()
+  const notionWwadsId = String(notionConfig?.AD_WWADS_ID || '').trim()
+  const adsTxtText = String(adsTxt || '')
+  const adsTxtPubMatch = adsTxtText.match(/pub-\d+/i)
+
+  const pageSummaries = [homeDesktopAds, homeMobileAds, articleDesktopAds, articleMobileAds]
+  const adsenseScriptAny = pageSummaries.some(p => p.adsenseScriptLoaded || p.adsenseInsCount > 0 || p.autoPlacedCount > 0 || p.aswiftIframeCount > 0)
+  const wwadsScriptAny = pageSummaries.some(p => p.wwadsScriptLoaded || p.wwadsCount > 0)
+
+  const adsenseConfigured = Boolean(cfAdsenseId || notionAdsenseId || adsenseScriptAny || /google\.com/i.test(adsTxtText))
+  const wwadsConfigured = Boolean(cfWwadsId || notionWwadsId || wwadsScriptAny)
+
+  const homeAnyAnchorOrFixed = homeDesktopAds.anchorOrFixedAdCount > 0 || homeMobileAds.anchorOrFixedAdCount > 0
+  const anyVignette = pageSummaries.some(p => p.vignetteDetected)
+  const maxAutoPlaced = Math.max(...pageSummaries.map(p => p.autoPlacedCount), 0)
+  const maxViewportRatio = Math.max(...pageSummaries.map(p => p.adViewportRatioPct), 0)
+  const homeVisibleCount = Math.max(homeDesktopAds.visibleAdCount, homeMobileAds.visibleAdCount)
+  const articleVisibleCount = Math.max(articleDesktopAds.visibleAdCount, articleMobileAds.visibleAdCount)
+  const dualNetworkRendered =
+    pageSummaries.some(p => (p.adsenseScriptLoaded || p.adsenseInsCount > 0 || p.autoPlacedCount > 0) && (p.wwadsScriptLoaded || p.wwadsCount > 0)) ||
+    (adsenseConfigured && Boolean(cfAdsenseId || notionAdsenseId || adsenseScriptAny) && wwadsConfigured && wwadsScriptAny)
+
+  let intrusivenessLevel = 'none'
+  if (
+    homeAnyAnchorOrFixed ||
+    anyVignette ||
+    maxAutoPlaced >= 2 ||
+    dualNetworkRendered ||
+    maxViewportRatio >= 15
+  ) {
+    intrusivenessLevel = 'severe'
+  } else if (
+    homeVisibleCount > 0 ||
+    Math.max(homeDesktopAds.autoPlacedCount, homeMobileAds.autoPlacedCount) > 0 ||
+    articleVisibleCount >= 3 ||
+    Math.max(...pageSummaries.map(p => p.aswiftIframeCount), 0) >= 3
+  ) {
+    intrusivenessLevel = 'high'
+  } else if (
+    articleVisibleCount === 2 ||
+    Math.max(articleDesktopAds.autoPlacedCount, articleMobileAds.autoPlacedCount) >= 1
+  ) {
+    intrusivenessLevel = 'medium'
+  } else if (articleVisibleCount === 1 || adsenseScriptAny || wwadsScriptAny) {
+    intrusivenessLevel = 'low'
+  }
+
+  const adInventory = {
+    adsenseConfigured,
+    adsenseClientId: notionAdsenseId || cfAdsenseId || (adsTxtPubMatch ? `ca-${adsTxtPubMatch[0]}` : ''),
+    adsenseConfigSource: notionAdsenseId
+      ? 'notion_config'
+      : cfAdsenseId
+        ? 'cf_env'
+        : adsenseScriptAny
+          ? 'runtime_script'
+          : adsTxtPubMatch
+            ? 'ads_txt_only'
+            : 'none',
+    wwadsConfigured,
+    wwadsId: notionWwadsId || cfWwadsId || '',
+    dualNetworkRendered,
+    homeDesktopAds,
+    homeMobileAds,
+    articleDesktopAds,
+    articleMobileAds,
+    maxViewportRatioPct: maxViewportRatio,
+    intrusivenessLevel
+  }
+
+  const bloatSignals = []
+  const mobileNavMissing =
+    Boolean(homeMobile?.loaded) &&
+    Boolean(
+      homeMobile?.headerNav?.mobileNavMissing ||
+        ((homeMobile?.headerNav?.visibleNavLinkCount ?? 0) === 0 && !homeMobile?.headerNav?.hasHamburgerButton)
+    )
+  if (mobileNavMissing) {
+    bloatSignals.push({
+      id: 'mobile-nav-missing',
+      severity: 'high',
+      summary: '移动端 (<768px) 顶栏主导航链接被 hidden md:flex 隐藏且缺少汉堡菜单，移动访客无法从顶栏跳转板块。',
+      metric: {
+        visibleNavLinkCount: homeMobile?.headerNav?.visibleNavLinkCount ?? 0,
+        hasHamburgerButton: Boolean(homeMobile?.headerNav?.hasHamburgerButton)
+      }
+    })
+  }
+
+  const inlineChars = Number(homeDesktop?.inlineStyleTotalChars || 0)
+  if (inlineChars >= 30000 || homeDesktop?.hasLegacyBentoCss) {
+    bloatSignals.push({
+      id: 'inline-css-heavy',
+      severity: 'medium',
+      summary: homeDesktop?.hasLegacyBentoCss
+        ? '全局 <style jsx> 体积偏大且全站下发约 400 行已废弃旧版 Bento/跑马灯/时间线 CSS。'
+        : '首页内联 <style> 样式总体积超过 30KB 阈值。',
+      metric: {
+        inlineStyleTotalChars: inlineChars,
+        inlineStyleTagCount: Number(homeDesktop?.inlineStyleTagCount || 0),
+        hasLegacyBentoCss: Boolean(homeDesktop?.hasLegacyBentoCss)
+      }
+    })
+  }
+
+  const splitCharCount = Number(homeDesktop?.splitCharCount || 0)
+  if (splitCharCount >= 20) {
+    bloatSignals.push({
+      id: 'split-char-nodes',
+      severity: 'medium',
+      summary: `SplitReveal 将标题逐字拆分为 ${splitCharCount} 个双层 <span> 节点并挂载 will-change。`,
+      metric: { splitCharCount }
+    })
+  }
+
+  const canvasCount = Array.isArray(homeDesktop?.canvasList) ? homeDesktop.canvasList.length : 0
+  if ((canvasCount > 0 && homeDesktop?.hasCursorGlow) || homeDesktop?.hasAos) {
+    bloatSignals.push({
+      id: 'stacked-motion-layers',
+      severity: 'medium',
+      summary: '首页同时叠加全屏 Canvas 粒子球、永不休眠的 CursorGlow 光晕循环、GSAP ScrollTrigger 与/或 AOS 动效。',
+      metric: {
+        canvasCount,
+        hasCursorGlow: Boolean(homeDesktop?.hasCursorGlow),
+        hasNoiseOverlay: Boolean(homeDesktop?.hasNoiseOverlay),
+        hasAos: Boolean(homeDesktop?.hasAos)
+      }
+    })
+  }
+
+  const legacyConfigKeys = Object.keys(notionConfig || {}).filter(k => /^(STARTER_|OPC_|SIMPLE_)/.test(k))
+  const hasPurpleGlobalCss = String(notionConfig?.GLOBAL_CSS || '').includes('#433D8B')
+  const hasLightMetaConflict =
+    String(homeDesktop?.metaColorScheme || '').toLowerCase() === 'light' &&
+    Boolean(homeDesktop?.bodyBg) &&
+    !/255,\s*255,\s*255/.test(String(homeDesktop.bodyBg))
+  if (hasPurpleGlobalCss || hasLightMetaConflict || legacyConfigKeys.length > 0) {
+    bloatSignals.push({
+      id: 'config-style-conflict',
+      severity: 'medium',
+      summary: '存在跨主题历史配置残留（如 GLOBAL_CSS #433D8B / STARTER_*）或浅色 color-scheme meta 与暗色背景冲突。',
+      metric: {
+        hasPurpleGlobalCss,
+        hasLightMetaConflict,
+        legacyConfigKeysCount: legacyConfigKeys.length
+      }
+    })
+  }
+
+  if (intrusivenessLevel === 'severe' || intrusivenessLevel === 'high') {
+    bloatSignals.push({
+      id: 'ad-network-bloat',
+      severity: 'high',
+      summary: '暗色品牌旗舰主站加载了高侵入 Google Auto Ads / 悬浮或双广告网广告，视觉割裂并拉低专业信任度。',
+      metric: {
+        intrusivenessLevel,
+        dualNetworkRendered,
+        maxViewportRatioPct: maxViewportRatio,
+        homeAutoPlacedCount: Math.max(homeDesktopAds.autoPlacedCount, homeMobileAds.autoPlacedCount)
+      }
+    })
+  }
+
+  if (homeDesktop?.hasClientRssSection && homeDesktop?.rssSectionStatus && homeDesktop.rssSectionStatus !== 'rendered') {
+    bloatSignals.push({
+      id: 'client-rss-incomplete',
+      severity: 'low',
+      summary: '首页第 4 屏依赖浏览器端跨域拉取博客 RSS，当前采样未完成正文渲染。',
+      metric: { rssSectionStatus: homeDesktop.rssSectionStatus }
+    })
+  }
+
+  const ok = Boolean(homeDesktop?.loaded && homeMobile?.loaded)
+  return {
+    ok,
+    themeIdentity,
+    adInventory,
+    bloatSignals
+  }
+}
+
+function httpGetJsonLocal(targetUrl, timeoutMs = 4000) {
+  return new Promise((resolve, reject) => {
+    const req = http.get(targetUrl, { timeout: timeoutMs }, res => {
+      let body = ''
+      res.setEncoding('utf8')
+      res.on('data', chunk => {
+        body += chunk
+      })
+      res.on('end', () => {
+        if (res.statusCode && res.statusCode >= 400) {
+          reject(new Error(`HTTP ${res.statusCode} from ${targetUrl}`))
+          return
+        }
+        try {
+          resolve(JSON.parse(body))
+        } catch (err) {
+          reject(new Error(`Invalid JSON from ${targetUrl}: ${err.message}`))
+        }
+      })
+    })
+    req.on('error', reject)
+    req.on('timeout', () => {
+      req.destroy(new Error(`Timed out connecting ${targetUrl}`))
+    })
+  })
+}
+
+async function runAuditMain(args) {
+  const baseUrl = String(args.url || 'https://www.tangly1024.com').replace(/\/+$/, '')
+  const waitMs = Math.max(2000, Number(args['wait-ms'] || 7000))
+  const articlePathArg = String(args['article-path'] || '').trim()
+  const skipCf = Boolean(args['skip-cf'])
+
+  // 1. Cloudflare Pages (notionnext-home) read-only inspection
+  let cfConfig = { skipped: skipCf }
+  if (!skipCf) {
+    const token = readCloudflareAuthToken()
+    if (token) {
+      try {
+        const accountId = await resolveCfAccountId(token)
+        const proj = await cfApiRequest(token, `/accounts/${accountId}/pages/projects/notionnext-home`)
+        const prodCfg = proj?.deployment_configs?.production || {}
+        const canonical = proj?.canonical_deployment || {}
+        cfConfig = {
+          available: true,
+          accountId,
+          projectName: proj?.name || 'notionnext-home',
+          domains: Array.isArray(proj?.domains) ? proj.domains : [],
+          productionBranch: proj?.production_branch || '',
+          canonicalDeployment: {
+            id: canonical?.id || '',
+            url: canonical?.url || '',
+            createdOn: canonical?.created_on || '',
+            commitHash: canonical?.deployment_trigger?.metadata?.commit_hash || '',
+            commitMessage: String(canonical?.deployment_trigger?.metadata?.commit_message || '').split(/\r?\n/)[0],
+            branch: canonical?.deployment_trigger?.metadata?.branch || '',
+            stageStatus: canonical?.latest_stage?.status || ''
+          },
+          productionEnvVars: sanitizePublicConfigMap(prodCfg?.env_vars || {}, { mode: 'cf' })
+        }
+      } catch (err) {
+        cfConfig = { available: false, error: err.message }
+      }
+    } else {
+      cfConfig = { available: false, error: 'Missing Cloudflare auth token' }
+    }
+  }
+
+  // 2. Fetch ads.txt
+  let adsTxt = ''
+  let adsTxtStatus = 0
+  try {
+    const res = await fetch(`${baseUrl}/ads.txt`)
+    adsTxtStatus = res.status
+    if (res.ok) {
+      adsTxt = (await res.text()).slice(0, 2000)
+    }
+  } catch (err) {
+    adsTxt = `[fetch error: ${err.message}]`
+  }
+
+  // 3. Headless Chromium inspection & screenshot capture
+  const chromeExe = findChromiumBinary()
+  if (!chromeExe) {
+    throw new Error('Chromium binary not found in %LOCALAPPDATA%\\ms-playwright')
+  }
+
+  const shotDir = path.join(RESULTS_DIR, 'screenshots', 'main-audit')
+  const shotRelDir = path.relative(ROOT_DIR, shotDir).replace(/\\/g, '/')
+  fs.mkdirSync(shotDir, { recursive: true })
+  const userDataDir = path.join(RESULTS_DIR, `.tmp-chrome-audit-${Date.now()}`)
+  fs.mkdirSync(userDataDir, { recursive: true })
+  const debugPort = 9410 + (Date.now() % 40)
+
+  const chromeArgs = [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userDataDir}`,
+    'about:blank'
+  ]
+  const activeProxy = process.env.HTTPS_PROXY || process.env.HTTP_PROXY || ''
+  if (/^https?:\/\//i.test(activeProxy)) {
+    chromeArgs.push(`--proxy-server=${activeProxy}`, '--proxy-bypass-list=127.0.0.1;localhost')
+  }
+
+  const proc = spawn(chromeExe, chromeArgs, { stdio: 'ignore' })
+
+  const INSPECT_PAGE_JS = `
+    function roundRect(r) {
+      if (!r) return { x: 0, y: 0, width: 0, height: 0 };
+      return {
+        x: Math.round(r.left),
+        y: Math.round(r.top),
+        width: Math.round(r.width),
+        height: Math.round(r.height)
+      };
+    }
+    function isElVisible(el) {
+      if (!el) return false;
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 1 && r.height > 1;
+    }
+    function isElFixedOrSticky(el) {
+      let cur = el;
+      let hops = 0;
+      while (cur && cur.nodeType === 1 && hops < 6) {
+        const pos = getComputedStyle(cur).position;
+        if (pos === 'fixed' || pos === 'sticky') return true;
+        cur = cur.parentElement;
+        hops += 1;
+      }
+      return false;
+    }
+    function measureMainAuditPage() {
+      const htmlEl = document.documentElement;
+      const bodyEl = document.body;
+      const bodyStyle = bodyEl ? getComputedStyle(bodyEl) : null;
+      const rootThemeEl = document.querySelector('#theme-tangly') || document.querySelector('[id^="theme-"]');
+      const inlineStyles = Array.from(document.querySelectorAll('style'));
+      const inlineStyleTotalChars = inlineStyles.reduce((acc, s) => acc + (s.textContent || '').length, 0);
+      const inlineStyleJoined = inlineStyles.map(s => s.textContent || '').join('\\n');
+      const stylesheetLinks = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(l => l.getAttribute('href') || '').filter(Boolean);
+      const h1 = document.querySelector('h1');
+      const h1Style = h1 ? getComputedStyle(h1) : null;
+      const h1Rect = h1 ? h1.getBoundingClientRect() : null;
+
+      const fixedStickyElements = [];
+      for (const el of Array.from(document.querySelectorAll('*'))) {
+        if (fixedStickyElements.length >= 25) break;
+        const st = getComputedStyle(el);
+        if (st.position === 'fixed' || st.position === 'sticky') {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 || r.height > 0) {
+            fixedStickyElements.push({
+              tag: el.tagName.toLowerCase(),
+              id: el.id || '',
+              className: String(el.className || '').slice(0, 100),
+              position: st.position,
+              zIndex: st.zIndex,
+              rect: roundRect(r)
+            });
+          }
+        }
+      }
+
+      const headerEl = document.querySelector('#theme-tangly header') || document.querySelector('header');
+      const headerRect = headerEl ? headerEl.getBoundingClientRect() : null;
+      const navLinks = headerEl ? Array.from(headerEl.querySelectorAll('nav a')) : [];
+      const visibleNavLinks = navLinks
+        .filter(isElVisible)
+        .map(a => a.innerText.replace(/\\s+/g, ' ').trim())
+        .filter(Boolean);
+      const hamburgerCandidate = headerEl
+        ? Array.from(headerEl.querySelectorAll('button')).find(btn => {
+            if (!isElVisible(btn)) return false;
+            const aria = (btn.getAttribute('aria-label') || '') + ' ' + (btn.className || '');
+            return /menu|nav|菜单|导航|drawer/i.test(aria) || btn.hasAttribute('aria-expanded');
+          })
+        : null;
+
+      const adScripts = Array.from(document.querySelectorAll('script[src]'))
+        .map(s => s.getAttribute('src') || '')
+        .filter(src => /adsbygoogle|googlesyndication|doubleclick|wwads|adservice|adtrafficquality/i.test(src))
+        .map(src => src.slice(0, 240));
+
+      const adsenseIns = Array.from(document.querySelectorAll('ins.adsbygoogle')).map(el => ({
+        adStatus: el.getAttribute('data-ad-status') || '',
+        adFormat: el.getAttribute('data-ad-format') || '',
+        adSlot: el.getAttribute('data-ad-slot') || '',
+        adClient: el.getAttribute('data-ad-client') || '',
+        anchorStatus: el.getAttribute('data-anchor-status') || '',
+        vignetteLoaded: el.getAttribute('data-vignette-loaded') === 'true',
+        className: String(el.className || '').slice(0, 120),
+        rect: roundRect(el.getBoundingClientRect()),
+        visible: isElVisible(el),
+        isFixedOrSticky: isElFixedOrSticky(el),
+        bgColor: getComputedStyle(el).backgroundColor
+      }));
+
+      const autoPlacedNodes = Array.from(document.querySelectorAll('.google-auto-placed')).map(el => ({
+        tag: el.tagName.toLowerCase(),
+        rect: roundRect(el.getBoundingClientRect()),
+        visible: isElVisible(el),
+        isFixedOrSticky: isElFixedOrSticky(el),
+        childIframeCount: el.querySelectorAll('iframe').length
+      }));
+
+      const adIframes = Array.from(
+        document.querySelectorAll('iframe[id^="aswift_"], iframe[id^="google_ads_"], iframe[src*="googleads"], iframe[src*="doubleclick"], iframe[name^="aswift_"]')
+      ).map(el => {
+        const r = el.getBoundingClientRect();
+        return {
+          id: el.id || '',
+          name: (el.name || '').slice(0, 60),
+          rect: roundRect(r),
+          visible: isElVisible(el),
+          isFixedOrSticky: isElFixedOrSticky(el),
+          areaPx: Math.round(Math.max(0, r.width) * Math.max(0, r.height))
+        };
+      });
+
+      const wwadsNodes = Array.from(document.querySelectorAll('.wwads-cn, [class*="wwads"], [id*="wwads"]')).map(el => ({
+        tag: el.tagName.toLowerCase(),
+        className: String(el.className || '').slice(0, 100),
+        rect: roundRect(el.getBoundingClientRect()),
+        visible: isElVisible(el),
+        isFixedOrSticky: isElFixedOrSticky(el),
+        textLen: (el.innerText || '').trim().length
+      }));
+
+      // Deduplicated outer bounding box calculation for visible ads
+      const candidateAdEls = Array.from(
+        document.querySelectorAll('.google-auto-placed, ins.adsbygoogle, iframe[id^="aswift_"], iframe[id^="google_ads_"], .wwads-cn')
+      ).filter(isElVisible);
+      const outerAdEls = candidateAdEls.filter(el => !candidateAdEls.some(other => other !== el && other.contains(el)));
+      let totalAdAreaPx = 0;
+      let fixedAdCount = 0;
+      for (const el of outerAdEls) {
+        const r = el.getBoundingClientRect();
+        totalAdAreaPx += Math.round(Math.max(0, r.width) * Math.max(0, r.height));
+        if (isElFixedOrSticky(el)) fixedAdCount += 1;
+      }
+
+      const viewportArea = Math.max(1, window.innerWidth * window.innerHeight);
+      const docArea = Math.max(viewportArea, htmlEl.scrollWidth * htmlEl.scrollHeight);
+      const adViewportRatioPct = Number(((totalAdAreaPx / viewportArea) * 100).toFixed(2));
+      const adDocumentRatioPct = Number(((totalAdAreaPx / docArea) * 100).toFixed(2));
+      const vignetteDetected =
+        adsenseIns.some(x => x.vignetteLoaded) ||
+        Boolean(document.querySelector('[id*="google_vignette"], .google-vignette-overlay'));
+
+      const writingEl = document.querySelector('#writing');
+      let rssSectionStatus = 'none';
+      if (writingEl) {
+        const externalBlogLinks = writingEl.querySelectorAll('a[href*="blog.tangly1024.com/article/"], a[href*="/article/"]').length;
+        const skeletonCount = writingEl.querySelectorAll('.animate-pulse, [class*="skeleton"]').length;
+        if (externalBlogLinks > 0) rssSectionStatus = 'rendered';
+        else if (skeletonCount > 0) rssSectionStatus = 'skeleton';
+        else rssSectionStatus = 'empty';
+      }
+
+      const articleLinks = Array.from(document.querySelectorAll('a[href]'))
+        .map(a => a.getAttribute('href') || '')
+        .filter(h => /^(\\/article\\/|https:\\/\\/www\\.tangly1024\\.com\\/article\\/)/.test(h));
+      let discoveredArticlePath = '';
+      if (articleLinks.length > 0) {
+        try {
+          const u = new URL(articleLinks[0], location.origin);
+          if (u.origin === location.origin) discoveredArticlePath = u.pathname;
+        } catch {}
+      }
+
+      const nextNotionConfig = (window.__NEXT_DATA__ && window.__NEXT_DATA__.props && window.__NEXT_DATA__.props.pageProps && window.__NEXT_DATA__.props.pageProps.NOTION_CONFIG) || {};
+
+      return {
+        loaded: Boolean(bodyEl && (bodyEl.innerText || '').trim().length > 20),
+        url: location.href,
+        title: document.title,
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        scrollWidth: htmlEl.scrollWidth,
+        scrollHeight: htmlEl.scrollHeight,
+        overflowX: htmlEl.scrollWidth > window.innerWidth + 2,
+        bodyBg: bodyStyle ? bodyStyle.backgroundColor : '',
+        bodyColor: bodyStyle ? bodyStyle.color : '',
+        metaThemeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') || '',
+        metaColorScheme: document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') || '',
+        themeIdFromDom: rootThemeEl ? rootThemeEl.id : '',
+        hasPosterDom: Boolean(document.querySelector('.tangly-poster, .tangly-p-hero')),
+        hasLegacyBentoCss: inlineStyleJoined.includes('.tangly-bento-card') || inlineStyleJoined.includes('.tangly-marquee-band'),
+        totalDomNodes: document.querySelectorAll('*').length,
+        inlineStyleTagCount: inlineStyles.length,
+        inlineStyleTotalChars,
+        stylesheetLinks,
+        splitCharCount: document.querySelectorAll('.tangly-char').length,
+        canvasList: Array.from(document.querySelectorAll('canvas')).map(c => ({
+          className: String(c.className || ''),
+          width: c.width,
+          height: c.height
+        })),
+        hasCursorGlow: Boolean(document.querySelector('.tangly-cursor-glow')),
+        hasNoiseOverlay: Boolean(document.querySelector('.tangly-poster-noise')),
+        hasMatrixBar: Boolean(document.querySelector('[data-testid="tangly-matrix-bar"]')),
+        hasAos: Boolean(document.querySelector('[data-aos]')),
+        hasClientRssSection: Boolean(writingEl),
+        rssSectionStatus,
+        h1Info: h1
+          ? {
+              text: h1.innerText.replace(/\\s+/g, ' ').trim().slice(0, 120),
+              fontSize: h1Style?.fontSize || '',
+              lineHeight: h1Style?.lineHeight || '',
+              fontFamily: (h1Style?.fontFamily || '').slice(0, 120),
+              height: Math.round(h1Rect?.height || 0)
+            }
+          : null,
+        fixedStickyElements,
+        headerNav: {
+          height: headerRect ? Math.round(headerRect.height) : 0,
+          position: headerEl ? getComputedStyle(headerEl).position : '',
+          totalNavLinks: navLinks.length,
+          visibleNavLinks,
+          visibleNavLinkCount: visibleNavLinks.length,
+          hasHamburgerButton: Boolean(hamburgerCandidate),
+          mobileNavMissing: window.innerWidth < 768 && visibleNavLinks.length === 0 && !hamburgerCandidate
+        },
+        adInventory: {
+          adScripts,
+          adsenseIns,
+          autoPlacedNodes,
+          adIframes,
+          wwadsNodes,
+          visibleAdCount: outerAdEls.length,
+          fixedAdCount,
+          totalAdAreaPx,
+          adViewportRatioPct,
+          adDocumentRatioPct,
+          vignetteDetected
+        },
+        discoveredArticlePath,
+        nextNotionConfigSubset: nextNotionConfig
+      };
+    }
+  `
+
+  let homeDesktop = {}
+  let homeMobile = {}
+  let articleDesktop = {}
+  let articleMobile = {}
+  let notionConfigSubset = {}
+  let resolvedArticlePath = articlePathArg || '/article/ai-game-development-playable-prototype'
+  const thirdPartyHosts = {}
+  const runtimeExceptions = []
+  const screenshots = {}
+
+  try {
+    let wsUrl = ''
+    for (let i = 0; i < 30; i++) {
+      try {
+        const list = await httpGetJsonLocal(`http://127.0.0.1:${debugPort}/json/list`)
+        const page = Array.isArray(list) ? list.find(t => t.type === 'page') : null
+        if (page?.webSocketDebuggerUrl) {
+          wsUrl = page.webSocketDebuggerUrl
+          break
+        }
+      } catch {}
+      await new Promise(r => setTimeout(r, 250))
+    }
+    if (!wsUrl) throw new Error('Timed out waiting for Chromium CDP endpoint')
+
+    const ws = new WebSocket(wsUrl)
+    await new Promise((res, rej) => {
+      ws.addEventListener('open', res, { once: true })
+      ws.addEventListener('error', rej, { once: true })
+    })
+
+    let seq = 1
+    const pending = new Map()
+    const baseOriginHost = new URL(baseUrl).host
+    const requestHostById = new Map()
+
+    ws.addEventListener('message', evt => {
+      const msg = JSON.parse(evt.data.toString())
+      if (msg.id && pending.has(msg.id)) {
+        const { resolve, reject } = pending.get(msg.id)
+        pending.delete(msg.id)
+        if (msg.error) reject(new Error(msg.error.message))
+        else resolve(msg.result)
+        return
+      }
+      if (msg.method === 'Runtime.exceptionThrown') {
+        runtimeExceptions.push(msg.params?.exceptionDetails?.text || 'exceptionThrown')
+      } else if (msg.method === 'Network.requestWillBeSent') {
+        const rawUrl = msg.params?.request?.url || ''
+        if (!/^https?:/i.test(rawUrl)) return
+        try {
+          const u = new URL(rawUrl)
+          if (u.host === baseOriginHost) return
+          requestHostById.set(msg.params.requestId, u.host)
+          if (!thirdPartyHosts[u.host]) {
+            thirdPartyHosts[u.host] = { count: 0, failedCount: 0, sampleUrls: [] }
+          }
+          thirdPartyHosts[u.host].count += 1
+          if (thirdPartyHosts[u.host].sampleUrls.length < 3) {
+            thirdPartyHosts[u.host].sampleUrls.push(rawUrl.slice(0, 160))
+          }
+        } catch {}
+      } else if (msg.method === 'Network.loadingFailed') {
+        const host = requestHostById.get(msg.params?.requestId)
+        if (host && thirdPartyHosts[host]) {
+          thirdPartyHosts[host].failedCount += 1
+        }
+      }
+    })
+
+    const send = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const id = seq++
+        pending.set(id, { resolve, reject })
+        ws.send(JSON.stringify({ id, method, params }))
+      })
+    const evalJs = async expr => {
+      const r = await send('Runtime.evaluate', {
+        expression: `(async()=>{${expr}})()`,
+        awaitPromise: true,
+        returnByValue: true
+      })
+      return r?.result?.value
+    }
+    const saveShot = async filename => {
+      const shot = await send('Page.captureScreenshot', { format: 'png' })
+      const outPath = path.join(shotDir, filename)
+      fs.writeFileSync(outPath, Buffer.from(shot.data, 'base64'))
+      return `${shotRelDir}/${filename}`
+    }
+
+    await send('Page.enable')
+    await send('Runtime.enable')
+    await send('Network.enable')
+
+    const DESKTOP_UA =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    const MOBILE_UA =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+
+    const waitHalf1 = Math.floor(waitMs / 2)
+    const waitHalf2 = Math.max(1500, waitMs - waitHalf1)
+
+    // 1) Home Desktop (1280x820)
+    await send('Emulation.setUserAgentOverride', { userAgent: DESKTOP_UA })
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 820, deviceScaleFactor: 1, mobile: false })
+    await send('Page.navigate', { url: `${baseUrl}/` })
+    await new Promise(r => setTimeout(r, waitHalf1))
+    await evalJs(`
+      window.scrollTo(0, 260);
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 640, clientY: 410, bubbles: true }));
+    `)
+    await new Promise(r => setTimeout(r, 350))
+    await evalJs(`window.scrollTo(0, 0);`)
+    await new Promise(r => setTimeout(r, waitHalf2))
+
+    const rawHomeDesktop = await evalJs(`${INSPECT_PAGE_JS} return measureMainAuditPage();`)
+    if (rawHomeDesktop?.nextNotionConfigSubset) {
+      notionConfigSubset = sanitizePublicConfigMap(rawHomeDesktop.nextNotionConfigSubset, { mode: 'notion' })
+    }
+    if (!articlePathArg && rawHomeDesktop?.discoveredArticlePath) {
+      resolvedArticlePath = rawHomeDesktop.discoveredArticlePath
+    }
+    const { nextNotionConfigSubset: _ignored1, ...homeDesktopRest } = rawHomeDesktop || {}
+    homeDesktop = homeDesktopRest
+
+    screenshots.homeDesktopTop = await saveShot('home-desktop-top.png')
+    await evalJs(`const el = document.querySelector('#questions'); if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' });`)
+    await new Promise(r => setTimeout(r, 500))
+    screenshots.homeDesktopQuestions = await saveShot('home-desktop-questions.png')
+    await evalJs(`const el = document.querySelector('#lab'); if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' });`)
+    await new Promise(r => setTimeout(r, 500))
+    screenshots.homeDesktopLab = await saveShot('home-desktop-lab.png')
+    await evalJs(`const el = document.querySelector('#writing'); if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' }); else window.scrollTo(0, document.body.scrollHeight);`)
+    await new Promise(r => setTimeout(r, 500))
+    screenshots.homeDesktopBottom = await saveShot('home-desktop-bottom.png')
+
+    // 2) Home Mobile (390x844)
+    await send('Emulation.setUserAgentOverride', { userAgent: MOBILE_UA })
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+    await send('Page.navigate', { url: `${baseUrl}/` })
+    await new Promise(r => setTimeout(r, waitMs))
+    const rawHomeMobile = await evalJs(`${INSPECT_PAGE_JS} return measureMainAuditPage();`)
+    const { nextNotionConfigSubset: _ignored2, ...homeMobileRest } = rawHomeMobile || {}
+    homeMobile = homeMobileRest
+    screenshots.homeMobileTop = await saveShot('home-mobile-top.png')
+    await evalJs(`window.scrollTo(0, 900);`)
+    await new Promise(r => setTimeout(r, 500))
+    screenshots.homeMobileMid = await saveShot('home-mobile-mid.png')
+
+    // 3) Article Desktop (1280x820)
+    const normalizedArticlePath = resolvedArticlePath.startsWith('/') ? resolvedArticlePath : `/${resolvedArticlePath}`
+    const articleUrl = `${baseUrl}${normalizedArticlePath}`
+    await send('Emulation.setUserAgentOverride', { userAgent: DESKTOP_UA })
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 820, deviceScaleFactor: 1, mobile: false })
+    await send('Page.navigate', { url: articleUrl })
+    await new Promise(r => setTimeout(r, waitMs))
+    const rawArticleDesktop = await evalJs(`${INSPECT_PAGE_JS} return measureMainAuditPage();`)
+    const { nextNotionConfigSubset: _ignored3, ...articleDesktopRest } = rawArticleDesktop || {}
+    articleDesktop = articleDesktopRest
+    screenshots.articleDesktopTop = await saveShot('article-desktop-top.png')
+    await evalJs(`window.scrollTo(0, 950);`)
+    await new Promise(r => setTimeout(r, 500))
+    screenshots.articleDesktopMid = await saveShot('article-desktop-mid.png')
+
+    // 4) Article Mobile (390x844)
+    await send('Emulation.setUserAgentOverride', { userAgent: MOBILE_UA })
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+    await send('Page.navigate', { url: articleUrl })
+    await new Promise(r => setTimeout(r, waitMs))
+    const rawArticleMobile = await evalJs(`${INSPECT_PAGE_JS} return measureMainAuditPage();`)
+    const { nextNotionConfigSubset: _ignored4, ...articleMobileRest } = rawArticleMobile || {}
+    articleMobile = articleMobileRest
+    screenshots.articleMobileTop = await saveShot('article-mobile-top.png')
+
+    ws.close()
+  } finally {
+    try {
+      proc.kill()
+    } catch {}
+    setTimeout(() => {
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+      } catch {}
+    }, 800)
+  }
+
+  const diagnosis = evaluateMainSiteAudit({
+    cfConfig,
+    notionConfig: notionConfigSubset,
+    homeDesktop,
+    homeMobile,
+    articleDesktop,
+    articleMobile,
+    adsTxt
+  })
+
+  const report = {
+    ok: diagnosis.ok,
+    mode: 'audit-main',
+    auditedAt: new Date().toISOString(),
+    baseUrl,
+    resolvedArticlePath,
+    waitMs,
+    cfConfig,
+    adsTxtStatus,
+    adsTxtPreview: adsTxt,
+    notionConfigSubset,
+    pages: {
+      homeDesktop,
+      homeMobile,
+      articleDesktop,
+      articleMobile
+    },
+    thirdPartyHosts,
+    runtimeExceptions: runtimeExceptions.slice(0, 30),
+    screenshots,
+    diagnosis
+  }
+
+  const ev = writeEvidence('audit-main-latest.json', report)
+  const consoleSummary = {
+    ok: report.ok,
+    mode: 'audit-main',
+    evidenceFile: ev,
+    baseUrl,
+    resolvedArticlePath,
+    cfAvailable: Boolean(cfConfig?.available),
+    cfDomains: cfConfig?.domains || [],
+    cfAdEnv: {
+      NEXT_PUBLIC_THEME: cfConfig?.productionEnvVars?.NEXT_PUBLIC_THEME || null,
+      NEXT_PUBLIC_ADSENSE_GOOGLE_ID: cfConfig?.productionEnvVars?.NEXT_PUBLIC_ADSENSE_GOOGLE_ID || null,
+      NEXT_PUBLIC_WWAD_ID: cfConfig?.productionEnvVars?.NEXT_PUBLIC_WWAD_ID || null,
+      AD_WWADS_ID: cfConfig?.productionEnvVars?.AD_WWADS_ID || null
+    },
+    diagnosis,
+    screenshots
+  }
+  console.log(JSON.stringify(consoleSummary, null, 2))
+  if (!report.ok) process.exitCode = 1
+}
+
 async function runRollback(args) {
   requireAuthorization(args, 'rollback')
   const token = readCloudflareAuthToken()
@@ -2588,10 +3503,12 @@ export async function main() {
       return runVerify(args)
     case 'verify-local-ui':
       return runVerifyLocalUi(args)
+    case 'audit-main':
+      return runAuditMain(args)
     case 'rollback':
       return runRollback(args)
     default:
-      throw new Error(`Unknown command "${args.mode}". Supported: plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | cancel-queued | verify | verify-local-ui | rollback`)
+      throw new Error(`Unknown command "${args.mode}". Supported: plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | cancel-queued | verify | verify-local-ui | audit-main | rollback`)
   }
 }
 
