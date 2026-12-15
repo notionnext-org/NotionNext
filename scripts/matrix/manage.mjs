@@ -8,14 +8,18 @@
  *   node scripts/matrix/manage.mjs clean-starter --authorized=yes
  *   node scripts/matrix/manage.mjs package-product01 --authorized=yes [--upload-kv=yes]
  *   node scripts/matrix/manage.mjs setup-webhook --authorized=yes
- *   node scripts/matrix/manage.mjs deploy --authorized=yes [--skip-build]
+ *   node scripts/matrix/manage.mjs deploy --authorized=yes [--skip-build] [--trigger-deploy=false] [--allow-unsynced-deploy=yes]
+ *   node scripts/matrix/manage.mjs deploy-status [--projects=blog,seo,starter] [--expect-seo-sha=<sha>] [--expect-starter-sha=<sha>] [--logs]
  *   node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]
+ *   node scripts/matrix/manage.mjs verify-local-ui --seo-dir=.tmp-out-seo --starter-dir=.tmp-out-starter --authorized=yes
  *   node scripts/matrix/manage.mjs rollback --authorized=yes
  */
 
 import fs from 'node:fs'
+import http from 'node:http'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 import { bootstrapNodeRuntime, parseDotEnv } from '../../lib/copilot/node/proxy.js'
 import { ensureNodeStorageBridge } from '../../lib/copilot/node/localBridge.js'
@@ -128,6 +132,7 @@ function upsertEnvFile(updates) {
 function redactSecrets(val) {
   if (typeof val === 'string') {
     return val
+      .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
       .replace(/(AIzaSy[0-9A-Za-z_-]{15,})/g, '[REDACTED_GEMINI_KEY]')
       .replace(/(secret_[0-9A-Za-z]{20,}|ntn_[0-9A-Za-z]{20,})/g, '[REDACTED_NOTION_TOKEN]')
       .replace(/(lsq_[0-9A-Za-z_-]{15,})/g, '[REDACTED_LS_KEY]')
@@ -1154,8 +1159,159 @@ function syncStarterPrebuiltToTanglySites(wtDir) {
   }
 }
 
+function runGitCapture(repoDir, gitArgs) {
+  return spawnSync('git', ['-C', repoDir, ...gitArgs], { encoding: 'utf8' })
+}
+
+export function collectRepoGitState(repoDir, { fetchOriginMain = false } = {}) {
+  const absDir = path.resolve(String(repoDir || ''))
+  if (!absDir || !fs.existsSync(absDir)) {
+    return {
+      exists: false,
+      repoDir: absDir,
+      dirtyFiles: [],
+      headSha: '',
+      originMainSha: '',
+      headTreeSha: '',
+      originMainTreeSha: '',
+      fetchOk: false,
+      fetchError: 'directory missing'
+    }
+  }
+
+  let fetchOk = !fetchOriginMain
+  let fetchError = ''
+  if (fetchOriginMain) {
+    const rFetch = runGitCapture(absDir, ['fetch', 'origin', 'main', '--quiet'])
+    fetchOk = rFetch.status === 0
+    if (!fetchOk) {
+      fetchError = String(rFetch.stderr || rFetch.stdout || 'git fetch origin main failed').trim()
+    }
+  }
+
+  const rStatus = runGitCapture(absDir, ['status', '--porcelain'])
+  const dirtyFiles =
+    rStatus.status === 0
+      ? String(rStatus.stdout || '')
+          .split(/\r?\n/)
+          .filter(line => line.trim().length > 0)
+      : []
+
+  const readRev = ref => {
+    const r = runGitCapture(absDir, ['rev-parse', ref])
+    return r.status === 0 ? String(r.stdout || '').trim() : ''
+  }
+
+  return {
+    exists: true,
+    repoDir: absDir,
+    dirtyFiles,
+    headSha: readRev('HEAD'),
+    originMainSha: readRev('origin/main'),
+    headTreeSha: readRev('HEAD^{tree}'),
+    originMainTreeSha: readRev('origin/main^{tree}'),
+    fetchOk,
+    ...(fetchError ? { fetchError } : {})
+  }
+}
+
+function isRepoSyncedWithOriginMain(repo) {
+  if (!repo || repo.exists === false || !repo.headSha || !repo.originMainSha) return false
+  if (repo.headSha === repo.originMainSha) return true
+  return Boolean(repo.headTreeSha && repo.originMainTreeSha && repo.headTreeSha === repo.originMainTreeSha)
+}
+
+function validateRepoSyncForDeploy(repo, repoLabel, errors) {
+  if (!repo || repo.exists === false) {
+    errors.push(`${repoLabel} 工作目录不存在，无法核验 origin/main 同步状态`)
+    return
+  }
+  if (Array.isArray(repo.dirtyFiles) && repo.dirtyFiles.length > 0) {
+    errors.push(
+      `本地 ${repoLabel} 工作树存在 ${repo.dirtyFiles.length} 项未提交改动（${repo.dirtyFiles.slice(0, 3).join(', ')}），禁止直接触发绑定 origin/main 的 Cloudflare Pages 构建`
+    )
+  }
+  if (!isRepoSyncedWithOriginMain(repo)) {
+    const headShort = (repo.headSha || 'none').slice(0, 8)
+    const mainShort = (repo.originMainSha || 'none').slice(0, 8)
+    errors.push(
+      `本地 ${repoLabel} HEAD (${headShort}) 与 origin/main (${mainShort}) 存在差异，请先提交、建 PR 并合入 main，或传 --trigger-deploy=false 仅做配置/预构建同步`
+    )
+  }
+}
+
+export function evaluateDeployGitGuard({
+  rootRepo,
+  starterRepo = null,
+  triggerDeploy = true,
+  triggerStarterCf = false,
+  skipGitGuard = false
+} = {}) {
+  if (!triggerDeploy && !triggerStarterCf) {
+    return {
+      allowed: true,
+      enforced: false,
+      bypassed: false,
+      mode: 'sync-only',
+      errors: [],
+      warnings: []
+    }
+  }
+
+  const errors = []
+  if (triggerDeploy) {
+    validateRepoSyncForDeploy(rootRepo, 'NotionNext', errors)
+  }
+  if (triggerStarterCf && starterRepo) {
+    validateRepoSyncForDeploy(starterRepo, 'tangly-sites', errors)
+  }
+
+  if (errors.length > 0 && skipGitGuard) {
+    return {
+      allowed: true,
+      enforced: true,
+      bypassed: true,
+      mode: 'bypassed',
+      errors: [],
+      warnings: errors
+    }
+  }
+
+  return {
+    allowed: errors.length === 0,
+    enforced: true,
+    bypassed: false,
+    mode: 'strict',
+    errors,
+    warnings: []
+  }
+}
+
 async function runDeploy(args) {
   requireAuthorization(args, 'deploy')
+  const triggerDeploy = args['trigger-deploy'] !== 'false'
+  const triggerStarterCf = args['trigger-starter-cf'] === 'yes'
+  const skipGitGuard = args['allow-unsynced-deploy'] === 'yes'
+  const wtDir = path.resolve(String(args['tangly-sites-dir'] || DEFAULT_WT_STARTER_DIR))
+
+  const rootRepoState = collectRepoGitState(ROOT_DIR, { fetchOriginMain: triggerDeploy && !skipGitGuard })
+  const starterRepoState = triggerStarterCf
+    ? collectRepoGitState(wtDir, { fetchOriginMain: !skipGitGuard })
+    : null
+  const gitGuard = evaluateDeployGitGuard({
+    rootRepo: rootRepoState,
+    starterRepo: starterRepoState,
+    triggerDeploy,
+    triggerStarterCf,
+    skipGitGuard
+  })
+  if (!gitGuard.allowed) {
+    throw new Error(`[git-guard] ${gitGuard.errors.join(' | ')}`)
+  }
+  if (gitGuard.warnings.length > 0) {
+    console.warn(`[git-guard:warning] ${gitGuard.warnings.join(' | ')}`)
+  }
+
   const token = readCloudflareAuthToken()
   if (!token) throw new Error('Missing Cloudflare auth token')
   const accountId = await resolveCfAccountId(token)
@@ -1276,15 +1432,14 @@ async function runDeploy(args) {
     } else {
       console.log('[matrix:deploy] Reusing verified local starter out/ build')
     }
-    const wtDir = path.resolve(String(args['tangly-sites-dir'] || DEFAULT_WT_STARTER_DIR))
     starterSyncResult = syncStarterPrebuiltToTanglySites(wtDir)
   }
 
   let deploymentsTriggered = {}
-  if (args['trigger-deploy'] !== 'false') {
+  if (triggerDeploy) {
     deploymentsTriggered.blog = (await triggerCfDeployment(token, accountId, 'notionnext-org-blog'))?.id
     deploymentsTriggered.seo = (await triggerCfDeployment(token, accountId, 'notionnext-seo-lesson'))?.id
-    if (args['trigger-starter-cf'] === 'yes') {
+    if (triggerStarterCf) {
       deploymentsTriggered.starter = (await triggerCfDeployment(token, accountId, 'tangly-sites-starter'))?.id
     }
   }
@@ -1294,6 +1449,12 @@ async function runDeploy(args) {
     mode: 'deploy',
     accountId,
     kvId,
+    gitGuard: {
+      ...gitGuard,
+      rootHead: rootRepoState.headSha.slice(0, 8),
+      rootOriginMain: rootRepoState.originMainSha.slice(0, 8),
+      rootDirtyCount: rootRepoState.dirtyFiles.length
+    },
     projects: { blog: blogCfg, seo: seoCfg, starter: starterCfg },
     starterSyncMode,
     starterSyncResult,
@@ -1315,12 +1476,14 @@ function findChromiumBinary() {
   return ''
 }
 
-async function captureMatrixScreenshots(urls = []) {
+async function captureMatrixScreenshots(urls = [], options = {}) {
   const chromeExe = findChromiumBinary()
   if (!chromeExe) {
     return { pass: false, skipped: true, reason: 'Chromium not found in ms-playwright' }
   }
-  const shotDir = path.join(RESULTS_DIR, 'screenshots')
+  const shotDir = path.resolve(options.shotDir || path.join(RESULTS_DIR, 'screenshots'))
+  const shotRelDir = path.relative(ROOT_DIR, shotDir).replace(/\\/g, '/')
+  const enforceDensity = options.enforceDensity !== false
   fs.mkdirSync(shotDir, { recursive: true })
   const userDataDir = path.join(RESULTS_DIR, `.tmp-chrome-${Date.now()}`)
   fs.mkdirSync(userDataDir, { recursive: true })
@@ -1330,6 +1493,83 @@ async function captureMatrixScreenshots(urls = []) {
     ['--headless=new', '--disable-gpu', '--no-sandbox', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${userDataDir}`, 'about:blank'],
     { stdio: 'ignore' }
   )
+
+  const DENSITY_HELPER_JS = `
+    function measureH1Metrics() {
+      const h1 = document.querySelector('h1');
+      if (!h1) return { lines: 0, minLineChars: 0, lastLineChars: 0 };
+      const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
+      const charRects = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        const text = node.textContent || '';
+        for (let i = 0; i < text.length; i++) {
+          if (!/\\S/.test(text[i])) continue;
+          const range = document.createRange();
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const rect = range.getClientRects()[0];
+          if (rect && rect.width > 0 && rect.height > 0) {
+            charRects.push(rect);
+          }
+        }
+      }
+      if (charRects.length === 0) return { lines: 0, minLineChars: 0, lastLineChars: 0 };
+      const lines = [];
+      for (const rect of charRects) {
+        const existing = lines.find(l => Math.abs(l.top - rect.top) <= 6);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          lines.push({ top: rect.top, count: 1 });
+        }
+      }
+      const counts = lines.map(l => l.count);
+      return {
+        lines: lines.length,
+        minLineChars: Math.min(...counts),
+        lastLineChars: counts[counts.length - 1] || 0
+      };
+    }
+    function measureDensity(siteKey, isMobile) {
+      const h1Metrics = measureH1Metrics();
+      const visibleInputs = Array.from(document.querySelectorAll('input[type="text"]')).filter(el => el.offsetParent !== null);
+      const truncatedInputs = visibleInputs
+        .filter(el => el.value && el.scrollWidth > el.clientWidth + 2)
+        .map(el => ({ placeholder: el.placeholder, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+      const coreButtons = Array.from(
+        document.querySelectorAll('[data-testid="seo-audit-submit"], [data-testid="mvp-sandbox-submit"], [data-testid="starter-shelf-card"] button')
+      ).filter(el => el.offsetParent !== null);
+      const longButtons = coreButtons
+        .map(el => el.innerText.replace(/\\s+/g, ' ').trim())
+        .filter(txt => txt.length > 18);
+
+      const extra = {};
+      if (siteKey === 'seo-home') {
+        const visibleCards = Array.from(document.querySelectorAll('[data-testid="seo-playbook-card"]')).filter(el => el.offsetParent !== null);
+        const cardLengths = visibleCards.map(el => el.innerText.replace(/\\s+/g, ' ').trim().length);
+        extra.visibleCardCount = visibleCards.length;
+        extra.maxCardChars = cardLengths.length ? Math.max(...cardLengths) : 0;
+        extra.totalPlaybookLinks = document.querySelectorAll('a[href*="/playbook/"]').length;
+      } else if (siteKey === 'starter-home') {
+        const shelfCards = Array.from(document.querySelectorAll('[data-testid="starter-shelf-card"]'));
+        const shelfLengths = shelfCards.map(el => el.innerText.replace(/\\s+/g, ' ').trim().length);
+        const presets = Array.from(document.querySelectorAll('[data-testid^="preset-"]')).filter(el => el.offsetParent !== null);
+        const tops = presets.map(el => el.getBoundingClientRect().top);
+        extra.shelfCardCount = shelfCards.length;
+        extra.maxShelfChars = shelfLengths.length ? Math.max(...shelfLengths) : 0;
+        extra.presetTopSpan = tops.length ? Math.round(Math.max(...tops) - Math.min(...tops)) : 0;
+      } else if (siteKey === 'seo-playbook') {
+        const widget = document.querySelector('[data-testid="micro-audit-widget"]');
+        const bg = widget ? getComputedStyle(widget).backgroundColor : '';
+        const m = bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/i);
+        const rgb = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [255, 255, 255];
+        extra.widgetBg = bg;
+        extra.widgetIsDark = rgb[0] < 60 && rgb[1] < 60 && rgb[2] < 60;
+      }
+      return { h1Metrics, truncatedInputs, longButtons, isMobile, ...extra };
+    }
+  `
 
   const results = []
   try {
@@ -1384,21 +1624,38 @@ async function captureMatrixScreenshots(urls = []) {
       await send('Page.navigate', { url: target.url })
       await new Promise(r => setTimeout(r, 1800))
       const desktopInspect = await evalJs(`
+        ${DENSITY_HELPER_JS}
         const bar = document.querySelector('[data-testid="tangly-matrix-bar"]');
         return {
           title: document.title,
           hasMatrixBar: Boolean(bar),
           barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
-          overflowDesktop: document.documentElement.scrollWidth > window.innerWidth + 2
+          overflowDesktop: document.documentElement.scrollWidth > window.innerWidth + 2,
+          density: measureDensity(${JSON.stringify(target.key)}, false)
         };
       `)
       const desktopShot = await send('Page.captureScreenshot', { format: 'png' })
       const dPath = path.join(shotDir, `${target.key}-desktop.png`)
       fs.writeFileSync(dPath, Buffer.from(desktopShot.data, 'base64'))
 
+      let lowerDesktopScreenshot = ''
+      if (target.lowerSelector) {
+        await evalJs(`
+          const el = document.querySelector(${JSON.stringify(target.lowerSelector)});
+          if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' });
+        `)
+        await new Promise(r => setTimeout(r, 350))
+        const lowerShot = await send('Page.captureScreenshot', { format: 'png' })
+        const lPath = path.join(shotDir, `${target.key}-lower-desktop.png`)
+        fs.writeFileSync(lPath, Buffer.from(lowerShot.data, 'base64'))
+        lowerDesktopScreenshot = `${shotRelDir}/${target.key}-lower-desktop.png`
+        await evalJs(`window.scrollTo(0, 0);`)
+      }
+
       await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
       await new Promise(r => setTimeout(r, 700))
       const mobileInspect = await evalJs(`
+        ${DENSITY_HELPER_JS}
         const bar = document.querySelector('[data-testid="tangly-matrix-bar"]');
         const barRect = bar ? bar.getBoundingClientRect() : null;
         const links = bar ? Array.from(bar.querySelectorAll('nav a')) : [];
@@ -1413,20 +1670,58 @@ async function captureMatrixScreenshots(urls = []) {
         return {
           overflowMobile: document.documentElement.scrollWidth > window.innerWidth + 2,
           mobileBarHeight: barRect ? Math.round(barRect.height) : 0,
-          mobileNavSingleLine
+          mobileNavSingleLine,
+          density: measureDensity(${JSON.stringify(target.key)}, true)
         };
       `)
       const mobileShot = await send('Page.captureScreenshot', { format: 'png' })
       const mPath = path.join(shotDir, `${target.key}-mobile.png`)
       fs.writeFileSync(mPath, Buffer.from(mobileShot.data, 'base64'))
 
+      let densityPass = true
+      if (enforceDensity && ['seo-home', 'seo-playbook', 'starter-home'].includes(target.key)) {
+        const dDens = desktopInspect?.density || {}
+        const mDens = mobileInspect?.density || {}
+        const maxH1Lines = target.key === 'seo-playbook' ? 3 : 2
+        const commonOk =
+          (dDens.truncatedInputs || []).length === 0 &&
+          (mDens.truncatedInputs || []).length === 0 &&
+          (dDens.longButtons || []).length === 0 &&
+          (mDens.longButtons || []).length === 0 &&
+          dDens.h1Metrics?.lines >= 1 &&
+          dDens.h1Metrics?.lines <= maxH1Lines &&
+          mDens.h1Metrics?.lines >= 1 &&
+          mDens.h1Metrics?.lines <= maxH1Lines &&
+          dDens.h1Metrics?.lastLineChars >= 2 &&
+          mDens.h1Metrics?.lastLineChars >= 2
+
+        let siteOk = true
+        if (target.key === 'seo-home') {
+          siteOk =
+            dDens.visibleCardCount >= 1 &&
+            dDens.visibleCardCount <= 4 &&
+            dDens.maxCardChars <= 90 &&
+            dDens.totalPlaybookLinks >= 12
+        } else if (target.key === 'starter-home') {
+          siteOk =
+            dDens.shelfCardCount === 3 &&
+            dDens.maxShelfChars <= 150 &&
+            dDens.presetTopSpan <= 4
+        } else if (target.key === 'seo-playbook') {
+          siteOk = dDens.widgetIsDark === true && mDens.widgetIsDark === true
+        }
+        densityPass = commonOk && siteOk
+      }
+
       results.push({
         key: target.key,
         url: target.url,
         desktop: desktopInspect,
         mobile: mobileInspect,
-        desktopScreenshot: `results/matrix/screenshots/${target.key}-desktop.png`,
-        mobileScreenshot: `results/matrix/screenshots/${target.key}-mobile.png`
+        densityPass,
+        desktopScreenshot: `${shotRelDir}/${target.key}-desktop.png`,
+        ...(lowerDesktopScreenshot ? { lowerDesktopScreenshot } : {}),
+        mobileScreenshot: `${shotRelDir}/${target.key}-mobile.png`
       })
     }
     ws.close()
@@ -1438,14 +1733,19 @@ async function captureMatrixScreenshots(urls = []) {
           !r.desktop?.overflowDesktop &&
           !r.mobile?.overflowMobile &&
           r.mobile?.mobileBarHeight === 28 &&
-          r.mobile?.mobileNavSingleLine === true
+          r.mobile?.mobileNavSingleLine === true &&
+          r.densityPass === true
       ) && logs.length === 0
     return { pass, results, exceptionCount: logs.length }
   } finally {
     try {
       proc.kill()
     } catch {}
-    setTimeout(() => fs.rmSync(userDataDir, { recursive: true, force: true }), 800)
+    setTimeout(() => {
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+      } catch {}
+    }, 800)
   }
 }
 
@@ -1725,9 +2025,9 @@ async function runVerify(args) {
   if (args.screenshots) {
     uiScreenshots = await captureMatrixScreenshots([
       { key: 'blog-home', url: `${blogBase}/` },
-      { key: 'seo-home', url: `${seoBase}/` },
+      { key: 'seo-home', url: `${seoBase}/`, lowerSelector: '#playbook' },
       { key: 'seo-playbook', url: `${seoBase}/playbook/llms-txt-and-machine-readable-authority` },
-      { key: 'starter-home', url: `${starterBase}/` }
+      { key: 'starter-home', url: `${starterBase}/`, lowerSelector: '#shelf' }
     ])
   }
 
@@ -1743,6 +2043,274 @@ async function runVerify(args) {
   const ev = writeEvidence('verify-live-latest.json', report)
   console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
   if (!report.ok) process.exitCode = 1
+}
+
+const STATIC_MIME_MAP = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8'
+}
+
+async function startStaticExportServer(rootDir) {
+  const absRoot = path.resolve(rootDir)
+  const server = http.createServer((req, res) => {
+    const rawPath = String(req.url || '/').split('?')[0]
+    let decoded = '/'
+    try {
+      decoded = decodeURIComponent(rawPath)
+    } catch {
+      res.writeHead(400)
+      res.end('Bad request')
+      return
+    }
+    const cleanRel = path.posix.normalize(decoded).replace(/^\/+/, '')
+    const candidates = []
+    if (!cleanRel) {
+      candidates.push(path.join(absRoot, 'index.html'))
+    } else {
+      candidates.push(path.join(absRoot, cleanRel))
+      if (!path.extname(cleanRel)) {
+        candidates.push(path.join(absRoot, `${cleanRel}.html`))
+        candidates.push(path.join(absRoot, cleanRel, 'index.html'))
+      }
+    }
+    let chosen = ''
+    for (const cand of candidates) {
+      const resolved = path.resolve(cand)
+      if (!resolved.startsWith(absRoot)) continue
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        chosen = resolved
+        break
+      }
+    }
+    if (!chosen) {
+      const notFoundPage = path.join(absRoot, '404.html')
+      res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(fs.existsSync(notFoundPage) ? fs.readFileSync(notFoundPage) : 'Not Found')
+      return
+    }
+    const ext = path.extname(chosen).toLowerCase()
+    res.writeHead(200, { 'content-type': STATIC_MIME_MAP[ext] || 'application/octet-stream' })
+    fs.createReadStream(chosen).pipe(res)
+  })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const addr = server.address()
+  return { server, baseUrl: `http://127.0.0.1:${addr.port}` }
+}
+
+async function runVerifyLocalUi(args) {
+  requireAuthorization(args, 'verify-local-ui')
+  const hasSeoArg = Boolean(args['seo-dir'])
+  const hasStarterArg = Boolean(args['starter-dir'])
+  const checkSeo = hasSeoArg || !hasStarterArg
+  const checkStarter = hasStarterArg || !hasSeoArg
+
+  const seoDir = checkSeo ? path.resolve(String(args['seo-dir'] || '.tmp-out-seo')) : ''
+  const starterDir = checkStarter ? path.resolve(String(args['starter-dir'] || '.tmp-out-starter')) : ''
+  if (checkSeo && !fs.existsSync(path.join(seoDir, 'index.html'))) {
+    throw new Error(`Missing index.html in --seo-dir: ${seoDir}`)
+  }
+  if (checkStarter && !fs.existsSync(path.join(starterDir, 'index.html'))) {
+    throw new Error(`Missing index.html in --starter-dir: ${starterDir}`)
+  }
+
+  let seoExportOk = true
+  if (checkSeo) {
+    const seoHtml = fs.readFileSync(path.join(seoDir, 'index.html'), 'utf8')
+    const seoSitemap = fs.existsSync(path.join(seoDir, 'sitemap.xml'))
+      ? fs.readFileSync(path.join(seoDir, 'sitemap.xml'), 'utf8')
+      : ''
+    const playbookSamplePath = path.join(seoDir, 'playbook', 'llms-txt-and-machine-readable-authority.html')
+    const playbookAltPath = path.join(seoDir, 'playbook', 'llms-txt-and-machine-readable-authority', 'index.html')
+    const playbookHtml = fs.existsSync(playbookSamplePath)
+      ? fs.readFileSync(playbookSamplePath, 'utf8')
+      : fs.existsSync(playbookAltPath)
+        ? fs.readFileSync(playbookAltPath, 'utf8')
+        : ''
+    seoExportOk =
+      seoHtml.includes('Tangly SEO') &&
+      (seoSitemap.match(/\/playbook\//g) || []).length >= 12 &&
+      fs.existsSync(path.join(seoDir, 'llms.txt')) &&
+      playbookHtml.includes('llms.txt') &&
+      !playbookHtml.includes('上一篇')
+  }
+
+  let starterExportOk = true
+  if (checkStarter) {
+    const starterHtml = fs.readFileSync(path.join(starterDir, 'index.html'), 'utf8')
+    starterExportOk =
+      starterHtml.includes('Tangly Launchpad') &&
+      !/LP-001|LP-020|LP-100/.test(starterHtml) &&
+      fs.existsSync(path.join(starterDir, 'llms.txt'))
+  }
+
+  const seoServer = checkSeo ? await startStaticExportServer(seoDir) : null
+  const starterServer = checkStarter ? await startStaticExportServer(starterDir) : null
+  const targets = []
+  if (seoServer) {
+    targets.push(
+      { key: 'seo-home', url: `${seoServer.baseUrl}/`, lowerSelector: '#playbook' },
+      { key: 'seo-playbook', url: `${seoServer.baseUrl}/playbook/llms-txt-and-machine-readable-authority` }
+    )
+  }
+  if (starterServer) {
+    targets.push({ key: 'starter-home', url: `${starterServer.baseUrl}/`, lowerSelector: '#shelf' })
+  }
+
+  let uiScreenshots
+  try {
+    uiScreenshots = await captureMatrixScreenshots(targets, {
+      shotDir: path.join(RESULTS_DIR, 'screenshots', 'local-preview'),
+      enforceDensity: true
+    })
+  } finally {
+    if (seoServer) {
+      seoServer.server.closeAllConnections?.()
+      await new Promise(r => seoServer.server.close(r))
+    }
+    if (starterServer) {
+      starterServer.server.closeAllConnections?.()
+      await new Promise(r => starterServer.server.close(r))
+    }
+  }
+
+  const report = {
+    ok: seoExportOk && starterExportOk && Boolean(uiScreenshots?.pass),
+    mode: 'verify-local-ui',
+    verifiedAt: new Date().toISOString(),
+    scope: { seo: checkSeo, starter: checkStarter },
+    exportChecks: {
+      ...(checkSeo ? { seoExportOk } : {}),
+      ...(checkStarter ? { starterExportOk } : {})
+    },
+    uiScreenshots
+  }
+  const ev = writeEvidence('verify-local-ui-latest.json', report)
+  console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
+  if (!report.ok) process.exitCode = 1
+}
+
+export function isCommitShaMatched(commitHash, expectedSha) {
+  const expected = String(expectedSha || '').trim().toLowerCase()
+  if (!expected) return true
+  const actual = String(commitHash || '').trim().toLowerCase()
+  if (!actual) return false
+  return actual.startsWith(expected)
+}
+
+export function evaluateDeployStatusSnapshot(entries) {
+  const list = Array.isArray(entries) ? entries : []
+  const allReady = list.length > 0 && list.every(e => Boolean(e?.ready))
+  const anyFailed = list.some(e => Boolean(e?.failed))
+  const pendingProjects = list.filter(e => !e?.ready && !e?.failed).map(e => e.projectKey || e.projectName)
+  const failedProjects = list.filter(e => Boolean(e?.failed)).map(e => e.projectKey || e.projectName)
+  const exitCode = allReady ? 0 : anyFailed ? 1 : 2
+  return {
+    allReady,
+    anyFailed,
+    pendingProjects,
+    failedProjects,
+    exitCode,
+    projects: list
+  }
+}
+
+async function runDeployStatus(args) {
+  const rawProjects = String(args.projects || 'blog,seo,starter')
+  const projectKeys = rawProjects
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean)
+  if (projectKeys.length === 0) {
+    throw new Error('Missing valid --projects list (supported: blog, seo, starter)')
+  }
+  for (const key of projectKeys) {
+    if (!CF_PROJECTS[key]) {
+      throw new Error(`Unknown project key "${key}" in --projects (supported: ${Object.keys(CF_PROJECTS).join(', ')})`)
+    }
+  }
+
+  const token = readCloudflareAuthToken()
+  if (!token) throw new Error('Missing Cloudflare auth token')
+  const accountId = await resolveCfAccountId(token)
+
+  const entries = await Promise.all(
+    projectKeys.map(async key => {
+      const proj = CF_PROJECTS[key]
+      const list = await cfApiRequest(
+        token,
+        `/accounts/${accountId}/pages/projects/${encodeURIComponent(proj.name)}/deployments?per_page=5`
+      )
+      const dep = (Array.isArray(list) ? list : []).find(d => d?.environment === 'production') || list?.[0]
+      const deploymentId = dep?.id || ''
+      const commitHash = String(dep?.deployment_trigger?.metadata?.commit_hash || '')
+      const stageName = String(dep?.latest_stage?.name || '')
+      const stageStatus = String(dep?.latest_stage?.status || '')
+      const expectedSha = String(args[`expect-${key}-sha`] || '').trim()
+      const shaMatched = isCommitShaMatched(commitHash, expectedSha)
+      const failed = stageStatus === 'failure' || stageStatus === 'canceled'
+      const ready = stageStatus === 'success' && shaMatched
+
+      let tailLogs
+      if ((args.logs || failed) && deploymentId) {
+        const logRes = await cfApiRequest(
+          token,
+          `/accounts/${accountId}/pages/projects/${encodeURIComponent(proj.name)}/deployments/${encodeURIComponent(deploymentId)}/history/logs`
+        ).catch(() => null)
+        const logData = Array.isArray(logRes?.data) ? logRes.data : []
+        tailLogs = logData
+          .map(item => String(item?.line || '').trimEnd())
+          .filter(Boolean)
+          .slice(-30)
+          .map(line => redactSecrets(line))
+      }
+
+      return {
+        projectKey: key,
+        projectName: proj.name,
+        siteUrl: proj.url,
+        deploymentId,
+        deployUrl: dep?.url || '',
+        createdOn: dep?.created_on || '',
+        branch: dep?.deployment_trigger?.metadata?.branch || '',
+        commitHash,
+        commitShort: commitHash ? commitHash.slice(0, 8) : '',
+        commitMessage: String(dep?.deployment_trigger?.metadata?.commit_message || '').split(/\r?\n/)[0],
+        stageName,
+        stageStatus,
+        expectedSha,
+        shaMatched,
+        ready,
+        failed,
+        ...(tailLogs ? { tailLogs } : {})
+      }
+    })
+  )
+
+  const summary = evaluateDeployStatusSnapshot(entries)
+  const report = {
+    ok: summary.allReady,
+    mode: 'deploy-status',
+    checkedAt: new Date().toISOString(),
+    accountId,
+    ...summary
+  }
+  const ev = writeEvidence('deploy-status-latest.json', report)
+  console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
+  process.exitCode = summary.exitCode
 }
 
 async function runRollback(args) {
@@ -1794,16 +2362,22 @@ export async function main() {
       return runSetupWebhook(args)
     case 'deploy':
       return runDeploy(args)
+    case 'deploy-status':
+      return runDeployStatus(args)
     case 'verify':
       return runVerify(args)
+    case 'verify-local-ui':
+      return runVerifyLocalUi(args)
     case 'rollback':
       return runRollback(args)
     default:
-      throw new Error(`Unknown command "${args.mode}". Supported: plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | verify | rollback`)
+      throw new Error(`Unknown command "${args.mode}". Supported: plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | verify | verify-local-ui | rollback`)
   }
 }
 
-main().catch(err => {
-  console.error('[matrix:manage]', err.message)
-  process.exit(1)
-})
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(err => {
+    console.error('[matrix:manage]', err.message)
+    process.exit(1)
+  })
+}

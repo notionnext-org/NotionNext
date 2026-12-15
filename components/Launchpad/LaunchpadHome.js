@@ -10,11 +10,12 @@ import {
 } from '@/components/TanglyCopilot'
 import { PRESET_IDEAS } from '@/lib/launchpad/mvpArchitect'
 import { PRODUCT_SKUS } from '@/lib/lemonsqueezy/catalog'
+import BlueprintRenderer from '@/components/Launchpad/BlueprintRenderer'
 
 function LaunchpadWorkspace() {
   const [skill, setSkill] = useState('')
   const [audience, setAudience] = useState('')
-  const [budget, setBudget] = useState('每天 2 小时 / 启动预算 $50 以内')
+  const [budget, setBudget] = useState('每天 2h / $50')
   const [presetId, setPresetId] = useState('')
 
   const [streaming, setStreaming] = useState(false)
@@ -157,27 +158,27 @@ function LaunchpadWorkspace() {
       {/* 首屏：3 分钟一人公司 MVP 商业闭环推演沙盒 */}
       <section
         id='sandbox'
-        className='relative overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_top,rgba(245,158,11,0.12),transparent_55%)] py-14 sm:py-20'>
+        className='relative overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_top,rgba(245,158,11,0.12),transparent_55%)] py-16 sm:py-24'>
         <div className='mx-auto max-w-5xl px-4 sm:px-6'>
           <div className='text-center'>
             <div className='inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-amber-300'>
               <span className='h-1.5 w-1.5 rounded-full bg-amber-400' />
-              <span>TANGLY LAUNCHPAD · 一人公司商业工场</span>
+              <span>Tangly Launchpad</span>
             </div>
             <h1 className='mt-5 text-3xl font-extrabold tracking-tight text-white sm:text-5xl'>
-              砍掉 100 个空想草稿，用{' '}
-              <span className='bg-gradient-to-r from-amber-300 to-emerald-400 bg-clip-text text-transparent'>
-                3 分钟推演出第一笔美金闭环
+              3 分钟推演你的
+              <span className='block bg-gradient-to-r from-amber-300 to-emerald-400 bg-clip-text text-transparent sm:inline'>
+                第一笔美金闭环
               </span>
             </h1>
-            <p className='mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400 sm:text-base'>
-              不卖焦虑鸡汤，不展示静态样例文档。把你的技能和受众丢进沙盒，AI 商业架构师直接帮你证伪排雷、画出 48 小时收款图纸并定好全球三级定价。
+            <p className='mx-auto mt-4 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base'>
+              输入技能与受众，AI 帮你排雷、画收款路径与定价。
             </p>
           </div>
 
-          <div className='mx-auto mt-8 max-w-4xl rounded-3xl border border-white/15 bg-[#10131c]/95 p-5 shadow-2xl sm:p-7'>
+          <div className='mx-auto mt-9 max-w-4xl rounded-3xl border border-white/15 bg-[#10131c]/95 p-5 shadow-2xl sm:p-7'>
             <div className='mb-4 flex flex-wrap items-center gap-2'>
-              <span className='text-xs font-semibold text-zinc-400'>预设商业样板（L0 缓存秒出）：</span>
+              <span className='text-xs font-semibold text-zinc-400'>快速试玩：</span>
               {PRESET_IDEAS.map(p => (
                 <button
                   key={p.id}
@@ -203,7 +204,7 @@ function LaunchpadWorkspace() {
               className='grid gap-3 sm:grid-cols-12'>
               <div className='sm:col-span-5'>
                 <label className='mb-1 block text-[11px] font-medium text-zinc-400'>
-                  ① 你的核心技能或产品想法
+                  技能或想法
                 </label>
                 <input
                   type='text'
@@ -212,13 +213,13 @@ function LaunchpadWorkspace() {
                     setPresetId('')
                     setSkill(e.target.value)
                   }}
-                  placeholder='例如：全栈开发 + AI 自动剪辑脚本'
+                  placeholder='如：全栈开发 + AI 剪辑脚本'
                   className='w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-amber-400'
                 />
               </div>
               <div className='sm:col-span-4'>
                 <label className='mb-1 block text-[11px] font-medium text-zinc-400'>
-                  ② 目标受众是谁
+                  目标受众
                 </label>
                 <input
                   type='text'
@@ -227,13 +228,13 @@ function LaunchpadWorkspace() {
                     setPresetId('')
                     setAudience(e.target.value)
                   }}
-                  placeholder='例如：海外 YouTuber / 独立卖家'
+                  placeholder='如：独立开发者 / 出海卖家'
                   className='w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-amber-400'
                 />
               </div>
               <div className='sm:col-span-3'>
                 <label className='mb-1 block text-[11px] font-medium text-zinc-400'>
-                  ③ 日均时间 / 启动预算
+                  时间与预算
                 </label>
                 <input
                   type='text'
@@ -242,22 +243,22 @@ function LaunchpadWorkspace() {
                     setPresetId('')
                     setBudget(e.target.value)
                   }}
-                  placeholder='每天2h / $50'
+                  placeholder='每天 2h / $50'
                   className='w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-amber-400'
                 />
               </div>
 
               <div className='mt-2 flex flex-wrap items-center justify-between gap-3 sm:col-span-12'>
                 <div className='text-[11px] text-zinc-500'>
-                  匿名访客每日 3 次免费定制推演 · 预设胶囊走 L0 缓存免单秒出
-                  {remaining !== null && ` · 今日剩余 ${String(remaining)} 次`}
+                  免费定制 3 次/日 · 预设样板不限次
+                  {remaining !== null && ` · 今日余 ${String(remaining)} 次`}
                 </div>
                 <button
                   type='submit'
                   disabled={streaming}
                   data-testid='mvp-sandbox-submit'
                   className='rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 px-6 py-2.5 text-sm font-bold text-zinc-950 transition hover:brightness-110 disabled:opacity-60'>
-                  {streaming ? '正在推演闭环图纸...' : '⚡ 生成 48h 商业闭环图纸'}
+                  {streaming ? '推演中...' : '⚡ 生成闭环图纸'}
                 </button>
               </div>
             </form>
@@ -271,33 +272,31 @@ function LaunchpadWorkspace() {
             {(statusText || outputMd) && (
               <div
                 data-testid='mvp-sandbox-output'
-                className='mt-6 rounded-2xl border border-white/10 bg-black/50 p-5'>
+                className='mt-6 rounded-2xl border border-white/10 bg-black/40 p-5'>
                 <div className='mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 text-xs'>
                   <span className='font-semibold text-amber-300'>
-                    {statusText || '📐 四步结构化商业推演图纸'}
+                    {statusText || '📐 四步商业推演图纸'}
                   </span>
-                  {cacheHeader && (
+                  {cacheHeader === 'HIT' && (
                     <span className='rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] text-zinc-300'>
-                      X-Cache: {cacheHeader}
+                      秒级命中
                     </span>
                   )}
                 </div>
-                <pre className='whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200'>
-                  {outputMd}
-                </pre>
+                <BlueprintRenderer markdown={outputMd} />
                 <div className='mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs'>
                   <span className='text-zinc-400'>
-                    担心产品做出来没自然流量？→{' '}
+                    担心没自然流量？→{' '}
                     <a
                       href='https://seo.tangly1024.com'
                       className='font-semibold text-emerald-400 underline'>
-                      去 SEO &amp; GEO Lab 学 12 讲并免费体检
+                      去 SEO &amp; GEO Lab 免费体检
                     </a>
                   </span>
                   <a
                     href='#shelf'
                     className='rounded-lg bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-300 hover:bg-emerald-500/30'>
-                    立即选购下方商业套件 ↓
+                    看下方商业基建 ↓
                   </a>
                 </div>
               </div>
@@ -306,112 +305,132 @@ function LaunchpadWorkspace() {
         </div>
       </section>
 
-      {/* 下半屏：严选 3 款高确定性数字商品货架 (Bento Grid) */}
-      <section id='shelf' className='mx-auto max-w-6xl px-4 py-16 sm:px-6'>
+      {/* 下半屏：严选 3 款数字商品货架 (Bento Grid) */}
+      <section id='shelf' className='mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24'>
         <div className='mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end'>
           <div>
             <div className='font-mono text-xs font-bold text-emerald-400'>
-              CURATED SHELF · 严选 3 款高确定性商业货架
+              CURATED SHELF
             </div>
             <h2 className='mt-2 text-2xl font-extrabold text-white sm:text-3xl'>
-              即买即用的数字基建：支付后 Webhook 秒级发码交付
+              严选 3 款商业基建
             </h2>
+            <p className='mt-1.5 text-sm text-zinc-400'>
+              即买即用，支付后自动交付凭证与源码。
+            </p>
           </div>
           <a
             href='/orders/lookup'
             className='inline-flex shrink-0 items-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-zinc-200 hover:border-emerald-400/50'>
-            📦 已买过？凭邮箱自助提取凭证/源码 →
+            📦 找回已购订单 →
           </a>
         </div>
 
         {purchasedToast && (
           <div className='mb-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 p-4 text-sm text-emerald-200'>
-            ✅ 订单 #{purchasedToast.orderId || '已受理'} 支付成功！正在完成 Webhook 自动发货，您可前往{' '}
+            ✅ 订单 #{purchasedToast.orderId || '已受理'} 支付成功！可前往{' '}
             <a href='/orders/lookup' className='font-bold underline'>
               /orders/lookup
             </a>{' '}
-            立即提取源码套件或报告凭证。
+            提取源码套件或报告凭证。
           </div>
         )}
 
         <div className='grid gap-6 lg:grid-cols-3'>
           {/* Product 01: Tangly OS Pro ($59) */}
-          <article className='relative flex flex-col justify-between rounded-3xl border border-emerald-500/40 bg-gradient-to-b from-emerald-950/35 to-[#10141d] p-7 shadow-xl'>
+          <article
+            data-testid='starter-shelf-card'
+            className='relative flex flex-col justify-between rounded-3xl border border-emerald-500/40 bg-gradient-to-b from-emerald-950/35 to-[#10141d] p-7 shadow-xl'>
             <div>
               <div className='flex items-center justify-between'>
                 <span className='rounded-full bg-emerald-500/20 px-3 py-1 font-mono text-[11px] font-bold text-emerald-300'>
-                  PRODUCT 01 · 旗舰爆款
+                  旗舰套件
                 </span>
                 <span className='font-mono text-xs text-zinc-400'>纯数字资产</span>
               </div>
               <h3 className='mt-4 text-xl font-extrabold text-white'>
-                Tangly OS · 一人公司高转化官网商业套件
+                Tangly OS 官网套件
               </h3>
               <div className='mt-3 flex items-baseline gap-2'>
                 <span className='font-mono text-4xl font-extrabold text-emerald-400'>$59</span>
-                <span className='text-xs text-zinc-400'>一次性买断</span>
+                <span className='text-xs text-zinc-400'>买断</span>
                 <span className='text-sm text-zinc-500 line-through'>$129</span>
               </div>
               <p className='mt-3 text-xs leading-relaxed text-zinc-300'>
-                您正在访问的整套多站架构脱敏即用版：不用从零手搓支付、AI 路由和 SEO 防漏规则，直接复用经过线上实战检验的商业底座。
+                本站同款多站源码，拿来直接上线收款。
               </p>
-              <ul className='mt-5 space-y-2 text-xs text-zinc-300'>
-                <li>✓ 深度精修 NotionNext 商业主题 + 三站统一顶栏</li>
-                <li>✓ 双模态 Tangly Copilot AI 主理人 + 预算硬熔断插件源码</li>
-                <li>✓ 满分 SEO/GEO/`llms.txt` 防漏预设（含 ?theme= 封堵）</li>
-                <li>✓ Lemon Squeezy 弹窗收银 + Webhook 自动入账 + 自助提取页</li>
-                <li>✓ 附赠 10 次 SEO &amp; GEO 深度体检通行额度</li>
+              <ul className='mt-4 space-y-2 text-xs text-zinc-300'>
+                <li>✓ 商业主题 + 三站统一顶栏</li>
+                <li>✓ AI 主理人 + 预算熔断</li>
+                <li>✓ 弹窗收银 + 附赠 10 次体检</li>
               </ul>
+              <details className='mt-4 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-zinc-400'>
+                <summary className='cursor-pointer select-none font-medium text-zinc-300 hover:text-emerald-300'>
+                  交付明细
+                </summary>
+                <p className='mt-2 leading-relaxed text-zinc-400'>
+                  含精修 NotionNext 商业主题、Tangly Copilot 插件源码、SEO/GEO 与 llms.txt 预设、Lemon Squeezy 收银集成及订单自助提取页。
+                </p>
+              </details>
             </div>
 
             <button
               type='button'
               onClick={() => setCheckoutSku(PRODUCT_SKUS['tangly-os-pro'])}
               data-testid='buy-product-01'
-              className='mt-7 w-full rounded-xl bg-emerald-500 px-5 py-3.5 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400'>
-              🔓 $59 立即买断 · 支付后原地解锁下载
+              className='mt-6 w-full rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400'>
+              $59 立即买断
             </button>
           </article>
 
           {/* Product 02: SEO & GEO Audit ($9.9 / $29) */}
-          <article className='flex flex-col justify-between rounded-3xl border border-white/15 bg-[#10141d] p-7'>
+          <article
+            data-testid='starter-shelf-card'
+            className='flex flex-col justify-between rounded-3xl border border-white/15 bg-[#10141d] p-7'>
             <div>
               <div className='flex items-center justify-between'>
                 <span className='rounded-full bg-sky-500/15 px-3 py-1 font-mono text-[11px] font-bold text-sky-300'>
-                  PRODUCT 02 · 高频刚需
+                  高频刚需
                 </span>
-                <span className='font-mono text-xs text-zinc-400'>双站通用 Credits</span>
+                <span className='font-mono text-xs text-zinc-400'>双站通用</span>
               </div>
               <h3 className='mt-4 text-xl font-extrabold text-white'>
-                独立站 SEO &amp; GEO 深度体检与 30 天增长弹药包
+                SEO &amp; GEO 深度体检
               </h3>
               <div className='mt-3 flex items-baseline gap-2'>
                 <span className='font-mono text-4xl font-extrabold text-sky-400'>$9.9</span>
-                <span className='text-xs text-zinc-400'>/ 单次报告 · 或 $29 季度 10 次</span>
+                <span className='text-xs text-zinc-400'>/ 次 · 季卡 $29</span>
               </div>
               <p className='mt-3 text-xs leading-relaxed text-zinc-300'>
-                实时抓包你的域名，结合技术栈用 Gemini 4 现场生成可直接贴上线的代码修复件，同时在 seo. 与 starter. 双站通用。
+                抓包并生成可上线修复代码。
               </p>
-              <ul className='mt-5 space-y-2 text-xs text-zinc-300'>
-                <li>✓ 定制 &lt;head&gt; SEO Meta &amp; JSON-LD 实体代码块</li>
-                <li>✓ 专为你的业务撰写的 /public/llms.txt 全文</li>
-                <li>✓ Next.js / Cloudflare / Nginx 权重收口与 301 配置</li>
-                <li>✓ 30 个高购买意图 SEO/GEO 选题矩阵表（支持 .md 导出）</li>
+              <ul className='mt-4 space-y-2 text-xs text-zinc-300'>
+                <li>✓ Meta / Schema / llms.txt</li>
+                <li>✓ 权重收口与 301 配置代码</li>
+                <li>✓ 30 个高意图选题表</li>
               </ul>
+              <details className='mt-4 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-zinc-400'>
+                <summary className='cursor-pointer select-none font-medium text-zinc-300 hover:text-sky-300'>
+                  交付明细
+                </summary>
+                <p className='mt-2 leading-relaxed text-zinc-400'>
+                  实时抓取域名并输出可复制上线的代码修复件，支持一键导出 .md；季卡含 10 次额度，在 seo. 与 starter. 双站通用。
+                </p>
+              </details>
             </div>
 
-            <div className='mt-7 grid grid-cols-2 gap-2.5'>
+            <div className='mt-6 grid grid-cols-2 gap-2.5'>
               <button
                 type='button'
                 onClick={() => setCheckoutSku(PRODUCT_SKUS['seo-audit-single'])}
                 className='rounded-xl bg-sky-500 px-3 py-3 text-xs font-bold text-zinc-950 hover:bg-sky-400'>
-                $9.9 单次报告
+                $9.9 单次
               </button>
               <button
                 type='button'
                 onClick={() => setCheckoutSku(PRODUCT_SKUS['seo-audit-pass'])}
                 className='rounded-xl border border-sky-400/40 bg-sky-500/10 px-3 py-3 text-xs font-bold text-sky-300 hover:bg-sky-500/20'>
-                $29 季度通行证
+                $29 季卡
               </button>
             </div>
           </article>
@@ -419,36 +438,45 @@ function LaunchpadWorkspace() {
           {/* Product 03: 1v1 Architecture Diagnosis ($199) */}
           <article
             id='diagnosis-1v1'
+            data-testid='starter-shelf-card'
             className='flex flex-col justify-between rounded-3xl border border-amber-500/30 bg-[#10141d] p-7'>
             <div>
               <div className='flex items-center justify-between'>
                 <span className='rounded-full bg-amber-500/15 px-3 py-1 font-mono text-[11px] font-bold text-amber-300'>
-                  PRODUCT 03 · 限额高客单
+                  限额 3 席/月
                 </span>
-                <span className='font-mono text-[11px] text-amber-300'>本月余 3 席</span>
+                <span className='font-mono text-xs text-zinc-400'>1v1 诊断</span>
               </div>
               <h3 className='mt-4 text-xl font-extrabold text-white'>
-                AI 自动化工作流 &amp; 一人公司操作系统 1v1 架构诊断
+                1v1 架构诊断
               </h3>
               <div className='mt-3 flex items-baseline gap-2'>
                 <span className='font-mono text-4xl font-extrabold text-amber-400'>$199</span>
-                <span className='text-xs text-zinc-400'>席位预约 · 可全额抵扣 $1,500+ 定制款</span>
+                <span className='text-xs text-zinc-400'>/ 90 分钟 · 可抵定制款</span>
               </div>
               <p className='mt-3 text-xs leading-relaxed text-zinc-300'>
-                面向有明确预算的创始人与小团队：研发/内容 AI 流水线改造、商业官网矩阵全套代建与私有知识库落地。
+                面向有预算的创始人，先预审再付费。
               </p>
-              <ul className='mt-5 space-y-2 text-xs text-zinc-300'>
-                <li>✓ 先通过 AI 3 问资格预审，不合适当场建议止损不收钱</li>
-                <li>✓ 90 分钟深度架构拆解 + 落地路线与成本测算单</li>
-                <li>✓ 预约后直入 Tangly 私人工作台，可全额抵扣工程代建款</li>
+              <ul className='mt-4 space-y-2 text-xs text-zinc-300'>
+                <li>✓ 3 问预审，不合适当场劝退</li>
+                <li>✓ 90 分钟拆解 + 落地路线图</li>
+                <li>✓ 费用全额抵扣 $1,500+ 代建</li>
               </ul>
+              <details className='mt-4 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-zinc-400'>
+                <summary className='cursor-pointer select-none font-medium text-zinc-300 hover:text-amber-300'>
+                  交付明细
+                </summary>
+                <p className='mt-2 leading-relaxed text-zinc-400'>
+                  面向有明确预算的创始人与小团队，评估研发/内容 AI 流水线改造、商业官网矩阵搭建与私有知识库落地。
+                </p>
+              </details>
             </div>
 
             <button
               type='button'
               onClick={() => setPrequalOpen(true)}
-              className='mt-7 w-full rounded-xl border border-amber-400/50 bg-amber-400/15 px-5 py-3.5 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-zinc-950'>
-              🎯 发起 3 问资格预审 → 锁定 $199 席位
+              className='mt-6 w-full rounded-xl border border-amber-400/50 bg-amber-400/15 px-5 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-zinc-950'>
+              发起 3 问资格预审
             </button>
           </article>
         </div>

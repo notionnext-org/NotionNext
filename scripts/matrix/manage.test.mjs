@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  evaluateDeployGitGuard,
+  evaluateDeployStatusSnapshot,
+  isCommitShaMatched,
+  parseCliArgs
+} from './manage.mjs'
+
+test('evaluateDeployGitGuard blocks dirty or unsynced worktrees when triggering CF builds', () => {
+  const dirtyGuard = evaluateDeployGitGuard({
+    rootRepo: {
+      exists: true,
+      dirtyFiles: [' M components/SeoGeoLab/SeoGeoLabHome.js'],
+      headSha: 'a54b5c7b7751270c',
+      originMainSha: 'a54b5c7b7751270c',
+      headTreeSha: 'tree111',
+      originMainTreeSha: 'tree111'
+    },
+    triggerDeploy: true
+  })
+  assert.equal(dirtyGuard.allowed, false)
+  assert.equal(dirtyGuard.mode, 'strict')
+  assert.ok(dirtyGuard.errors.some(e => e.includes('未提交改动')))
+
+  const divergedGuard = evaluateDeployGitGuard({
+    rootRepo: {
+      exists: true,
+      dirtyFiles: [],
+      headSha: '1111111111111111',
+      originMainSha: '2222222222222222',
+      headTreeSha: 'treeA',
+      originMainTreeSha: 'treeB'
+    },
+    triggerDeploy: true
+  })
+  assert.equal(divergedGuard.allowed, false)
+  assert.ok(divergedGuard.errors.some(e => e.includes('存在差异')))
+
+  const starterUnsyncedGuard = evaluateDeployGitGuard({
+    rootRepo: {
+      exists: true,
+      dirtyFiles: [],
+      headSha: 'aaaa',
+      originMainSha: 'aaaa',
+      headTreeSha: 'treeA',
+      originMainTreeSha: 'treeA'
+    },
+    starterRepo: {
+      exists: true,
+      dirtyFiles: [' M apps/starter/prebuilt/index.html'],
+      headSha: 'bbbb',
+      originMainSha: 'cccc',
+      headTreeSha: 't1',
+      originMainTreeSha: 't2'
+    },
+    triggerDeploy: true,
+    triggerStarterCf: true
+  })
+  assert.equal(starterUnsyncedGuard.allowed, false)
+  assert.equal(starterUnsyncedGuard.errors.length, 2)
+  assert.ok(starterUnsyncedGuard.errors.every(e => e.includes('tangly-sites')))
+})
+
+test('evaluateDeployGitGuard allows sync-only, synced, squash-matched tree, and bypass mode idempotently', () => {
+  const syncOnly = evaluateDeployGitGuard({
+    rootRepo: {
+      exists: true,
+      dirtyFiles: [' M scripts/matrix/manage.mjs'],
+      headSha: '1111',
+      originMainSha: '2222',
+      headTreeSha: 't1',
+      originMainTreeSha: 't2'
+    },
+    triggerDeploy: false,
+    triggerStarterCf: false
+  })
+  assert.equal(syncOnly.allowed, true)
+  assert.equal(syncOnly.enforced, false)
+  assert.equal(syncOnly.mode, 'sync-only')
+
+  const exactSynced = {
+    rootRepo: {
+      exists: true,
+      dirtyFiles: [],
+      headSha: 'a54b5c7b',
+      originMainSha: 'a54b5c7b',
+      headTreeSha: 'treeSame',
+      originMainTreeSha: 'treeSame'
+    },
+    triggerDeploy: true
+  }
+  assert.deepEqual(evaluateDeployGitGuard(exactSynced), evaluateDeployGitGuard(exactSynced))
+  assert.equal(evaluateDeployGitGuard(exactSynced).allowed, true)
+
+  const squashTreeSynced = evaluateDeployGitGuard({
+    rootRepo: {
+      exists: true,
+      dirtyFiles: [],
+      headSha: 'fb0398ce',
+      originMainSha: 'a54b5c7b',
+      headTreeSha: 'identicalTreeHash',
+      originMainTreeSha: 'identicalTreeHash'
+    },
+    triggerDeploy: true
+  })
+  assert.equal(squashTreeSynced.allowed, true)
+  assert.equal(squashTreeSynced.errors.length, 0)
+
+  const bypassed = evaluateDeployGitGuard({
+    rootRepo: {
+      exists: true,
+      dirtyFiles: [' M data/seo-playbook-12.json'],
+      headSha: '1111',
+      originMainSha: '2222',
+      headTreeSha: 't1',
+      originMainTreeSha: 't2'
+    },
+    triggerDeploy: true,
+    skipGitGuard: true
+  })
+  assert.equal(bypassed.allowed, true)
+  assert.equal(bypassed.bypassed, true)
+  assert.equal(bypassed.mode, 'bypassed')
+  assert.ok(bypassed.warnings.length >= 2)
+})
+
+test('evaluateDeployStatusSnapshot and isCommitShaMatched classify ready, pending, and failed states', () => {
+  assert.equal(isCommitShaMatched('A54B5C7B7751270C3C887E848C0E35B35A5140C1', 'a54b5c7b'), true)
+  assert.equal(isCommitShaMatched('f905df3f1fac', 'F905DF3F'), true)
+  assert.equal(isCommitShaMatched('f905df3f1fac', 'deadbeef'), false)
+  assert.equal(isCommitShaMatched('', 'deadbeef'), false)
+  assert.equal(isCommitShaMatched('', ''), true)
+
+  const allReady = evaluateDeployStatusSnapshot([
+    { projectKey: 'seo', ready: true, failed: false },
+    { projectKey: 'starter', ready: true, failed: false }
+  ])
+  assert.equal(allReady.allReady, true)
+  assert.equal(allReady.anyFailed, false)
+  assert.equal(allReady.exitCode, 0)
+  assert.deepEqual(allReady.pendingProjects, [])
+  assert.deepEqual(allReady.failedProjects, [])
+
+  const pendingSnap = evaluateDeployStatusSnapshot([
+    { projectKey: 'seo', ready: false, failed: false },
+    { projectKey: 'starter', ready: true, failed: false }
+  ])
+  assert.equal(pendingSnap.allReady, false)
+  assert.equal(pendingSnap.anyFailed, false)
+  assert.equal(pendingSnap.exitCode, 2)
+  assert.deepEqual(pendingSnap.pendingProjects, ['seo'])
+
+  const failedSnap = evaluateDeployStatusSnapshot([
+    { projectKey: 'seo', ready: false, failed: true },
+    { projectKey: 'starter', ready: false, failed: false }
+  ])
+  assert.equal(failedSnap.allReady, false)
+  assert.equal(failedSnap.anyFailed, true)
+  assert.equal(failedSnap.exitCode, 1)
+  assert.deepEqual(failedSnap.failedProjects, ['seo'])
+  assert.deepEqual(failedSnap.pendingProjects, ['starter'])
+})
+
+test('parseCliArgs parses deploy-status and sync-only deploy options correctly', () => {
+  const statusArgs = parseCliArgs([
+    'deploy-status',
+    '--projects=seo,starter',
+    '--expect-seo-sha=a54b5c7b',
+    '--expect-starter-sha=f905df3f',
+    '--logs'
+  ])
+  assert.equal(statusArgs.mode, 'deploy-status')
+  assert.equal(statusArgs.projects, 'seo,starter')
+  assert.equal(statusArgs['expect-seo-sha'], 'a54b5c7b')
+  assert.equal(statusArgs['expect-starter-sha'], 'f905df3f')
+  assert.equal(statusArgs.logs, true)
+
+  const deployArgs = parseCliArgs(['deploy', '--authorized=yes', '--trigger-deploy=false'])
+  assert.equal(deployArgs.mode, 'deploy')
+  assert.equal(deployArgs.authorized, 'yes')
+  assert.equal(deployArgs['trigger-deploy'], 'false')
+})
