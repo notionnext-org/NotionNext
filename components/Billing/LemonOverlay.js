@@ -1,29 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-let lemonScriptPromise = null
+function resolveBillingApiBase() {
+  return String(process.env.NEXT_PUBLIC_BILLING_API_BASE || '')
+    .trim()
+    .replace(/\/+$/, '')
+}
 
 export function ensureLemonSqueezyJs() {
-  if (typeof window === 'undefined') return Promise.resolve(false)
-  if (window.LemonSqueezy && window.createLemonSqueezy) {
-    return Promise.resolve(true)
-  }
-  if (lemonScriptPromise) return lemonScriptPromise
-  lemonScriptPromise = new Promise(resolve => {
-    const script = document.createElement('script')
-    script.src = 'https://assets.lemonsqueezy.com/lemon.js'
-    script.async = true
-    script.onload = () => {
-      try {
-        window.createLemonSqueezy?.()
-      } catch {}
-      resolve(true)
-    }
-    script.onerror = () => resolve(false)
-    document.head.appendChild(script)
-  })
-  return lemonScriptPromise
+  return Promise.resolve(false)
 }
 
 export default function LemonOverlayModal({
@@ -40,7 +26,7 @@ export default function LemonOverlayModal({
   const [fallbackLeadMode, setFallbackLeadMode] = useState(false)
   const [leadSubmitted, setLeadSubmitted] = useState(false)
   const [leadNote, setLeadNote] = useState('')
-  const activeEmailRef = useRef('')
+  const billingBase = resolveBillingApiBase()
 
   useEffect(() => {
     if (!isOpen) {
@@ -50,38 +36,15 @@ export default function LemonOverlayModal({
     }
   }, [isOpen])
 
-  useEffect(() => {
-    if (!isOpen) return
-    ensureLemonSqueezyJs().then(ok => {
-      if (ok && window.LemonSqueezy?.Setup) {
-        window.LemonSqueezy.Setup({
-          eventHandler: evt => {
-            if (evt?.event === 'Checkout.Success') {
-              const orderId = evt?.data?.order?.data?.id || evt?.data?.id || ''
-              const buyerEmail = evt?.data?.order?.data?.attributes?.user_email || activeEmailRef.current
-              window.LemonSqueezy?.Url?.Close?.()
-              onPaymentSuccess?.({
-                orderId: String(orderId),
-                email: buyerEmail,
-                sku: skuConfig?.sku
-              })
-            }
-          }
-        })
-      }
-    })
-  }, [isOpen, skuConfig?.sku, onPaymentSuccess])
-
   const startCheckout = useCallback(
     async e => {
       e?.preventDefault?.()
       if (!skuConfig) return
       setLoading(true)
       setErrorMsg('')
-      activeEmailRef.current = email.trim()
 
       try {
-        const res = await fetch('/api/billing/create-checkout', {
+        const res = await fetch(`${billingBase}/api/billing/create-checkout`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -92,7 +55,10 @@ export default function LemonOverlayModal({
           })
         })
         const json = await res.json().catch(() => ({}))
-        if (res.status === 503 && json.code === 'LEMONSQUEEZY_UNCONFIGURED') {
+        if (
+          res.status === 503 &&
+          (json.code === 'CREEM_UNCONFIGURED' || json.code === 'LEMONSQUEEZY_UNCONFIGURED')
+        ) {
           setFallbackLeadMode(true)
           setErrorMsg(json.error || '支付 Key 尚未注入，已切换为早鸟登记与人工发货通道。')
           return
@@ -101,11 +67,9 @@ export default function LemonOverlayModal({
           throw new Error(json.error || `创建结账单失败 (${res.status})`)
         }
 
-        const loaded = await ensureLemonSqueezyJs()
-        if (loaded && window.LemonSqueezy?.Url?.Open) {
-          window.LemonSqueezy.Url.Open(json.checkoutUrl)
-        } else {
-          window.open(json.checkoutUrl, '_blank', 'noopener,noreferrer')
+        const popup = window.open(json.checkoutUrl, '_blank', 'noopener,noreferrer')
+        if (!popup) {
+          window.location.href = json.checkoutUrl
         }
       } catch (err) {
         setErrorMsg(err.message || '结账初始化异常')
@@ -113,7 +77,7 @@ export default function LemonOverlayModal({
         setLoading(false)
       }
     },
-    [email, skuConfig, sourceSite, targetUrl]
+    [billingBase, email, skuConfig, sourceSite, targetUrl]
   )
 
   const submitEarlyBirdLead = async e => {
@@ -125,7 +89,7 @@ export default function LemonOverlayModal({
     setLoading(true)
     setErrorMsg('')
     try {
-      const res = await fetch('/api/copilot/lead', {
+      const res = await fetch(`${billingBase}/api/copilot/lead`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -163,7 +127,7 @@ export default function LemonOverlayModal({
         </button>
 
         <div className='inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300'>
-          <span>Lemon Squeezy 全球安全收银</span>
+          <span>Creem 全球安全收银</span>
         </div>
 
         <h3 className='mt-3 text-lg font-bold text-white'>{skuConfig.name}</h3>
@@ -207,7 +171,7 @@ export default function LemonOverlayModal({
               type='submit'
               disabled={loading}
               className='flex w-full items-center justify-center rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60'>
-              {loading ? '正在唤起 Lemon Squeezy 收银弹窗...' : `🔒 立即支付 $${skuConfig.priceUsd} 并原地解锁`}
+              {loading ? '正在打开 Creem 安全结账页...' : `🔒 立即支付 $${skuConfig.priceUsd} 并原地解锁`}
             </button>
           </form>
         ) : leadSubmitted ? (
@@ -249,7 +213,9 @@ export default function LemonOverlayModal({
 
         <div className='mt-3 flex items-center justify-between text-[11px] text-zinc-500'>
           <span>Webhook 自动签发永久提取码</span>
-          <a href='/orders/lookup' className='text-zinc-300 underline hover:text-white'>
+          <a
+            href={billingBase ? `${billingBase}/orders/lookup` : '/orders/lookup'}
+            className='text-zinc-300 underline hover:text-white'>
             已有订单？自助找回 →
           </a>
         </div>

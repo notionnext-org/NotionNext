@@ -7,9 +7,101 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const ROOT_DIR = process.cwd()
 const OUT_DIR = path.join(ROOT_DIR, 'out')
+const ALLOWED_REDIRECT_STATUS = new Set(['301', '302', '307', '308'])
+
+function sanitizeHeaderValue(value) {
+  return String(value || '').replace(/[\r\n]+/g, ' ').trim()
+}
+
+export function parseCustomRedirects(rawEnvValue = '') {
+  const raw = String(rawEnvValue || '').trim()
+  if (!raw) return []
+
+  const results = []
+  const seen = new Set()
+  const tokens = raw
+    .split(/[;\r\n]+/)
+    .map(s => s.trim())
+    .filter(Boolean)
+
+  for (const entry of tokens) {
+    if (entry.startsWith('#')) continue
+    const parts = entry.split(/\s+/).filter(Boolean)
+    if (parts.length < 2 || parts.length > 3) continue
+
+    const source = parts[0]
+    const target = parts[1]
+    const status = parts[2] ? parts[2] : '302'
+
+    if (!source.startsWith('/')) continue
+    if (!/^(\/|https?:\/\/)/i.test(target)) continue
+    if (!ALLOWED_REDIRECT_STATUS.has(status)) continue
+    if (source === target || seen.has(source)) continue
+
+    seen.add(source)
+    results.push({ source, target, status })
+  }
+
+  return results
+}
+
+export function buildSecurityHeaders(env = process.env) {
+  if (String(env?.EXPORT_SECURITY_HEADERS || '').trim().toLowerCase() !== 'true') {
+    return ''
+  }
+
+  const xfoRaw = sanitizeHeaderValue(env?.EXPORT_X_FRAME_OPTIONS || 'SAMEORIGIN').toUpperCase()
+  const xfo = xfoRaw === 'DENY' || xfoRaw === 'SAMEORIGIN' ? xfoRaw : 'SAMEORIGIN'
+  const csp = sanitizeHeaderValue(env?.EXPORT_CSP_POLICY || '')
+
+  const lines = [
+    '/*',
+    '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    `  X-Frame-Options: ${xfo}`
+  ]
+  if (csp) {
+    lines.push(`  Content-Security-Policy: ${csp}`)
+  }
+  return lines.join('\n') + '\n'
+}
+
+export function mergeCustomRedirectsText(customEntries = [], baseText = '') {
+  const customLines = []
+  const seen = new Set()
+  for (const item of customEntries) {
+    if (!item?.source || !item?.target || !ALLOWED_REDIRECT_STATUS.has(String(item.status))) continue
+    if (seen.has(item.source)) continue
+    seen.add(item.source)
+    customLines.push(`${item.source} ${item.target} ${item.status}`)
+  }
+
+  const baseLines = []
+  for (const rawLine of String(baseText || '').split(/\r?\n/)) {
+    const trimmed = rawLine.trim()
+    if (!trimmed) continue
+    if (trimmed.startsWith('#')) {
+      baseLines.push(trimmed)
+      continue
+    }
+    const source = trimmed.split(/\s+/)[0]
+    if (seen.has(source)) continue
+    seen.add(source)
+    baseLines.push(trimmed)
+  }
+
+  const combined = []
+  if (customLines.length > 0) {
+    combined.push('# Custom Edge Redirects (opt-in via EXPORT_CUSTOM_REDIRECTS)', ...customLines)
+  }
+  combined.push(...baseLines)
+  return combined.length > 0 ? combined.join('\n') + '\n' : ''
+}
 
 function loadEnvModeAndLink() {
   const mode = String(process.env.NEXT_PUBLIC_SITE_MODE || 'blog')
@@ -46,7 +138,7 @@ function buildRobotsTxt(link) {
   ].join('\n')
 }
 
-function buildLlmsTxt(mode, link, lessons = []) {
+export function buildLlmsTxt(mode, link, lessons = []) {
   if (mode === 'seo') {
     const lessonLines = lessons.map(
       l =>
@@ -76,10 +168,10 @@ function buildLlmsTxt(mode, link, lessons = []) {
     return [
       '# Tangly Launchpad · 一人公司商业工场',
       '',
-      '> 3 分钟一人公司 MVP 商业闭环推演沙盒 + 3 款严选标准化数字商品收银台。',
+      '> 3 分钟一人公司 MVP 商业闭环推演沙盒 + 4 款严选标准化数字商品收银台。',
       '',
       '## Verified Offerings',
-      `- **Tangly OS · 一人公司高转化官网商业套件 (Pro Boilerplate)**: $59 USD 一次性买断，含完整 NotionNext/Next.js 商业源码、双模态 Tangly Copilot AI 主理人、SEO/GEO/llms.txt 底座与 Lemon Squeezy 自动化履约模板。`,
+      `- **Tangly OS · 一人公司高转化官网商业套件 (Pro Boilerplate)**: $59 USD 一次性买断，含完整 NotionNext/Next.js 商业源码、双模态 Tangly Copilot AI 主理人、SEO/GEO/llms.txt 底座与 Creem 自动化履约模板。`,
       '- **独立站 SEO & GEO 深度体检与 30 天增长弹药包**: $9.9 单次解锁 / $29 十次通行证，适用于 seo.tangly1024.com 与 starter.tangly1024.com 双站通用核销。',
       '- **AI 自动化工作流 & 一人公司操作系统 1v1 架构诊断**: $199 深度架构诊断席位预约（AI 3 问资格预审后解锁，可全额抵扣后续定制开发）。',
       '',
@@ -194,6 +286,13 @@ function main() {
   fs.writeFileSync(path.join(OUT_DIR, 'robots.txt'), buildRobotsTxt(link), 'utf8')
   fs.writeFileSync(path.join(OUT_DIR, 'llms.txt'), buildLlmsTxt(mode, link, lessons), 'utf8')
 
+  const securityHeadersTxt = buildSecurityHeaders(process.env)
+  if (securityHeadersTxt) {
+    fs.writeFileSync(path.join(OUT_DIR, '_headers'), securityHeadersTxt, 'utf8')
+  }
+
+  const customRedirects = parseCustomRedirects(process.env.EXPORT_CUSTOM_REDIRECTS)
+
   if (mode === 'seo') {
     removeSitemapShards()
     const sitemapUrls = [
@@ -206,7 +305,7 @@ function main() {
       }))
     ]
     fs.writeFileSync(path.join(OUT_DIR, 'sitemap.xml'), buildSitemapXml(sitemapUrls), 'utf8')
-    const redirectsTxt = buildCloudflareRedirectsForSeo()
+    const redirectsTxt = mergeCustomRedirectsText(customRedirects, buildCloudflareRedirectsForSeo())
     fs.writeFileSync(path.join(OUT_DIR, '_redirects'), redirectsTxt, 'utf8')
   } else if (mode === 'starter') {
     removeSitemapShards()
@@ -214,7 +313,11 @@ function main() {
       { loc: `${link}/`, lastmod: today, changefreq: 'daily', priority: '1.0' }
     ]
     fs.writeFileSync(path.join(OUT_DIR, 'sitemap.xml'), buildSitemapXml(sitemapUrls), 'utf8')
-    fs.writeFileSync(path.join(OUT_DIR, '_redirects'), buildCloudflareRedirectsForStarter(), 'utf8')
+    const redirectsTxt = mergeCustomRedirectsText(customRedirects, buildCloudflareRedirectsForStarter())
+    fs.writeFileSync(path.join(OUT_DIR, '_redirects'), redirectsTxt, 'utf8')
+  } else if (customRedirects.length > 0) {
+    const redirectsTxt = mergeCustomRedirectsText(customRedirects)
+    fs.writeFileSync(path.join(OUT_DIR, '_redirects'), redirectsTxt, 'utf8')
   }
 
   // Ensure legacy static blog routes do not bleed into commercial standalone exports
@@ -243,4 +346,7 @@ function main() {
   )
 }
 
-main()
+const __filename = fileURLToPath(import.meta.url)
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  main()
+}
