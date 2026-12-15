@@ -4,7 +4,10 @@ import {
   evaluateDeployGitGuard,
   evaluateDeployStatusSnapshot,
   isCommitShaMatched,
-  parseCliArgs
+  parseCliArgs,
+  selectEffectiveProductionDeployment,
+  selectQueuedDeploymentsToCancel,
+  triggerCfDeployment
 } from './manage.mjs'
 
 test('evaluateDeployGitGuard blocks dirty or unsynced worktrees when triggering CF builds', () => {
@@ -176,8 +179,113 @@ test('parseCliArgs parses deploy-status and sync-only deploy options correctly',
   assert.equal(statusArgs['expect-starter-sha'], 'f905df3f')
   assert.equal(statusArgs.logs, true)
 
-  const deployArgs = parseCliArgs(['deploy', '--authorized=yes', '--trigger-deploy=false'])
+  const deployArgs = parseCliArgs([
+    'deploy',
+    '--authorized=yes',
+    '--trigger-deploy=false',
+    '--skip-cf-config',
+    '--trigger-projects=seo'
+  ])
   assert.equal(deployArgs.mode, 'deploy')
   assert.equal(deployArgs.authorized, 'yes')
   assert.equal(deployArgs['trigger-deploy'], 'false')
+  assert.equal(deployArgs['skip-cf-config'], true)
+  assert.equal(deployArgs['trigger-projects'], 'seo')
+})
+
+test('triggerCfDeployment tolerates HTTP 304 idempotently while rethrowing real API errors', async () => {
+  const created = await triggerCfDeployment('tok', 'acc', 'notionnext-seo-lesson', async () => ({ id: 'dep-1' }))
+  assert.deepEqual(created, { id: 'dep-1', triggered: true, skipped304: false })
+
+  const skipped = await triggerCfDeployment('tok', 'acc', 'notionnext-org-blog', async () => {
+    const err = new Error('Cloudflare API POST failed: HTTP 304')
+    err.status = 304
+    throw err
+  })
+  assert.deepEqual(skipped, { id: null, triggered: false, skipped304: true })
+
+  await assert.rejects(
+    () =>
+      triggerCfDeployment('tok', 'acc', 'notionnext-seo-lesson', async () => {
+        const err = new Error('Cloudflare API POST failed: HTTP 500')
+        err.status = 500
+        throw err
+      }),
+    /HTTP 500/
+  )
+})
+
+test('selectEffectiveProductionDeployment prioritizes canonical_deployment on matching expectedSha', () => {
+  const canonicalDep = {
+    id: '7df72f6d',
+    environment: 'production',
+    latest_stage: { name: 'deploy', status: 'success' },
+    deployment_trigger: { metadata: { commit_hash: '6a9671bcf67dd82850a494c49c923240150fbf80' } }
+  }
+  const externalLatestDep = {
+    id: '4374850b',
+    environment: 'production',
+    latest_stage: { name: 'deploy', status: 'success' },
+    deployment_trigger: { metadata: { commit_hash: '9e31f394235c44a405dd8d0f199a2fa925c431f3' } }
+  }
+  const pickedStarter = selectEffectiveProductionDeployment({
+    canonicalDeployment: canonicalDep,
+    deployments: [externalLatestDep, canonicalDep],
+    expectedSha: '6a9671bc'
+  })
+  assert.equal(pickedStarter?.id, '7df72f6d')
+
+  const queuedTargetDep = {
+    id: '6fa44db5',
+    environment: 'production',
+    latest_stage: { name: 'queued', status: 'active' },
+    deployment_trigger: { metadata: { commit_hash: '3a9a751c99afd296e2542b3978e50512a740de02' } }
+  }
+  const oldCanonical = {
+    id: '9c527628',
+    environment: 'production',
+    latest_stage: { name: 'deploy', status: 'success' },
+    deployment_trigger: { metadata: { commit_hash: 'a54b5c7b7751270c3c887e848c0e35b35a5140c1' } }
+  }
+  const pickedSeo = selectEffectiveProductionDeployment({
+    canonicalDeployment: oldCanonical,
+    deployments: [queuedTargetDep, oldCanonical],
+    expectedSha: '3a9a751c'
+  })
+  assert.equal(pickedSeo?.id, '6fa44db5')
+})
+
+test('selectQueuedDeploymentsToCancel protects keepProjects, completed, and building production deploys idempotently', () => {
+  const deployments = [
+    { id: 'dep-q-prod', environment: 'production', latest_stage: { name: 'queued', status: 'active' } },
+    { id: 'dep-b-prod', environment: 'production', latest_stage: { name: 'build', status: 'active' } },
+    { id: 'dep-b-prev', environment: 'preview', latest_stage: { name: 'build', status: 'active' } },
+    { id: 'dep-done', environment: 'production', latest_stage: { name: 'deploy', status: 'success' } },
+    { id: 'dep-fail', environment: 'preview', latest_stage: { name: 'build', status: 'failure' } }
+  ]
+
+  assert.deepEqual(
+    selectQueuedDeploymentsToCancel({
+      projectName: 'notionnext-seo-lesson',
+      deployments,
+      keepProjects: ['notionnext-seo-lesson', 'tangly-sites-starter']
+    }),
+    []
+  )
+
+  const firstRun = selectQueuedDeploymentsToCancel({
+    projectName: 'notionnext-org-blog',
+    deployments,
+    keepProjects: ['notionnext-seo-lesson', 'tangly-sites-starter']
+  })
+  const secondRun = selectQueuedDeploymentsToCancel({
+    projectName: 'notionnext-org-blog',
+    deployments,
+    keepProjects: ['notionnext-seo-lesson', 'tangly-sites-starter']
+  })
+  assert.deepEqual(firstRun, secondRun)
+  assert.deepEqual(
+    firstRun.map(d => d.id),
+    ['dep-q-prod', 'dep-b-prev']
+  )
 })

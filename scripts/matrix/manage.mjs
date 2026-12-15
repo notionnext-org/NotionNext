@@ -8,8 +8,9 @@
  *   node scripts/matrix/manage.mjs clean-starter --authorized=yes
  *   node scripts/matrix/manage.mjs package-product01 --authorized=yes [--upload-kv=yes]
  *   node scripts/matrix/manage.mjs setup-webhook --authorized=yes
- *   node scripts/matrix/manage.mjs deploy --authorized=yes [--skip-build] [--trigger-deploy=false] [--allow-unsynced-deploy=yes]
+ *   node scripts/matrix/manage.mjs deploy --authorized=yes [--skip-build] [--trigger-deploy=false] [--skip-cf-config] [--trigger-projects=blog,seo,starter] [--allow-unsynced-deploy=yes]
  *   node scripts/matrix/manage.mjs deploy-status [--projects=blog,seo,starter] [--expect-seo-sha=<sha>] [--expect-starter-sha=<sha>] [--logs]
+ *   node scripts/matrix/manage.mjs cancel-queued (--dry-run | --authorized=yes) [--keep-projects=notionnext-seo-lesson,tangly-sites-starter]
  *   node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]
  *   node scripts/matrix/manage.mjs verify-local-ui --seo-dir=.tmp-out-seo --starter-dir=.tmp-out-starter --authorized=yes
  *   node scripts/matrix/manage.mjs rollback --authorized=yes
@@ -1084,12 +1085,20 @@ async function configureCfProject({ token, accountId, projectName, kvId, plainEn
   }
 }
 
-async function triggerCfDeployment(token, accountId, projectName) {
-  return cfApiRequest(
-    token,
-    `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments`,
-    { method: 'POST' }
-  )
+export async function triggerCfDeployment(token, accountId, projectName, requestFn = cfApiRequest) {
+  try {
+    const res = await requestFn(
+      token,
+      `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments`,
+      { method: 'POST' }
+    )
+    return { id: res?.id || null, triggered: true, skipped304: false }
+  } catch (err) {
+    if (err?.status === 304) {
+      return { id: null, triggered: false, skipped304: true }
+    }
+    throw err
+  }
 }
 
 function syncStarterPrebuiltToTanglySites(wtDir) {
@@ -1292,17 +1301,37 @@ async function runDeploy(args) {
   const triggerDeploy = args['trigger-deploy'] !== 'false'
   const triggerStarterCf = args['trigger-starter-cf'] === 'yes'
   const skipGitGuard = args['allow-unsynced-deploy'] === 'yes'
+  const skipCfConfig = Boolean(args['skip-cf-config'])
+  const rawTriggerProjects = args['trigger-projects']
+  const triggerProjectKeys =
+    typeof rawTriggerProjects === 'string' && rawTriggerProjects.trim() !== ''
+      ? rawTriggerProjects
+          .split(',')
+          .map(s => s.trim().toLowerCase())
+          .filter(Boolean)
+      : ['blog', 'seo', ...(triggerStarterCf ? ['starter'] : [])]
+
+  if (triggerDeploy && triggerProjectKeys.length === 0) {
+    throw new Error('Missing valid --trigger-projects list (supported: blog, seo, starter)')
+  }
+  for (const key of triggerProjectKeys) {
+    if (!CF_PROJECTS[key]) {
+      throw new Error(`Unknown project key "${key}" in --trigger-projects (supported: ${Object.keys(CF_PROJECTS).join(', ')})`)
+    }
+  }
+
   const wtDir = path.resolve(String(args['tangly-sites-dir'] || DEFAULT_WT_STARTER_DIR))
+  const shouldCheckStarterRepo = triggerStarterCf || (triggerDeploy && triggerProjectKeys.includes('starter'))
 
   const rootRepoState = collectRepoGitState(ROOT_DIR, { fetchOriginMain: triggerDeploy && !skipGitGuard })
-  const starterRepoState = triggerStarterCf
+  const starterRepoState = shouldCheckStarterRepo
     ? collectRepoGitState(wtDir, { fetchOriginMain: !skipGitGuard })
     : null
   const gitGuard = evaluateDeployGitGuard({
     rootRepo: rootRepoState,
     starterRepo: starterRepoState,
     triggerDeploy,
-    triggerStarterCf,
+    triggerStarterCf: shouldCheckStarterRepo,
     skipGitGuard
   })
   if (!gitGuard.allowed) {
@@ -1340,68 +1369,81 @@ async function runDeploy(args) {
     PRODUCT01_DOWNLOAD_URL: process.env.PRODUCT01_DOWNLOAD_URL || ''
   }
 
-  const blogCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'notionnext-org-blog',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NEXT_PUBLIC_SITE_MODE: 'blog',
-      NEXT_PUBLIC_LINK: 'https://blog.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'magzine',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets
+  const makeSkippedCfg = key => ({
+    projectName: CF_PROJECTS[key].name,
+    kvBoundVerified: true,
+    skippedConfig: true,
+    repo: key === 'starter' ? 'tangly-sites' : 'NotionNext'
   })
 
-  const seoCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'notionnext-seo-lesson',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NOTION_PAGE_ID: seoDbId,
-      NEXT_PUBLIC_SITE_MODE: 'seo',
-      NEXT_PUBLIC_LINK: 'https://seo.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'editorial',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_POST_URL_PREFIX: 'playbook',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets,
-    buildConfigPatch: {
-      build_command: 'yarn export',
-      destination_dir: 'out',
-      root_dir: ''
-    }
-  })
+  const blogCfg = skipCfConfig
+    ? makeSkippedCfg('blog')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'notionnext-org-blog',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NEXT_PUBLIC_SITE_MODE: 'blog',
+          NEXT_PUBLIC_LINK: 'https://blog.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'magzine',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets
+      })
+
+  const seoCfg = skipCfConfig
+    ? makeSkippedCfg('seo')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'notionnext-seo-lesson',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NOTION_PAGE_ID: seoDbId,
+          NEXT_PUBLIC_SITE_MODE: 'seo',
+          NEXT_PUBLIC_LINK: 'https://seo.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'editorial',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_POST_URL_PREFIX: 'playbook',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets,
+        buildConfigPatch: {
+          build_command: 'yarn export',
+          destination_dir: 'out',
+          root_dir: ''
+        }
+      })
 
   // Configure tangly-sites-starter & prepare starter build
   let starterSyncMode = 'tangly_sites_prebuilt'
-  const starterCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'tangly-sites-starter',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NEXT_PUBLIC_SITE_MODE: 'starter',
-      NEXT_PUBLIC_LINK: 'https://starter.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'editorial',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets
-  })
+  const starterCfg = skipCfConfig
+    ? makeSkippedCfg('starter')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'tangly-sites-starter',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NEXT_PUBLIC_SITE_MODE: 'starter',
+          NEXT_PUBLIC_LINK: 'https://starter.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'editorial',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets
+      })
 
   let starterSyncResult = null
   if (starterCfg.repo === 'tangly-sites' && !args['skip-starter-export']) {
@@ -1437,10 +1479,8 @@ async function runDeploy(args) {
 
   let deploymentsTriggered = {}
   if (triggerDeploy) {
-    deploymentsTriggered.blog = (await triggerCfDeployment(token, accountId, 'notionnext-org-blog'))?.id
-    deploymentsTriggered.seo = (await triggerCfDeployment(token, accountId, 'notionnext-seo-lesson'))?.id
-    if (triggerStarterCf) {
-      deploymentsTriggered.starter = (await triggerCfDeployment(token, accountId, 'tangly-sites-starter'))?.id
+    for (const key of triggerProjectKeys) {
+      deploymentsTriggered[key] = await triggerCfDeployment(token, accountId, CF_PROJECTS[key].name)
     }
   }
 
@@ -2228,6 +2268,50 @@ export function evaluateDeployStatusSnapshot(entries) {
   }
 }
 
+export function selectEffectiveProductionDeployment({ canonicalDeployment = null, deployments = [], expectedSha = '' } = {}) {
+  const list = Array.isArray(deployments) ? deployments : []
+  const prodDeps = list.filter(d => d?.environment === 'production')
+  const expected = String(expectedSha || '').trim()
+
+  if (expected) {
+    if (
+      canonicalDeployment &&
+      isCommitShaMatched(canonicalDeployment?.deployment_trigger?.metadata?.commit_hash, expected) &&
+      canonicalDeployment?.latest_stage?.status === 'success'
+    ) {
+      return canonicalDeployment
+    }
+    const matchedProd = prodDeps.find(d => isCommitShaMatched(d?.deployment_trigger?.metadata?.commit_hash, expected))
+    if (matchedProd) return matchedProd
+    return canonicalDeployment || prodDeps[0] || list[0] || null
+  }
+
+  const activeProd = prodDeps.find(d => d?.latest_stage?.status === 'active')
+  if (activeProd) return activeProd
+  return canonicalDeployment || prodDeps[0] || list[0] || null
+}
+
+export function selectQueuedDeploymentsToCancel({
+  projectName,
+  deployments = [],
+  keepProjects = [],
+  includeActivePreview = true
+} = {}) {
+  const keepSet = new Set((keepProjects || []).map(s => String(s || '').trim()).filter(Boolean))
+  if (keepSet.has(String(projectName || '').trim())) return []
+
+  const list = Array.isArray(deployments) ? deployments : []
+  return list.filter(d => {
+    const stageName = String(d?.latest_stage?.name || '')
+    const stageStatus = String(d?.latest_stage?.status || '')
+    const envName = String(d?.environment || '')
+    if (['success', 'failure', 'canceled'].includes(stageStatus)) return false
+    if (envName === 'production' && stageName !== 'queued') return false
+    if (stageName === 'queued' && stageStatus === 'active') return true
+    return Boolean(includeActivePreview && envName === 'preview' && stageStatus === 'active')
+  })
+}
+
 async function runDeployStatus(args) {
   const rawProjects = String(args.projects || 'blog,seo,starter')
   const projectKeys = rawProjects
@@ -2250,16 +2334,25 @@ async function runDeployStatus(args) {
   const entries = await Promise.all(
     projectKeys.map(async key => {
       const proj = CF_PROJECTS[key]
-      const list = await cfApiRequest(
-        token,
-        `/accounts/${accountId}/pages/projects/${encodeURIComponent(proj.name)}/deployments?per_page=5`
-      )
-      const dep = (Array.isArray(list) ? list : []).find(d => d?.environment === 'production') || list?.[0]
+      const [projectMeta, list] = await Promise.all([
+        cfApiRequest(token, `/accounts/${accountId}/pages/projects/${encodeURIComponent(proj.name)}`).catch(() => null),
+        cfApiRequest(
+          token,
+          `/accounts/${accountId}/pages/projects/${encodeURIComponent(proj.name)}/deployments?per_page=8`
+        )
+      ])
+      const expectedSha = String(args[`expect-${key}-sha`] || '').trim()
+      const canonicalDeployment = projectMeta?.canonical_deployment || null
+      const dep = selectEffectiveProductionDeployment({
+        canonicalDeployment,
+        deployments: list,
+        expectedSha
+      })
       const deploymentId = dep?.id || ''
+      const canonicalDeploymentId = canonicalDeployment?.id || ''
       const commitHash = String(dep?.deployment_trigger?.metadata?.commit_hash || '')
       const stageName = String(dep?.latest_stage?.name || '')
       const stageStatus = String(dep?.latest_stage?.status || '')
-      const expectedSha = String(args[`expect-${key}-sha`] || '').trim()
       const shaMatched = isCommitShaMatched(commitHash, expectedSha)
       const failed = stageStatus === 'failure' || stageStatus === 'canceled'
       const ready = stageStatus === 'success' && shaMatched
@@ -2283,6 +2376,8 @@ async function runDeployStatus(args) {
         projectName: proj.name,
         siteUrl: proj.url,
         deploymentId,
+        canonicalDeploymentId,
+        isCanonical: Boolean(canonicalDeploymentId && deploymentId && canonicalDeploymentId === deploymentId),
         deployUrl: dep?.url || '',
         createdOn: dep?.created_on || '',
         branch: dep?.deployment_trigger?.metadata?.branch || '',
@@ -2311,6 +2406,129 @@ async function runDeployStatus(args) {
   const ev = writeEvidence('deploy-status-latest.json', report)
   console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
   process.exitCode = summary.exitCode
+}
+
+async function runCancelQueued(args) {
+  const dryRun = Boolean(args['dry-run'])
+  if (!dryRun) {
+    requireAuthorization(args, 'cancel-queued')
+  }
+  const rawKeep = String(args['keep-projects'] || 'notionnext-seo-lesson,tangly-sites-starter')
+  const keepProjects = rawKeep
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+  const includeActivePreview = args['include-active-preview'] !== 'false'
+
+  const token = readCloudflareAuthToken()
+  if (!token) throw new Error('Missing Cloudflare auth token')
+  const accountId = await resolveCfAccountId(token)
+
+  const allProjects = []
+  const seenProjectNames = new Set()
+  for (let page = 1; page <= 10; page++) {
+    const batch = await cfApiRequest(token, `/accounts/${accountId}/pages/projects?page=${page}`)
+    if (!Array.isArray(batch) || batch.length === 0) break
+    let added = 0
+    for (const proj of batch) {
+      const name = String(proj?.name || '').trim()
+      if (!name || seenProjectNames.has(name)) continue
+      seenProjectNames.add(name)
+      allProjects.push(proj)
+      added += 1
+    }
+    if (added === 0) break
+  }
+
+  const activeBuilding = []
+  const candidates = []
+
+  await Promise.all(
+    allProjects.map(async proj => {
+      const projectName = String(proj?.name || '')
+      if (!projectName) return
+      const list = await cfApiRequest(
+        token,
+        `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments?per_page=8`
+      ).catch(() => [])
+      const deps = Array.isArray(list) ? list : []
+
+      for (const d of deps) {
+        const stageName = String(d?.latest_stage?.name || '')
+        const stageStatus = String(d?.latest_stage?.status || '')
+        if (stageStatus === 'active' && ['initialize', 'clone_repo', 'build', 'deploy'].includes(stageName)) {
+          activeBuilding.push({
+            projectName,
+            deploymentId: d?.id || '',
+            environment: d?.environment || '',
+            branch: d?.deployment_trigger?.metadata?.branch || '',
+            commitShort: String(d?.deployment_trigger?.metadata?.commit_hash || '').slice(0, 8),
+            stageName,
+            stageStatus,
+            createdOn: d?.created_on || ''
+          })
+        }
+      }
+
+      const selected = selectQueuedDeploymentsToCancel({
+        projectName,
+        deployments: deps,
+        keepProjects,
+        includeActivePreview
+      })
+      for (const d of selected) {
+        candidates.push({
+          projectName,
+          deploymentId: d?.id || '',
+          environment: d?.environment || '',
+          branch: d?.deployment_trigger?.metadata?.branch || '',
+          commitShort: String(d?.deployment_trigger?.metadata?.commit_hash || '').slice(0, 8),
+          stageName: d?.latest_stage?.name || '',
+          stageStatus: d?.latest_stage?.status || '',
+          createdOn: d?.created_on || ''
+        })
+      }
+    })
+  )
+
+  const canceled = []
+  const errors = []
+  if (!dryRun) {
+    for (const item of candidates) {
+      try {
+        await cfApiRequest(
+          token,
+          `/accounts/${accountId}/pages/projects/${encodeURIComponent(item.projectName)}/deployments/${encodeURIComponent(item.deploymentId)}`,
+          { method: 'DELETE' }
+        )
+        canceled.push(item)
+      } catch (err) {
+        errors.push({ ...item, error: err.message })
+      }
+    }
+  }
+
+  const report = {
+    ok: errors.length === 0 || canceled.length > 0,
+    mode: 'cancel-queued',
+    dryRun,
+    checkedAt: new Date().toISOString(),
+    accountId,
+    keepProjects,
+    scannedProjects: allProjects.length,
+    activeBuilding,
+    candidateCount: candidates.length,
+    candidates,
+    canceledCount: canceled.length,
+    canceled,
+    errorCount: errors.length,
+    errors
+  }
+  const ev = writeEvidence('cancel-queued-latest.json', report)
+  console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
+  if (!dryRun && errors.length > 0 && canceled.length === 0) {
+    process.exitCode = 1
+  }
 }
 
 async function runRollback(args) {
@@ -2364,6 +2582,8 @@ export async function main() {
       return runDeploy(args)
     case 'deploy-status':
       return runDeployStatus(args)
+    case 'cancel-queued':
+      return runCancelQueued(args)
     case 'verify':
       return runVerify(args)
     case 'verify-local-ui':
@@ -2371,7 +2591,7 @@ export async function main() {
     case 'rollback':
       return runRollback(args)
     default:
-      throw new Error(`Unknown command "${args.mode}". Supported: plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | verify | verify-local-ui | rollback`)
+      throw new Error(`Unknown command "${args.mode}". Supported: plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | cancel-queued | verify | verify-local-ui | rollback`)
   }
 }
 
