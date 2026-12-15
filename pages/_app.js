@@ -104,7 +104,7 @@ const MyApp = ({ Component, pageProps }) => {
 
   const content = (
     <AppErrorBoundary>
-      <GlobalContextProvider {...pageProps}>
+      <GlobalContextProvider {...pageProps} clerkEnabled={shouldWrapClerk}>
         {isCustomCommercialShell ? (
           <>
             <SEO {...pageProps} />
