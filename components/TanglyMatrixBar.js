@@ -10,6 +10,12 @@ const SITES = [
     href: 'https://blog.tangly1024.com'
   },
   {
+    id: 'docs',
+    label: '📚 Docs 手册',
+    shortLabel: '📚 Docs',
+    href: 'https://docs.tangly1024.com'
+  },
+  {
     id: 'seo',
     label: '🔍 SEO & GEO 体检台',
     shortLabel: '🔍 SEO',
@@ -25,16 +31,17 @@ const SITES = [
 
 function detectActiveSite(explicitSite = '') {
   const s = String(explicitSite || '').trim().toLowerCase()
-  if (s === 'blog' || s === 'seo' || s === 'starter') return s
+  if (s === 'blog' || s === 'docs' || s === 'seo' || s === 'starter') return s
   const envSite = String(process.env.NEXT_PUBLIC_SITE_MODE || '').trim().toLowerCase()
-  if (envSite === 'blog' || envSite === 'seo' || envSite === 'starter') return envSite
+  if (envSite === 'blog' || envSite === 'docs' || envSite === 'seo' || envSite === 'starter') return envSite
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase()
     if (host.startsWith('seo.')) return 'seo'
     if (host.startsWith('starter.')) return 'starter'
+    if (host.startsWith('docs.')) return 'docs'
     if (host.startsWith('blog.')) return 'blog'
   }
-  return 'blog'
+  return ''
 }
 
 export default function TanglyMatrixBar({ activeSite = '' }) {
@@ -53,6 +60,11 @@ export default function TanglyMatrixBar({ activeSite = '' }) {
       window.dispatchEvent(new CustomEvent('tangly:open-copilot'))
     }
   }
+
+  const ordersLookupHref =
+    resolvedSite === 'starter' || resolvedSite === 'seo'
+      ? '/orders/lookup'
+      : 'https://starter.tangly1024.com/orders/lookup'
 
   return (
     <div
@@ -93,15 +105,17 @@ export default function TanglyMatrixBar({ activeSite = '' }) {
         </nav>
 
         <div className='flex shrink-0 items-center gap-1.5 sm:gap-2'>
-          <button
-            type='button'
-            onClick={openCopilot}
-            className='inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-white/5 px-2 text-[11px] font-medium whitespace-nowrap text-emerald-300 transition hover:bg-emerald-500/20'>
-            <span className='hidden sm:inline'>✨ Copilot 在线</span>
-            <span className='sm:hidden'>✨ AI</span>
-          </button>
+          {resolvedSite !== 'docs' && (
+            <button
+              type='button'
+              onClick={openCopilot}
+              className='inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-white/5 px-2 text-[11px] font-medium whitespace-nowrap text-emerald-300 transition hover:bg-emerald-500/20'>
+              <span className='hidden sm:inline'>✨ Copilot 在线</span>
+              <span className='sm:hidden'>✨ AI</span>
+            </button>
+          )}
           <a
-            href='/orders/lookup'
+            href={ordersLookupHref}
             className='inline-flex h-5 shrink-0 items-center rounded-full border border-white/10 px-2 text-[11px] whitespace-nowrap text-zinc-300 transition hover:border-white/25 hover:text-white'>
             <span className='hidden md:inline'>📦 已购订单提取</span>
             <span className='md:hidden'>📦 订单</span>

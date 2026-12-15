@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * 三站静态导出（yarn export）后处理脚本：
- * 根据 NEXT_PUBLIC_SITE_MODE=blog|seo|starter 为 out/ 生成站点隔离的
+ * 三站/多站静态导出（yarn export）后处理脚本：
+ * 根据 NEXT_PUBLIC_SITE_MODE=blog|seo|starter|docs 为 out/ 生成站点隔离的
  * robots.txt、llms.txt、sitemap.xml 与 _redirects。
  */
 
@@ -109,6 +109,7 @@ function loadEnvModeAndLink() {
     .toLowerCase()
   const defaultLinks = {
     blog: 'https://blog.tangly1024.com',
+    docs: 'https://docs.tangly1024.com',
     seo: 'https://seo.tangly1024.com',
     starter: 'https://starter.tangly1024.com'
   }
@@ -179,6 +180,25 @@ export function buildLlmsTxt(mode, link, lessons = []) {
       '- [Tangly 实战博客](https://blog.tangly1024.com): 一人公司工程与商业实践长文',
       '- [Tangly SEO & GEO Lab](https://seo.tangly1024.com): 30 秒独立站体检与 12 讲实战手册',
       `- [已购订单与交付提取中心](${link}/orders/lookup): 7×24 自助找回商业套件授权与 SEO 报告`,
+      ''
+    ].join('\n')
+  }
+
+  if (mode === 'docs') {
+    return [
+      '# NotionNext 官方帮助手册 (Docs)',
+      '',
+      '> NotionNext 开源免费 Notion 建站工具完整指南，涵盖快速部署、Notion 数据库模板、多主题配置、评论/统计插件与进阶二次开发。',
+      '',
+      '## Documentation Portals',
+      `- [NotionNext 官方帮助手册 (GitBook 实时版)](${link}/): 快速开始、常见主题参数、Vercel/Cloudflare Pages 部署与版本升级指南`,
+      '- [NotionNext 开发与新版教程 (VitePress)](https://notionnext.tangly1024.com): 开发者架构规范、主题迁移手册与 AI 配置说明',
+      '',
+      '## Matrix Ecosystem',
+      '- [Tangly 实战博客](https://blog.tangly1024.com): 全栈工程、一人公司商业化与 AI 工作流实战随笔',
+      '- [Tangly SEO & GEO Lab](https://seo.tangly1024.com): 30 秒独立站实时体检舱与《2026 SEO & GEO 实战 12 讲》',
+      '- [Tangly Launchpad · 一人公司商业工场](https://starter.tangly1024.com): Tangly OS 商业官网套件 ($59) 与标准化商业工具收银台',
+      '- [已购订单与交付提取中心](https://starter.tangly1024.com/orders/lookup): 凭订单号或提取凭证码找回商业套件授权与诊断报告',
       ''
     ].join('\n')
   }
