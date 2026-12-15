@@ -112,7 +112,13 @@ const ExternalPlugin = props => {
     NOTION_CONFIG
   )
   const TIANLI_KEY = siteConfig('TianliGPT_KEY', null, NOTION_CONFIG)
-  const GLOBAL_JS = siteConfig('GLOBAL_JS', '', NOTION_CONFIG)
+  const DISABLE_GLOBAL_JS =
+    String(process.env.NEXT_PUBLIC_DISABLE_GLOBAL_JS || '')
+      .trim()
+      .toLowerCase() === 'true'
+  const GLOBAL_JS = DISABLE_GLOBAL_JS
+    ? ''
+    : siteConfig('GLOBAL_JS', '', NOTION_CONFIG)
   const CLARITY_ID = siteConfig('CLARITY_ID', null, NOTION_CONFIG)
   const IMG_SHADOW = siteConfig('IMG_SHADOW', null, NOTION_CONFIG)
   const ANIMATE_CSS_URL = siteConfig('ANIMATE_CSS_URL', null, NOTION_CONFIG)
