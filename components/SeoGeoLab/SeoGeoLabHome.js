@@ -78,6 +78,11 @@ function SeoGeoLabWorkspace() {
   const [leadMsg, setLeadMsg] = useState('')
 
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false)
+  const [selectedSkuKey, setSelectedSkuKey] = useState('seo-audit-single')
+  const openCheckout = useCallback((skuKey = 'seo-audit-single') => {
+    setSelectedSkuKey(skuKey)
+    setCheckoutModalOpen(true)
+  }, [])
   const [showTokenInput, setShowTokenInput] = useState(false)
   const [accessToken, setAccessToken] = useState('')
   const [proStreaming, setProStreaming] = useState(false)
@@ -469,14 +474,22 @@ function SeoGeoLabWorkspace() {
                 </form>
 
                 <div className='flex flex-col gap-1.5 sm:col-span-7 sm:items-end'>
-                  <button
-                    type='button'
-                    onClick={() => setCheckoutModalOpen(true)}
-                    className='w-full rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-5 py-3 text-sm font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 sm:w-auto'>
-                    🔓 $9.9 解锁定制修复包
-                  </button>
+                  <div className='flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end'>
+                    <button
+                      type='button'
+                      onClick={() => openCheckout('seo-audit-pass')}
+                      className='w-full rounded-xl border border-amber-400/40 bg-amber-400/15 px-4 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400/25 sm:w-auto'>
+                      ⚡ $29 十次通行证（仅 $2.9/次）
+                    </button>
+                    <button
+                      type='button'
+                      onClick={() => openCheckout('seo-audit-single')}
+                      className='w-full rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-5 py-3 text-sm font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 sm:w-auto'>
+                      🔓 $9.9 单次解锁
+                    </button>
+                  </div>
                   <div className='text-[11px] text-zinc-400'>
-                    含定制修复代码、llms.txt 与 30 个长尾词
+                    含定制修复代码、llms.txt 与 30 个长尾词（十次通行证支持 seo 与 starter 双站通用）
                   </div>
                   <button
                     type='button'
@@ -672,7 +685,7 @@ function SeoGeoLabWorkspace() {
       <LemonOverlayModal
         isOpen={checkoutModalOpen}
         onClose={() => setCheckoutModalOpen(false)}
-        skuConfig={PRODUCT_SKUS['seo-audit-single']}
+        skuConfig={PRODUCT_SKUS[selectedSkuKey] || PRODUCT_SKUS['seo-audit-single']}
         sourceSite='seo'
         targetUrl={auditResult?.targetUrl || targetUrl}
         onPaymentSuccess={handleLemonSuccess}
