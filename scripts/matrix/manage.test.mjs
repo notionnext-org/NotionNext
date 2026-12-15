@@ -3,8 +3,10 @@ import test from 'node:test'
 import {
   evaluateDeployGitGuard,
   evaluateDeployStatusSnapshot,
+  evaluateMainSiteAudit,
   isCommitShaMatched,
   parseCliArgs,
+  sanitizePublicConfigMap,
   selectEffectiveProductionDeployment,
   selectQueuedDeploymentsToCancel,
   triggerCfDeployment
@@ -288,4 +290,121 @@ test('selectQueuedDeploymentsToCancel protects keepProjects, completed, and buil
     firstRun.map(d => d.id),
     ['dep-q-prod', 'dep-b-prev']
   )
+})
+
+test('parseCliArgs parses audit-main options and sanitizePublicConfigMap masks secrets', () => {
+  const auditArgs = parseCliArgs([
+    'audit-main',
+    '--url=https://www.tangly1024.com',
+    '--article-path=/article/test-post',
+    '--wait-ms=5000',
+    '--skip-cf'
+  ])
+  assert.equal(auditArgs.mode, 'audit-main')
+  assert.equal(auditArgs.url, 'https://www.tangly1024.com')
+  assert.equal(auditArgs['article-path'], '/article/test-post')
+  assert.equal(auditArgs['wait-ms'], '5000')
+  assert.equal(auditArgs['skip-cf'], true)
+
+  const sanitizedCf = sanitizePublicConfigMap(
+    {
+      NEXT_PUBLIC_THEME: { type: 'plain_text', value: 'tangly' },
+      NOTION_TOKEN: { type: 'secret_text', value: 'secret_super_private' },
+      ADMIN_API_KEY: { type: 'plain_text', value: 'key-123456' }
+    },
+    { mode: 'cf' }
+  )
+  assert.deepEqual(sanitizedCf, {
+    ADMIN_API_KEY: { type: 'plain_text', configured: true, value: '[REDACTED]' },
+    NEXT_PUBLIC_THEME: { type: 'plain_text', value: 'tangly' },
+    NOTION_TOKEN: { type: 'secret_text', configured: true }
+  })
+})
+
+test('evaluateMainSiteAudit classifies severe ads and bloat signals vs clean baseline idempotently', () => {
+  const bloatedInput = {
+    cfConfig: {
+      productionEnvVars: {
+        NEXT_PUBLIC_THEME: { type: 'plain_text', value: 'tangly' },
+        NEXT_PUBLIC_ADSENSE_GOOGLE_ID: { type: 'plain_text', value: 'ca-pub-2708419466378217' }
+      }
+    },
+    notionConfig: {
+      THEME: 'tangly',
+      GLOBAL_CSS: '.bg-primary{background-color:#433D8B !important;}',
+      STARTER_PRICING_TEXT: 'legacy',
+      AD_WWADS_ID: '123'
+    },
+    adsTxt: 'google.com, pub-2708419466378217, DIRECT, f08c47fec0942fa0',
+    homeDesktop: {
+      loaded: true,
+      themeIdFromDom: 'theme-tangly',
+      hasPosterDom: true,
+      hasLegacyBentoCss: true,
+      inlineStyleTagCount: 4,
+      inlineStyleTotalChars: 48200,
+      splitCharCount: 28,
+      canvasList: [{ width: 1280, height: 820 }],
+      hasCursorGlow: true,
+      metaColorScheme: 'light',
+      bodyBg: 'rgb(7, 7, 10)',
+      headerNav: { visibleNavLinkCount: 5, hasHamburgerButton: false },
+      adInventory: {
+        adScripts: ['https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', 'https://cdn.wwads.cn/js/makemoney.js'],
+        adsenseIns: [{ visible: true, isFixedOrSticky: true }],
+        autoPlacedNodes: [{ visible: true }, { visible: true }],
+        wwadsNodes: [{ visible: true }],
+        visibleAdCount: 3,
+        fixedAdCount: 1,
+        adViewportRatioPct: 18.5
+      }
+    },
+    homeMobile: {
+      loaded: true,
+      headerNav: { visibleNavLinkCount: 0, hasHamburgerButton: false, mobileNavMissing: true },
+      adInventory: {
+        adScripts: ['https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'],
+        autoPlacedNodes: [{ visible: true }],
+        visibleAdCount: 1,
+        fixedAdCount: 1,
+        adViewportRatioPct: 16
+      }
+    },
+    articleDesktop: { loaded: true, adInventory: { visibleAdCount: 2 } },
+    articleMobile: { loaded: true, adInventory: { visibleAdCount: 2 } }
+  }
+
+  const res1 = evaluateMainSiteAudit(bloatedInput)
+  const res2 = evaluateMainSiteAudit(bloatedInput)
+  assert.deepEqual(res1, res2)
+  assert.equal(res1.ok, true)
+  assert.equal(res1.themeIdentity.detectedTheme, 'tangly')
+  assert.equal(res1.adInventory.intrusivenessLevel, 'severe')
+  assert.equal(res1.adInventory.dualNetworkRendered, true)
+
+  const signalIds = res1.bloatSignals.map(s => s.id)
+  assert.ok(signalIds.includes('mobile-nav-missing'))
+  assert.ok(signalIds.includes('inline-css-heavy'))
+  assert.ok(signalIds.includes('split-char-nodes'))
+  assert.ok(signalIds.includes('stacked-motion-layers'))
+  assert.ok(signalIds.includes('config-style-conflict'))
+  assert.ok(signalIds.includes('ad-network-bloat'))
+
+  const cleanAudit = evaluateMainSiteAudit({
+    homeDesktop: {
+      loaded: true,
+      themeIdFromDom: 'theme-tangly',
+      inlineStyleTotalChars: 4200,
+      headerNav: { visibleNavLinkCount: 4, hasHamburgerButton: false },
+      adInventory: { visibleAdCount: 0 }
+    },
+    homeMobile: {
+      loaded: true,
+      headerNav: { visibleNavLinkCount: 0, hasHamburgerButton: true, mobileNavMissing: false },
+      adInventory: { visibleAdCount: 0 }
+    }
+  })
+  assert.equal(cleanAudit.ok, true)
+  assert.equal(cleanAudit.adInventory.intrusivenessLevel, 'none')
+  assert.deepEqual(cleanAudit.bloatSignals, [])
 })
