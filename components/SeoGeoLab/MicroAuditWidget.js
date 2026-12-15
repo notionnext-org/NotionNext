@@ -50,13 +50,13 @@ export default function MicroAuditWidget({ focus = 'llms_txt', defaultPrompt = '
   return (
     <div
       data-testid='micro-audit-widget'
-      className='rounded-2xl border border-white/10 bg-[#10141d] p-5 text-zinc-100 shadow-sm'>
-      <div className='inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300'>
-        <span className='h-1.5 w-1.5 rounded-full bg-emerald-400' />
+      className='rounded-2xl border border-white/10 bg-[#0e0f14] p-5 text-[#f2f0eb] shadow-sm'>
+      <div className='inline-flex items-center gap-1.5 rounded-full border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#ff8a5b]'>
+        <span className='h-1.5 w-1.5 rounded-full bg-[#ff5a1f]' />
         <span>边学边测 · LIVE LAB</span>
       </div>
-      <h4 className='mt-2.5 text-sm font-bold text-white'>{meta.title}</h4>
-      <p className='mt-1 text-xs leading-relaxed text-zinc-400'>
+      <h4 className='mt-2.5 text-sm font-bold text-[#f2f0eb]'>{meta.title}</h4>
+      <p className='mt-1 text-xs leading-relaxed text-[#9a968d]'>
         {defaultPrompt || meta.desc}
       </p>
 
@@ -70,12 +70,12 @@ export default function MicroAuditWidget({ focus = 'llms_txt', defaultPrompt = '
           value={url}
           onChange={e => setUrl(e.target.value)}
           placeholder='https://yourdomain.com'
-          className='w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-emerald-400'
+          className='w-full rounded-xl border border-white/15 bg-[#07070a] px-3 py-2 text-xs text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
         />
         <button
           type='submit'
           disabled={loading}
-          className='w-full rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60'>
+          className='w-full rounded-xl bg-[#ff5a1f] px-3 py-2 text-xs font-bold text-[#07070a] transition hover:bg-[#ff703a] disabled:opacity-60'>
           {loading ? '实测抓取中...' : '⚡ 立即单点实测'}
         </button>
       </form>
@@ -89,27 +89,27 @@ export default function MicroAuditWidget({ focus = 'llms_txt', defaultPrompt = '
       {result && (
         <div className='mt-4 space-y-2.5 border-t border-white/10 pt-3 text-xs'>
           <div className='grid grid-cols-3 gap-1.5 text-center'>
-            <div className='rounded-lg border border-white/5 bg-white/[0.04] p-2'>
-              <div className='text-[10px] text-zinc-400'>技术 SEO</div>
-              <div className='font-mono text-sm font-bold text-white'>
+            <div className='rounded-lg border border-white/10 bg-[#14161f] p-2'>
+              <div className='text-[10px] text-[#9a968d]'>技术 SEO</div>
+              <div className='font-mono text-sm font-bold text-[#f2f0eb]'>
                 {result.scores.technical}
               </div>
             </div>
-            <div className='rounded-lg border border-white/5 bg-white/[0.04] p-2'>
-              <div className='text-[10px] text-zinc-400'>GEO 引用力</div>
-              <div className='font-mono text-sm font-bold text-emerald-400'>
+            <div className='rounded-lg border border-white/10 bg-[#14161f] p-2'>
+              <div className='text-[10px] text-[#9a968d]'>GEO 引用力</div>
+              <div className='font-mono text-sm font-bold text-[#ff8a5b]'>
                 {result.scores.geo}
               </div>
             </div>
-            <div className='rounded-lg border border-white/5 bg-white/[0.04] p-2'>
-              <div className='text-[10px] text-zinc-400'>转化动线</div>
-              <div className='font-mono text-sm font-bold text-amber-400'>
+            <div className='rounded-lg border border-white/10 bg-[#14161f] p-2'>
+              <div className='text-[10px] text-[#9a968d]'>转化动线</div>
+              <div className='font-mono text-sm font-bold text-amber-300'>
                 {result.scores.conversion}
               </div>
             </div>
           </div>
 
-          <div className='space-y-1 text-[11px] text-zinc-300'>
+          <div className='space-y-1 text-[11px] text-[#d6d3cb]'>
             <div className='flex justify-between'>
               <span>llms.txt</span>
               <span className={result.signals.llmsOk ? 'font-semibold text-emerald-400' : 'font-semibold text-rose-400'}>
@@ -133,14 +133,14 @@ export default function MicroAuditWidget({ focus = 'llms_txt', defaultPrompt = '
           <div className='flex gap-2 pt-1'>
             <a
               href={`/?url=${encodeURIComponent(result.targetUrl)}`}
-              className='flex-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-center text-[11px] font-medium text-zinc-200 hover:bg-white/10'>
+              className='flex-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-center text-[11px] font-medium text-[#f2f0eb] hover:bg-white/10'>
               完整报告
             </a>
             {onUnlockPro && (
               <button
                 type='button'
                 onClick={() => onUnlockPro(result.targetUrl)}
-                className='flex-1 rounded-lg bg-emerald-500/15 px-2 py-1.5 text-center text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25'>
+                className='flex-1 rounded-lg border border-[#ff5a1f]/40 bg-[#ff5a1f]/15 px-2 py-1.5 text-center text-[11px] font-semibold text-[#ff8a5b] hover:bg-[#ff5a1f]/25'>
                 $9.9 生成修复代码
               </button>
             )}

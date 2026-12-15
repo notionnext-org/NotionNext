@@ -178,26 +178,30 @@ const ExternalPlugin = props => {
       return () => window.clearTimeout(timeoutId)
     }
 
+    const safeLoad = (url, type) => {
+      Promise.resolve(loadExternalResource(url, type)).catch(() => {})
+    }
+
     const cancelTasks = []
     cancelTasks.push(
       scheduleTask(() => {
-        loadExternalResource('/css/custom.css', 'css')
-        loadExternalResource('/js/custom.js', 'js')
+        safeLoad('/css/custom.css', 'css')
+        safeLoad('/js/custom.js', 'js')
 
         if (IMG_SHADOW) {
-          loadExternalResource('/css/img-shadow.css', 'css')
+          safeLoad('/css/img-shadow.css', 'css')
         }
 
         if (ANIMATE_CSS_URL) {
-          loadExternalResource(ANIMATE_CSS_URL, 'css')
+          safeLoad(ANIMATE_CSS_URL, 'css')
         }
 
         for (const url of externalJsList) {
-          loadExternalResource(url, 'js')
+          safeLoad(url, 'js')
         }
 
         for (const url of externalCssList) {
-          loadExternalResource(url, 'css')
+          safeLoad(url, 'css')
         }
       })
     )
