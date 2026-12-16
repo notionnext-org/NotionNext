@@ -159,6 +159,29 @@ const SiteHeader = () => {
         </div>
 
         <div className='flex items-center gap-3'>
+          <nav
+            aria-label='移动端导航'
+            className='flex items-center gap-3.5 text-xs md:hidden'
+          >
+            <SmartLink
+              href={`${prefix}#lab`}
+              className='tangly-nav-link whitespace-nowrap'
+            >
+              实验
+            </SmartLink>
+            <SmartLink
+              href={c('TANGLY_POSTER_BLOG_URL') || 'https://blog.tangly1024.com'}
+              className='tangly-nav-link whitespace-nowrap'
+            >
+              博客↗
+            </SmartLink>
+            <SmartLink
+              href='/archive'
+              className='tangly-nav-link whitespace-nowrap'
+            >
+              归档
+            </SmartLink>
+          </nav>
           {c('TANGLY_STATUS_TEXT') && (
             <span className='tangly-status-pill hidden sm:inline-flex'>
               <span className='tangly-status-dot' aria-hidden='true' />
@@ -761,18 +784,18 @@ const LayoutSlug = props => {
   const toc = Array.isArray(post?.toc) ? post.toc : []
   const hasToc = toc.length > 0
   const cover = post?.pageCoverThumbnail || post?.pageCover
-  const [readProgress, setReadProgress] = useState(0)
+  const progressBarRef = useRef(null)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onScroll = () => {
+      const bar = progressBarRef.current
+      if (!bar) return
       const doc = document.documentElement
       const total = doc.scrollHeight - window.innerHeight
-      if (total <= 0) {
-        setReadProgress(0)
-        return
-      }
-      setReadProgress(Math.max(0, Math.min(1, window.scrollY / total)))
+      const progress =
+        total <= 0 ? 0 : Math.max(0, Math.min(1, window.scrollY / total))
+      bar.style.transform = `scaleX(${progress})`
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -787,13 +810,16 @@ const LayoutSlug = props => {
     )
   }
 
+  const isPost = post?.type === 'Post'
+
   return (
     <main>
       {/* 顶部实时阅读进度条 */}
       <div className='tangly-read-progress-wrap' aria-hidden='true'>
         <div
+          ref={progressBarRef}
           className='tangly-read-progress-bar'
-          style={{ transform: `scaleX(${readProgress})` }}
+          style={{ transform: 'scaleX(0)' }}
         />
       </div>
 
@@ -867,44 +893,48 @@ const LayoutSlug = props => {
         <article id='article-wrapper' className='min-w-0 max-w-3xl'>
           <NotionPage {...props} />
 
-          <div className='mt-10 border-t border-[var(--tangly-hairline)] pt-6'>
-            <ShareBar post={post} />
-          </div>
+          {isPost && (
+            <>
+              <div className='mt-10 border-t border-[var(--tangly-hairline)] pt-6'>
+                <ShareBar post={post} />
+              </div>
 
-          {(prev || next) && (
-            <nav aria-label='上下篇导航' className='tangly-prev-next'>
-              {prev ? (
-                <SmartLink href={getPostHref(prev)} className='tangly-pn-card'>
-                  <span className='tangly-mono tangly-muted text-xs'>
-                    ← 上一篇
-                  </span>
-                  <span className='tangly-serif text-base font-bold'>
-                    {prev.title}
-                  </span>
-                </SmartLink>
-              ) : (
-                <div />
+              {(prev || next) && (
+                <nav aria-label='上下篇导航' className='tangly-prev-next'>
+                  {prev ? (
+                    <SmartLink href={getPostHref(prev)} className='tangly-pn-card'>
+                      <span className='tangly-mono tangly-muted text-xs'>
+                        ← 上一篇
+                      </span>
+                      <span className='tangly-serif text-base font-bold'>
+                        {prev.title}
+                      </span>
+                    </SmartLink>
+                  ) : (
+                    <div />
+                  )}
+
+                  {next && (
+                    <SmartLink
+                      href={getPostHref(next)}
+                      className='tangly-pn-card sm:text-right'
+                    >
+                      <span className='tangly-mono tangly-muted text-xs'>
+                        下一篇 →
+                      </span>
+                      <span className='tangly-serif text-base font-bold'>
+                        {next.title}
+                      </span>
+                    </SmartLink>
+                  )}
+                </nav>
               )}
 
-              {next && (
-                <SmartLink
-                  href={getPostHref(next)}
-                  className='tangly-pn-card sm:text-right'
-                >
-                  <span className='tangly-mono tangly-muted text-xs'>
-                    下一篇 →
-                  </span>
-                  <span className='tangly-serif text-base font-bold'>
-                    {next.title}
-                  </span>
-                </SmartLink>
-              )}
-            </nav>
+              <div className='mt-10'>
+                <Comment frontMatter={post} />
+              </div>
+            </>
           )}
-
-          <div className='mt-10'>
-            <Comment frontMatter={post} />
-          </div>
         </article>
 
         {hasToc && (
