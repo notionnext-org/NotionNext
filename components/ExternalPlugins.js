@@ -212,15 +212,19 @@ const ExternalPlugin = props => {
   }, [ANIMATE_CSS_URL, IMG_SHADOW, externalCssList, externalJsList])
 
   const router = useRouter()
+  const routePath = router?.asPath
   useEffect(() => {
+    if (typeof window === 'undefined' || routePath === undefined) return
+    let adsTimer = null
+
     // 异步渲染谷歌广告
     if (ADSENSE_GOOGLE_ID) {
-      setTimeout(() => {
+      adsTimer = window.setTimeout(() => {
         initGoogleAdsense(ADSENSE_GOOGLE_ID)
       }, 3000)
     }
 
-    setTimeout(() => {
+    const innerUrlTimer = window.setTimeout(() => {
       // 映射url
       convertInnerUrl({
         allPages: innerLinkPages,
@@ -228,8 +232,13 @@ const ExternalPlugin = props => {
         innerPageUrlParentPath: INNER_PAGE_URL_PARENT_PATH
       })
     }, 500)
+
+    return () => {
+      if (adsTimer) window.clearTimeout(adsTimer)
+      window.clearTimeout(innerUrlTimer)
+    }
   }, [
-    router,
+    routePath,
     ADSENSE_GOOGLE_ID,
     INNER_PAGE_URL_PARENT_PATH,
     innerLinkPages,
