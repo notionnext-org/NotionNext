@@ -582,7 +582,7 @@ async function runCleanStarter(args) {
         .replace("role: 'AI 创业与海外创业者的一站式服务',", "role: 'Tangly Launchpad · 一人公司商业工场',")
         .replace(
           "summary: '进去先看清单、样例和工具，把想法变成一次能测试、能预览、能收费的页面或服务。',",
-          "summary: '3 分钟一人公司 MVP 商业闭环推演沙盒 + 3 款严选标准化数字商品收银台（Tangly OS 商业套件 / SEO&GEO 体检包 / 1v1 架构诊断）。',"
+          "summary: '3 分钟一人公司 MVP 商业闭环推演沙盒 + 6 款严选标准化数字商品收银台（Tangly OS 商业套件 / 全家桶 / SEO&GEO 体检与月订 / 1v1 架构诊断）。',"
         )
         .replace("labHref: 'https://starter.tangly1024.com/#ai-tools',", "labHref: 'https://starter.tangly1024.com/#sandbox',")
         .replace("labCta: '看 AI 工具实验室',", "labCta: '3 分钟 MVP 沙盒',")

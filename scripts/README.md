@@ -30,7 +30,7 @@
 ## Tangly 双翼商业化矩阵（`blog` + `seo` + `starter` + Lemon Squeezy）(`scripts/matrix/manage.mjs`)
 
 - **唯一主入口**：`scripts/matrix/manage.mjs`（`yarn matrix:manage`，支持 `plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | cancel-queued | verify | verify-local-ui | rollback`）
-- **导出隔离后处理钩子**：`scripts/matrix/prepare-site-export.mjs`（挂载于 `yarn export` 末尾，依据 `NEXT_PUBLIC_SITE_MODE=blog|seo|starter|docs` 自动生成隔离的 `out/robots.txt`、`out/llms.txt`、`out/sitemap.xml` 与纯 ASCII 301 `out/_redirects`，并支持 opt-in 的 `EXPORT_SECURITY_HEADERS` / `EXPORT_CSP_POLICY` / `EXPORT_CUSTOM_REDIRECTS`）
+- **导出隔离后处理钩子**：`scripts/matrix/prepare-site-export.mjs`（挂载于 `yarn export` 末尾，依据 `NEXT_PUBLIC_SITE_MODE=blog|seo|starter|docs` 自动生成隔离的 `out/robots.txt`、`out/llms.txt`（`starter` 已同步 6 款商业 SKU 含 `$149` All-In 与 `$19/月` 订阅）、`out/sitemap.xml` 与纯 ASCII 301 `out/_redirects`，并支持 opt-in 的 `EXPORT_SECURITY_HEADERS` / `EXPORT_CSP_POLICY` / `EXPORT_CUSTOM_REDIRECTS`）
 - **快捷包装入口**：
   - `node scripts/rebuild-seo-notion.js --authorized=yes`：幂等创建/复用 `Tangly SEO & GEO Lab · 12 讲实战手册` Notion 库、锁定 `Config` 表并写入 12 讲完整正文，回写 `SEO_NOTION_DB_ID` 至 `.env.copilot.local`
   - `node scripts/clean-starter-notion.js --authorized=yes`：清理旧 `Starter` / `LP-xxx` 残留并统一 `www` (`apps/home`) 与 `starter` 描述口径为 `Tangly Launchpad · 一人公司商业工场`

@@ -305,7 +305,7 @@ function LaunchpadWorkspace() {
         </div>
       </section>
 
-      {/* 下半屏：严选 4 款商业基建 (Bento Grid) */}
+      {/* 下半屏：严选 6 款商业基建 (Bento Grid) */}
       <section id='shelf' className='mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14'>
         <div className='mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end'>
           <div>
@@ -313,7 +313,7 @@ function LaunchpadWorkspace() {
               CURATED SHELF
             </div>
             <h2 className='mt-2 text-2xl font-extrabold text-[#f2f0eb] sm:text-3xl'>
-              严选 4 款商业基建
+              严选 6 款商业基建
             </h2>
             <p className='mt-1.5 text-sm text-[#9a968d]'>
               即买即用，支付后自动交付凭证与源码。
@@ -353,7 +353,7 @@ function LaunchpadWorkspace() {
               </h3>
               <div className='mt-3 flex items-baseline gap-2'>
                 <span className='font-mono text-4xl font-extrabold text-[#ff5a1f]'>$59</span>
-                <span className='text-xs text-[#9a968d]'>买断</span>
+                <span className='text-xs text-[#9a968d]'>极客版 / $149 全家桶</span>
                 <span className='text-sm text-[#69665f] line-through'>$129</span>
               </div>
               <p className='mt-3 text-xs leading-relaxed text-[#d6d3cb]'>
@@ -374,13 +374,22 @@ function LaunchpadWorkspace() {
               </details>
             </div>
 
-            <button
-              type='button'
-              onClick={() => setCheckoutSku(PRODUCT_SKUS['tangly-os-pro'])}
-              data-testid='buy-product-01'
-              className='mt-6 h-11 w-full rounded-xl bg-[#ff5a1f] px-5 text-sm font-bold text-[#07070a] transition hover:bg-[#ff703a]'>
-              $59 立即买断
-            </button>
+            <div className='mt-6 grid grid-cols-2 gap-2.5'>
+              <button
+                type='button'
+                onClick={() => setCheckoutSku(PRODUCT_SKUS['tangly-os-pro'])}
+                data-testid='buy-product-01'
+                className='h-11 rounded-xl bg-[#ff5a1f] px-3 text-xs font-bold text-[#07070a] transition hover:bg-[#ff703a]'>
+                $59 极客版
+              </button>
+              <button
+                type='button'
+                onClick={() => setCheckoutSku(PRODUCT_SKUS['tangly-os-pro-allin'])}
+                data-testid='buy-product-01-allin'
+                className='h-11 rounded-xl border border-[#ff5a1f]/50 bg-[#ff5a1f]/15 px-3 text-xs font-bold text-[#ff8a5b] transition hover:bg-[#ff5a1f]/25'>
+                $149 全家桶
+              </button>
+            </div>
           </article>
 
           {/* Product 02: SEO & GEO Audit ($9.9 / $29) */}
@@ -399,7 +408,7 @@ function LaunchpadWorkspace() {
               </h3>
               <div className='mt-3 flex items-baseline gap-2'>
                 <span className='font-mono text-4xl font-extrabold text-[#f2f0eb]'>$9.9</span>
-                <span className='text-xs text-[#9a968d]'>/ 次 · 季卡 $29</span>
+                <span className='text-xs text-[#9a968d]'>/ 次 · 季卡 $29 · 月订 $19</span>
               </div>
               <p className='mt-3 text-xs leading-relaxed text-[#d6d3cb]'>
                 抓包并生成可上线修复代码。
@@ -419,18 +428,27 @@ function LaunchpadWorkspace() {
               </details>
             </div>
 
-            <div className='mt-6 grid grid-cols-2 gap-2.5'>
+            <div className='mt-6 space-y-2.5'>
+              <div className='grid grid-cols-2 gap-2.5'>
+                <button
+                  type='button'
+                  onClick={() => setCheckoutSku(PRODUCT_SKUS['seo-audit-single'])}
+                  className='h-11 rounded-xl bg-[#f2f0eb] px-3 text-xs font-bold text-[#07070a] transition hover:bg-white'>
+                  $9.9 单次
+                </button>
+                <button
+                  type='button'
+                  onClick={() => setCheckoutSku(PRODUCT_SKUS['seo-audit-pass'])}
+                  className='h-11 rounded-xl border border-white/20 bg-white/[0.05] px-3 text-xs font-bold text-[#f2f0eb] transition hover:border-[#ff5a1f]/50 hover:text-[#ff8a5b]'>
+                  $29 季卡
+                </button>
+              </div>
               <button
                 type='button'
-                onClick={() => setCheckoutSku(PRODUCT_SKUS['seo-audit-single'])}
-                className='h-11 rounded-xl bg-[#f2f0eb] px-3 text-xs font-bold text-[#07070a] transition hover:bg-white'>
-                $9.9 单次
-              </button>
-              <button
-                type='button'
-                onClick={() => setCheckoutSku(PRODUCT_SKUS['seo-audit-pass'])}
-                className='h-11 rounded-xl border border-white/20 bg-white/[0.05] px-3 text-xs font-bold text-[#f2f0eb] transition hover:border-[#ff5a1f]/50 hover:text-[#ff8a5b]'>
-                $29 季卡
+                onClick={() => setCheckoutSku(PRODUCT_SKUS['seo-geo-monitor-monthly'])}
+                data-testid='buy-seo-monthly'
+                className='h-10 w-full rounded-xl border border-[#ff5a1f]/35 bg-[#ff5a1f]/10 px-3 text-xs font-semibold text-[#ff8a5b] transition hover:bg-[#ff5a1f]/20'>
+                $19/月 连续监测订阅
               </button>
             </div>
           </article>

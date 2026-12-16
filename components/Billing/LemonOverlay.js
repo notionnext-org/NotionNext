@@ -135,7 +135,9 @@ export default function LemonOverlayModal({
 
         <div className='mt-4 flex items-baseline gap-2 rounded-xl border border-white/10 bg-[#14161f] px-4 py-3'>
           <span className='font-mono text-2xl font-bold text-[#ff5a1f]'>${skuConfig.priceUsd}</span>
-          <span className='text-xs text-[#9a968d]'>USD</span>
+          <span className='text-xs text-[#9a968d]'>
+            {skuConfig.billingType === 'recurring' ? '/ 月 · USD（可随时退订）' : 'USD'}
+          </span>
           {skuConfig.compareAtUsd && (
             <span className='ml-2 text-xs text-[#69665f] line-through'>${skuConfig.compareAtUsd}</span>
           )}
@@ -171,7 +173,11 @@ export default function LemonOverlayModal({
               type='submit'
               disabled={loading}
               className='flex h-11 w-full items-center justify-center rounded-xl bg-[#ff5a1f] px-4 text-sm font-bold text-[#07070a] transition hover:bg-[#ff703a] disabled:opacity-60'>
-              {loading ? '正在打开 Creem 安全结账页...' : `🔒 立即支付 $${skuConfig.priceUsd} 并原地解锁`}
+              {loading
+                ? '正在打开 Creem 安全结账页...'
+                : skuConfig.billingType === 'recurring'
+                  ? `🔒 立即订阅 $${skuConfig.priceUsd}/月 并原地解锁`
+                  : `🔒 立即支付 $${skuConfig.priceUsd} 并原地解锁`}
             </button>
           </form>
         ) : leadSubmitted ? (
