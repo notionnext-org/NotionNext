@@ -11,6 +11,12 @@ import {
 import { PRODUCT_SKUS } from '@/lib/lemonsqueezy/catalog'
 import playbookData from '@/data/seo-playbook-12.json'
 
+function resolveBillingApiBase() {
+  return String(process.env.NEXT_PUBLIC_BILLING_API_BASE || '')
+    .trim()
+    .replace(/\/+$/, '')
+}
+
 const SAMPLE_TARGETS = [
   { label: 'blog.tangly1024.com', url: 'https://blog.tangly1024.com' },
   { label: 'www.tangly1024.com', url: 'https://www.tangly1024.com' },
@@ -68,6 +74,7 @@ function ScoreMeter({ label, score, tone = 'emerald', hint }) {
 }
 
 function SeoGeoLabWorkspace() {
+  const billingBase = resolveBillingApiBase()
   const [targetUrl, setTargetUrl] = useState('https://blog.tangly1024.com')
   const [auditing, setAuditing] = useState(false)
   const [auditError, setAuditError] = useState('')
@@ -137,7 +144,7 @@ function SeoGeoLabWorkspace() {
     setLeadLoading(true)
     setLeadMsg('')
     try {
-      const res = await fetch('/api/copilot/lead', {
+      const res = await fetch(`${billingBase}/api/copilot/lead`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -175,7 +182,7 @@ function SeoGeoLabWorkspace() {
       setProStatus('⚡ 正在核验凭证并连接 Gemini 4 生成定制修复代码包...')
 
       try {
-        const res = await fetch('/api/seo/audit-pro', {
+        const res = await fetch(`${billingBase}/api/seo/audit-pro`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -229,7 +236,7 @@ function SeoGeoLabWorkspace() {
         setProStatus('')
       }
     },
-    [accessToken, auditResult?.auditId, auditResult?.targetUrl, targetUrl]
+    [accessToken, auditResult?.auditId, auditResult?.targetUrl, billingBase, targetUrl]
   )
 
   const handleLemonSuccess = async ({ orderId, email }) => {
@@ -238,7 +245,7 @@ function SeoGeoLabWorkspace() {
     setProStatus('✅ 支付完成！正在同步 Webhook 提取凭证并启动定制生成...')
     for (let attempt = 0; attempt < 6; attempt++) {
       await new Promise(r => setTimeout(r, 1500))
-      const lookup = await fetch('/api/billing/lookup', {
+      const lookup = await fetch(`${billingBase}/api/billing/lookup`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email, orderId })
@@ -501,90 +508,186 @@ function SeoGeoLabWorkspace() {
                       </button>
                     </div>
                     <div className='mt-1 text-[11px] text-[#9a968d]'>
-                      含定制 SEO 代码、llms.txt 与 30 个长尾词（$29 支持 seo / starter 双站通用）
+                      含定制 SEO 代码、llms.txt 与 30 个长尾词（$29 季卡与 $19/月订阅支持 seo / starter 双站通用）
                     </div>
                   </div>
                   <div className='mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap'>
                     <button
                       type='button'
+                      data-testid='seo-result-buy-single'
+                      onClick={() => openCheckout('seo-audit-single')}
+                      className='h-10 rounded-xl bg-[#ff5a1f] px-4 text-xs font-bold text-[#07070a] shadow-lg shadow-[#ff5a1f]/20 transition hover:bg-[#ff703a]'>
+                      🔓 $9.9 单次解锁
+                    </button>
+                    <button
+                      type='button'
+                      data-testid='seo-result-buy-pass'
                       onClick={() => openCheckout('seo-audit-pass')}
                       className='h-10 rounded-xl border border-[#ff5a1f]/40 bg-[#ff5a1f]/10 px-4 text-xs font-bold text-[#ffb08f] transition hover:bg-[#ff5a1f]/20'>
                       ⚡ $29 十次通行证（仅 $2.9/次）
                     </button>
                     <button
                       type='button'
-                      onClick={() => openCheckout('seo-audit-single')}
-                      className='h-10 rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-[#07070a] shadow-lg shadow-[#ff5a1f]/20 transition hover:bg-[#ff703a]'>
-                      🔓 $9.9 单次解锁
+                      data-testid='seo-result-buy-monthly'
+                      onClick={() => openCheckout('seo-geo-monitor-monthly')}
+                      className='h-10 rounded-xl border border-white/20 bg-white/[0.06] px-4 text-xs font-bold text-[#f2f0eb] transition hover:border-[#ff5a1f]/50 hover:text-[#ff8a5b]'>
+                      🔄 $19/月 连续监测（30次/月）
                     </button>
                   </div>
                 </div>
               </div>
+            </div>
+          )}
 
-              {/* 凭证码核销 + Pro 报告流式输出区 */}
-              {(showTokenInput || proMarkdown || proStatus || proError) && (
-                <div className='space-y-3 rounded-2xl border border-[#ff5a1f]/30 bg-[#0b0c11] p-5'>
-                  {showTokenInput && (
-                    <div className='flex flex-col gap-2 sm:flex-row'>
-                      <input
-                        type='text'
-                        value={accessToken}
-                        onChange={e => setAccessToken(e.target.value)}
-                        placeholder='输入支付后获得的凭证码，例如 TGLY-SEO-XXXXXXXXXX'
-                        className='h-10 min-w-0 flex-1 rounded-xl border border-white/15 bg-[#07070a] px-3.5 font-mono text-xs text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
-                      />
+          {/* 首屏常驻 Creem 全球收银直连方案条（未体检前即可直接选购） */}
+          <div
+            id='seo-plans'
+            data-testid='seo-direct-plans'
+            className='mx-auto mt-7 max-w-4xl rounded-3xl border border-white/10 bg-[#0e0f14] p-5 sm:p-6'>
+            <div className='flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5'>
+              <div>
+                <div className='font-mono text-[11px] font-bold tracking-wider text-[#ff8a5b]'>
+                  CREEM 全球安全收银 · 即买即得提取凭证
+                </div>
+                <p className='mt-1 text-xs text-[#9a968d]'>
+                  支持 $9.9 单次修复代码包、$29 十次双站通行证，以及 $19/月 连续监测与自动复检订阅。
+                </p>
+              </div>
+              <div className='flex flex-wrap items-center gap-3 text-xs'>
+                <button
+                  type='button'
+                  onClick={() => setShowTokenInput(v => !v)}
+                  className='text-[#d6d3cb] underline hover:text-[#ff8a5b]'>
+                  {showTokenInput ? '收起核销框' : '已有凭证码？立即核销'}
+                </button>
+                <a href='/orders/lookup' className='text-[#9a968d] hover:text-[#f2f0eb]'>
+                  已购找回 →
+                </a>
+              </div>
+            </div>
+
+            <div className='mt-4 grid gap-3 md:grid-cols-3'>
+              <div className='flex flex-col justify-between rounded-2xl border border-white/10 bg-[#14161f] p-4'>
+                <div>
+                  <div className='flex items-baseline justify-between'>
+                    <span className='font-mono text-xs font-bold text-[#f2f0eb]'>单次深度修复包</span>
+                    <span className='font-mono text-lg font-extrabold text-[#ff5a1f]'>$9.9</span>
+                  </div>
+                  <p className='mt-1.5 text-[11px] leading-relaxed text-[#9a968d]'>
+                    1 次实时抓包深度报告，含定制 Schema、llms.txt 与 30 个长尾词表。
+                  </p>
+                </div>
+                <button
+                  type='button'
+                  data-testid='seo-plan-buy-single'
+                  onClick={() => openCheckout('seo-audit-single')}
+                  className='mt-3.5 h-10 w-full rounded-xl bg-[#ff5a1f] px-3 text-xs font-bold text-[#07070a] transition hover:bg-[#ff703a]'>
+                  🔓 $9.9 单次解锁
+                </button>
+              </div>
+
+              <div className='flex flex-col justify-between rounded-2xl border border-[#ff5a1f]/35 bg-[#14161f] p-4'>
+                <div>
+                  <div className='flex items-baseline justify-between'>
+                    <span className='font-mono text-xs font-bold text-[#ff8a5b]'>十次季度通行证</span>
+                    <span className='font-mono text-lg font-extrabold text-[#f2f0eb]'>$29</span>
+                  </div>
+                  <p className='mt-1.5 text-[11px] leading-relaxed text-[#9a968d]'>
+                    10 次 Credits（仅 $2.9/次），支持 seo. 与 starter. 双站通用。
+                  </p>
+                </div>
+                <button
+                  type='button'
+                  data-testid='seo-plan-buy-pass'
+                  onClick={() => openCheckout('seo-audit-pass')}
+                  className='mt-3.5 h-10 w-full rounded-xl border border-[#ff5a1f]/45 bg-[#ff5a1f]/15 px-3 text-xs font-bold text-[#ffb08f] transition hover:bg-[#ff5a1f]/25'>
+                  ⚡ $29 十次通行证
+                </button>
+              </div>
+
+              <div className='flex flex-col justify-between rounded-2xl border border-white/15 bg-[#14161f] p-4'>
+                <div>
+                  <div className='flex items-baseline justify-between'>
+                    <span className='font-mono text-xs font-bold text-[#f2f0eb]'>连续监测月度订阅</span>
+                    <span className='font-mono text-lg font-extrabold text-[#ff8a5b]'>$19/月</span>
+                  </div>
+                  <p className='mt-1.5 text-[11px] leading-relaxed text-[#9a968d]'>
+                    每月自动续发 30 次双站修复额度 + llms.txt 波动复检（随时退订）。
+                  </p>
+                </div>
+                <button
+                  type='button'
+                  data-testid='seo-plan-buy-monthly'
+                  onClick={() => openCheckout('seo-geo-monitor-monthly')}
+                  className='mt-3.5 h-10 w-full rounded-xl border border-white/20 bg-white/[0.06] px-3 text-xs font-bold text-[#f2f0eb] transition hover:border-[#ff5a1f]/50 hover:text-[#ff8a5b]'>
+                  🔄 $19/月 连续监测
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 凭证码核销 + Pro 报告流式输出区 */}
+          {(showTokenInput || proMarkdown || proStatus || proError) && (
+            <div className='mx-auto mt-5 max-w-4xl space-y-3 rounded-2xl border border-[#ff5a1f]/30 bg-[#0b0c11] p-5'>
+              {showTokenInput && (
+                <div className='flex flex-col gap-2 sm:flex-row'>
+                  <input
+                    type='text'
+                    value={accessToken}
+                    onChange={e => setAccessToken(e.target.value)}
+                    placeholder='输入支付后获得的凭证码，例如 TGLY-SEO-XXXXXXXXXX'
+                    className='h-10 min-w-0 flex-1 rounded-xl border border-white/15 bg-[#07070a] px-3.5 font-mono text-xs text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
+                  />
+                  <button
+                    type='button'
+                    disabled={proStreaming}
+                    onClick={() => void runProGeneration()}
+                    className='h-10 rounded-xl bg-[#ff5a1f] px-4 text-xs font-bold text-[#07070a] hover:bg-[#ff703a] disabled:opacity-60'>
+                    {proStreaming ? '流式生成中...' : '⚡ 核销并生成定制交付包'}
+                  </button>
+                </div>
+              )}
+
+              {proStatus && <div className='text-xs text-[#ff8a5b]'>{proStatus}</div>}
+              {proError && <div className='text-xs text-rose-300'>{proError}</div>}
+
+              {proMarkdown && (
+                <div className='space-y-3'>
+                  <div className='flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2'>
+                    <span className='text-xs font-bold text-[#ff8a5b]'>
+                      ✅ 定制修复交付包已就绪 {proReportMeta?.reportId ? `(${proReportMeta.reportId})` : ''}
+                    </span>
+                    <div className='flex gap-2'>
                       <button
                         type='button'
-                        disabled={proStreaming}
-                        onClick={() => void runProGeneration()}
-                        className='h-10 rounded-xl bg-[#ff5a1f] px-4 text-xs font-bold text-[#07070a] hover:bg-[#ff703a] disabled:opacity-60'>
-                        {proStreaming ? '流式生成中...' : '⚡ 核销并生成定制交付包'}
+                        onClick={() => {
+                          navigator.clipboard?.writeText(proMarkdown)
+                          setCopiedPro(true)
+                          setTimeout(() => setCopiedPro(false), 1800)
+                        }}
+                        className='rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-xs text-[#f2f0eb] hover:bg-white/10'>
+                        {copiedPro ? '已复制全文 ✓' : '一键复制代码包'}
+                      </button>
+                      <button
+                        type='button'
+                        onClick={downloadProMarkdown}
+                        className='rounded-lg bg-[#ff5a1f]/20 px-3 py-1 text-xs font-semibold text-[#ff8a5b] hover:bg-[#ff5a1f]/30'>
+                        下载 .md 完整报告
                       </button>
                     </div>
-                  )}
-
-                  {proStatus && <div className='text-xs text-[#ff8a5b]'>{proStatus}</div>}
-                  {proError && <div className='text-xs text-rose-300'>{proError}</div>}
-
-                  {proMarkdown && (
-                    <div className='space-y-3'>
-                      <div className='flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2'>
-                        <span className='text-xs font-bold text-[#ff8a5b]'>
-                          ✅ 定制修复交付包已就绪 {proReportMeta?.reportId ? `(${proReportMeta.reportId})` : ''}
-                        </span>
-                        <div className='flex gap-2'>
-                          <button
-                            type='button'
-                            onClick={() => {
-                              navigator.clipboard?.writeText(proMarkdown)
-                              setCopiedPro(true)
-                              setTimeout(() => setCopiedPro(false), 1800)
-                            }}
-                            className='rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-xs text-[#f2f0eb] hover:bg-white/10'>
-                            {copiedPro ? '已复制全文 ✓' : '一键复制代码包'}
-                          </button>
-                          <button
-                            type='button'
-                            onClick={downloadProMarkdown}
-                            className='rounded-lg bg-[#ff5a1f]/20 px-3 py-1 text-xs font-semibold text-[#ff8a5b] hover:bg-[#ff5a1f]/30'>
-                            下载 .md 完整报告
-                          </button>
-                        </div>
-                      </div>
-                      <pre className='max-h-[520px] overflow-auto whitespace-pre-wrap rounded-xl border border-white/10 bg-[#07070a] p-4 font-mono text-xs leading-relaxed text-[#f2f0eb]'>
-                        {proMarkdown}
-                      </pre>
-                      <div className='rounded-xl border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 p-3 text-xs text-[#ffb08f]'>
-                        💡 懒得自己改底层代码？直接前往{' '}
-                        <a
-                          href='https://starter.tangly1024.com'
-                          className='font-bold text-[#ff8a5b] underline'>
-                          starter.tangly1024.com 获取 Tangly OS 商业官网套件 ($59)
-                        </a>
-                        ，已内置满分 SEO/GEO 与 AI 主理人。
-                      </div>
-                    </div>
-                  )}
+                  </div>
+                  <pre className='max-h-[520px] overflow-auto whitespace-pre-wrap rounded-xl border border-white/10 bg-[#07070a] p-4 font-mono text-xs leading-relaxed text-[#f2f0eb]'>
+                    {proMarkdown}
+                  </pre>
+                  <div className='rounded-xl border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 p-3 text-xs text-[#ffb08f]'>
+                    💡 懒得自己改底层代码？直接前往{' '}
+                    <a
+                      href='https://starter.tangly1024.com'
+                      className='font-bold text-[#ff8a5b] underline'>
+                      starter.tangly1024.com 获取 Tangly OS 商业官网套件 ($59)
+                    </a>
+                    ，已内置满分 SEO/GEO 与 AI 主理人。
+                  </div>
                 </div>
               )}
             </div>

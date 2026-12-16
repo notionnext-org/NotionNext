@@ -8,7 +8,14 @@ import {
   CopilotWorkspace
 } from '@/components/TanglyCopilot'
 
+function resolveBillingApiBase() {
+  return String(process.env.NEXT_PUBLIC_BILLING_API_BASE || '')
+    .trim()
+    .replace(/\/+$/, '')
+}
+
 function OrderLookupContent() {
+  const billingBase = resolveBillingApiBase()
   const [email, setEmail] = useState('')
   const [orderId, setOrderId] = useState('')
   const [accessToken, setAccessToken] = useState('')
@@ -30,7 +37,7 @@ function OrderLookupContent() {
       setLoading(true)
       setErrorMsg('')
       try {
-        const res = await fetch('/api/billing/lookup', {
+        const res = await fetch(`${billingBase}/api/billing/lookup`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(payload)
@@ -47,7 +54,7 @@ function OrderLookupContent() {
         setLoading(false)
       }
     },
-    [accessToken, email, orderId]
+    [accessToken, billingBase, email, orderId]
   )
 
   useEffect(() => {
@@ -177,7 +184,11 @@ function OrderLookupContent() {
                   <div className='mt-4 flex flex-wrap gap-2.5'>
                     {order.deliverables?.canDownloadProduct01 && (
                       <a
-                        href={order.deliverables.downloadGuideUrl}
+                        href={
+                          billingBase && String(order.deliverables.downloadGuideUrl || '').startsWith('/')
+                            ? `${billingBase}${order.deliverables.downloadGuideUrl}`
+                            : order.deliverables.downloadGuideUrl
+                        }
                         className='rounded-xl bg-[#ff5a1f] px-4 py-2 text-xs font-bold text-[#07070a] hover:bg-[#ff703a]'>
                         ⬇️ 下载 Tangly OS 套件交付说明书 &amp; 源码地址
                       </a>
