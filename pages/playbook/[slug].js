@@ -12,7 +12,13 @@ import playbookData from '@/data/seo-playbook-12.json'
 
 function PlaybookLessonContent({ lesson, allLessons }) {
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [selectedSkuKey, setSelectedSkuKey] = useState('seo-audit-single')
   const [checkoutTarget, setCheckoutTarget] = useState('')
+  const openCheckout = (skuKey = 'seo-audit-single', url = '') => {
+    setSelectedSkuKey(skuKey)
+    if (url) setCheckoutTarget(url)
+    setCheckoutOpen(true)
+  }
   const currentIdx = allLessons.findIndex(l => l.slug === lesson.slug)
   const sameModuleLessons = allLessons.filter(l => l.module === lesson.module)
 
@@ -146,14 +152,29 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                   把本讲规范落到你的站点
                 </div>
                 <p className='mt-1.5 text-xs leading-relaxed text-[#d6d3cb]'>
-                  右侧「边学边测」可免费抓包，也可用 <strong className='text-[#ff8a5b]'>$9.9</strong> 生成定制修复代码包，或直接采用 <strong className='text-amber-300'>Tangly OS ($59)</strong>。
+                  右侧「边学边测」可免费抓包，也可用 <strong className='text-[#ff8a5b]'>$9.9 单次</strong>、<strong className='text-[#ffb08f]'>$29 十次通行证</strong> 或 <strong className='text-[#f2f0eb]'>$19/月 连续监测</strong> 生成定制修复代码包，或直接采用 <strong className='text-amber-300'>Tangly OS ($59)</strong>。
                 </p>
-                <div className='mt-4 flex flex-wrap gap-3'>
+                <div className='mt-4 flex flex-wrap gap-2.5'>
                   <button
                     type='button'
-                    onClick={() => setCheckoutOpen(true)}
+                    data-testid='playbook-buy-single'
+                    onClick={() => openCheckout('seo-audit-single')}
                     className='rounded-xl bg-[#ff5a1f] px-4 py-2 text-xs font-bold text-[#07070a] hover:bg-[#ff703a]'>
-                    🔓 $9.9 解锁修复包
+                    🔓 $9.9 单次解锁
+                  </button>
+                  <button
+                    type='button'
+                    data-testid='playbook-buy-pass'
+                    onClick={() => openCheckout('seo-audit-pass')}
+                    className='rounded-xl border border-[#ff5a1f]/45 bg-[#ff5a1f]/15 px-4 py-2 text-xs font-bold text-[#ffb08f] hover:bg-[#ff5a1f]/25'>
+                    ⚡ $29 十次通行证
+                  </button>
+                  <button
+                    type='button'
+                    data-testid='playbook-buy-monthly'
+                    onClick={() => openCheckout('seo-geo-monitor-monthly')}
+                    className='rounded-xl border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-bold text-[#f2f0eb] hover:border-[#ff5a1f]/50 hover:text-[#ff8a5b]'>
+                    🔄 $19/月 连续监测
                   </button>
                   <a
                     href='https://starter.tangly1024.com'
@@ -171,10 +192,7 @@ function PlaybookLessonContent({ lesson, allLessons }) {
               <MicroAuditWidget
                 focus={lesson.auditFocus}
                 defaultPrompt={lesson.microAuditPrompt}
-                onUnlockPro={url => {
-                  setCheckoutTarget(url)
-                  setCheckoutOpen(true)
-                }}
+                onUnlockPro={url => openCheckout('seo-audit-single', url)}
               />
 
               <div className='rounded-2xl border border-white/10 bg-[#0e0f14] p-5'>
@@ -229,7 +247,7 @@ function PlaybookLessonContent({ lesson, allLessons }) {
       <LemonOverlayModal
         isOpen={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
-        skuConfig={PRODUCT_SKUS['seo-audit-single']}
+        skuConfig={PRODUCT_SKUS[selectedSkuKey] || PRODUCT_SKUS['seo-audit-single']}
         sourceSite='seo'
         targetUrl={checkoutTarget}
       />

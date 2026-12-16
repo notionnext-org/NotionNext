@@ -9,6 +9,7 @@ import { computeHmacSha256Hex, timingSafeEqualHex, handleWebhookRequest } from '
 import { handleOrderLookupRequest, handleOrderDownloadRequest } from '@/lib/lemonsqueezy/lookup'
 import { PRESET_IDEAS, handleMvpArchitectRequest } from '@/lib/launchpad/mvpArchitect'
 import { handleAuditFreeRequest } from '@/lib/seo/auditFree'
+import { PRO_AUDIT_ALLOWED_SKUS, handleAuditProRequest } from '@/lib/seo/auditPro'
 
 function createMockKvEnv(extra = {}) {
   const store = new Map()
@@ -248,5 +249,78 @@ describe('Tangly Matrix SSRF, Lemon Squeezy Billing & Launchpad Tests', () => {
     const res2 = await handleMvpArchitectRequest(req2, env)
     expect(res2.status).toBe(200)
     expect(res2.headers.get('x-cache')).toBe('HIT')
+  })
+
+  test('6. /api/seo/audit-pro allows $19/mo & $149 All-In SKUs and blocks revoked/canceled subscriptions', async () => {
+    expect(PRO_AUDIT_ALLOWED_SKUS).toEqual([
+      'seo-audit-single',
+      'seo-audit-pass',
+      'seo-geo-monitor-monthly',
+      'tangly-os-pro',
+      'tangly-os-pro-allin',
+      'architecture-diagnosis'
+    ])
+
+    const { env, store } = createMockKvEnv()
+    for (const [idx, sku] of ['seo-geo-monitor-monthly', 'tangly-os-pro-allin'].entries()) {
+      const tok = `TGLY-TEST-ZERO-${idx}`
+      store.set(`billing:token:${tok}`, JSON.stringify({
+        sku,
+        status: 'paid',
+        subscriptionStatus: sku === 'seo-geo-monitor-monthly' ? 'active' : '',
+        creditsRemaining: 0,
+        revoked: false
+      }))
+      const req = new Request('https://starter.tangly1024.com/api/seo/audit-pro', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ accessToken: tok, url: 'https://blog.tangly1024.com' })
+      })
+      const res = await handleAuditProRequest(req, env)
+      expect(res.status).toBe(402)
+      const json = await res.json()
+      expect(json.code).toBe('CREDITS_EXHAUSTED')
+    }
+
+    store.set('billing:token:TGLY-UNKNOWN-SKU', JSON.stringify({
+      sku: 'unknown-legacy-sku',
+      status: 'paid',
+      creditsRemaining: 5,
+      revoked: false
+    }))
+    const mismatchRes = await handleAuditProRequest(
+      new Request('https://starter.tangly1024.com/api/seo/audit-pro', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ accessToken: 'TGLY-UNKNOWN-SKU', url: 'https://blog.tangly1024.com' })
+      }),
+      env
+    )
+    expect(mismatchRes.status).toBe(403)
+    expect((await mismatchRes.json()).code).toBe('SKU_MISMATCH')
+
+    for (const [idx, patch] of [
+      { status: 'canceled', subscriptionStatus: 'canceled' },
+      { status: 'paid', subscriptionStatus: 'canceled' },
+      { status: 'disputed', subscriptionStatus: '' }
+    ].entries()) {
+      const tok = `TGLY-REVOKED-${idx}`
+      store.set(`billing:token:${tok}`, JSON.stringify({
+        sku: 'seo-geo-monitor-monthly',
+        creditsRemaining: 30,
+        revoked: false,
+        ...patch
+      }))
+      const res = await handleAuditProRequest(
+        new Request('https://starter.tangly1024.com/api/seo/audit-pro', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ accessToken: tok, url: 'https://blog.tangly1024.com' })
+        }),
+        env
+      )
+      expect(res.status).toBe(403)
+      expect((await res.json()).code).toBe('TOKEN_REVOKED')
+    }
   })
 })
