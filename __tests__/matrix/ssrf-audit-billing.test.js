@@ -76,9 +76,11 @@ describe('Tangly Matrix SSRF, Lemon Squeezy Billing & Launchpad Tests', () => {
 
   test('3. Catalog & Checkout payload enforces exact pricing and returns 503 when API key missing', async () => {
     expect(getSkuConfig('tangly-os-pro')?.priceCents).toBe(5900)
+    expect(getSkuConfig('tangly-os-pro-allin')?.priceCents).toBe(14900)
     expect(getSkuConfig('seo-audit-single')?.priceCents).toBe(990)
+    expect(getSkuConfig('seo-geo-monitor-monthly')?.priceCents).toBe(1900)
     expect(getSkuConfig('architecture-diagnosis')?.priceCents).toBe(19900)
-    expect(Object.keys(PRODUCT_SKUS).length).toBe(4)
+    expect(Object.keys(PRODUCT_SKUS).length).toBe(6)
 
     const payload = buildCheckoutPayload({
       storeId: '12345',
