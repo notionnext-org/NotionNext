@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 import {
+  buildCommercialEnvExample,
+  buildCommercialQuickstartMd,
   evaluateDeployGitGuard,
   evaluateDeployStatusSnapshot,
   isCommitShaMatched,
   parseCliArgs,
+  scanStagingForSecrets,
   selectEffectiveProductionDeployment,
   selectQueuedDeploymentsToCancel,
   triggerCfDeployment
@@ -288,4 +294,41 @@ test('selectQueuedDeploymentsToCancel protects keepProjects, completed, and buil
     firstRun.map(d => d.id),
     ['dep-q-prod', 'dep-b-prev']
   )
+})
+
+test('commercial bundle templates use Creem 6-SKU config and secret scanner catches leaked Creem tokens', () => {
+  const envExample = buildCommercialEnvExample()
+  assert.equal(envExample.includes('LEMONSQUEEZY'), false)
+  for (const key of [
+    'CREEM_API_KEY',
+    'CREEM_WEBHOOK_SECRET',
+    'CREEM_PRODUCT_TANGLY_OS_PRO',
+    'CREEM_PRODUCT_TANGLY_OS_PRO_ALLIN',
+    'CREEM_PRODUCT_SEO_AUDIT_SINGLE',
+    'CREEM_PRODUCT_SEO_AUDIT_PASS',
+    'CREEM_PRODUCT_SEO_GEO_MONITOR_MONTHLY',
+    'CREEM_PRODUCT_ARCHITECTURE_DIAGNOSIS'
+  ]) {
+    assert.ok(envExample.includes(key), `Missing ${key} in .env.example`)
+  }
+
+  const proMd = buildCommercialQuickstartMd({ sku: 'tangly-os-pro' })
+  const allInMd = buildCommercialQuickstartMd({ sku: 'tangly-os-pro-allin' })
+  assert.equal(proMd.includes('Lemon Squeezy'), false)
+  assert.equal(allInMd.includes('Lemon Squeezy'), false)
+  assert.ok(proMd.includes('Creem'))
+  assert.ok(allInMd.includes('tangly-sites-allin/apps/starter/'))
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'p01-scan-'))
+  try {
+    fs.writeFileSync(path.join(tmpDir, '.env.example'), envExample, 'utf8')
+    fs.writeFileSync(path.join(tmpDir, 'README.md'), allInMd, 'utf8')
+    assert.deepEqual(scanStagingForSecrets(tmpDir), [])
+
+    fs.writeFileSync(path.join(tmpDir, 'leak.js'), 'const k = "creem_live_abc1234567890xyz";', 'utf8')
+    const leaked = scanStagingForSecrets(tmpDir)
+    assert.equal(leaked.some(item => item.reason === 'CreemLiveKey'), true)
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
 })

@@ -647,17 +647,19 @@ async function runCleanStarter(args) {
   console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
 }
 
-function copyFilteredDir(srcDir, dstDir, excludeSet, stats) {
+function copyFilteredDir(srcDir, dstDir, excludeSet, stats, { excludeTests = false } = {}) {
   fs.mkdirSync(dstDir, { recursive: true })
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     const name = entry.name
     if (excludeSet.has(name)) continue
     if (/^\.env/i.test(name) && name !== '.env.example') continue
+    if (/^\.dev\.vars/i.test(name) && name !== '.dev.vars.example') continue
     if (/^\.tmp/i.test(name)) continue
+    if (excludeTests && /\.(test|spec)\.[cm]?[jt]sx?$/i.test(name)) continue
     const srcPath = path.join(srcDir, name)
     const dstPath = path.join(dstDir, name)
     if (entry.isDirectory()) {
-      copyFilteredDir(srcPath, dstPath, excludeSet, stats)
+      copyFilteredDir(srcPath, dstPath, excludeSet, stats, { excludeTests })
     } else if (entry.isFile()) {
       // Skip oversized non-essential binaries or local debug caches
       const st = fs.statSync(srcPath)
@@ -668,7 +670,7 @@ function copyFilteredDir(srcDir, dstDir, excludeSet, stats) {
   }
 }
 
-function scanStagingForSecrets(stagingDir) {
+export function scanStagingForSecrets(stagingDir) {
   const findings = []
   const knownSecrets = [
     process.env.NOTION_TOKEN,
@@ -676,6 +678,8 @@ function scanStagingForSecrets(stagingDir) {
     process.env.GEMINI_FALLBACK_FREE_KEY,
     process.env.COPILOT_ADMIN_SECRET,
     process.env.COPILOT_SYNC_SECRET,
+    process.env.CREEM_API_KEY,
+    process.env.CREEM_WEBHOOK_SECRET,
     process.env.LEMONSQUEEZY_WEBHOOK_SECRET,
     process.env.LEMONSQUEEZY_API_KEY
   ].filter(s => s && s.length >= 12)
@@ -684,6 +688,8 @@ function scanStagingForSecrets(stagingDir) {
     { name: 'GoogleApiKey', re: new RegExp('AIza' + 'Sy[0-9A-Za-z_-]{20,}') },
     { name: 'NotionLegacyToken', re: new RegExp('\\bsec' + 'ret_[0-9A-Za-z]{25,}') },
     { name: 'NotionNewToken', re: new RegExp('\\bn' + 'tn_[0-9A-Za-z]{25,}') },
+    { name: 'CreemLiveKey', re: new RegExp('\\bcre' + 'em_live_[0-9A-Za-z_-]{12,}') },
+    { name: 'CreemWebhookSecret', re: new RegExp('\\bwh' + 'sec_[0-9A-Za-z_-]{16,}') },
     { name: 'LemonSqueezyKey', re: new RegExp('\\bls' + 'q_[0-9A-Za-z_-]{20,}') }
   ]
 
@@ -711,10 +717,71 @@ function scanStagingForSecrets(stagingDir) {
   return findings
 }
 
-async function runPackageProduct01(args) {
-  requireAuthorization(args, 'package-product01')
-  fs.mkdirSync(DIST_PRODUCTS_DIR, { recursive: true })
-  const stagingDir = path.join(RESULTS_DIR, '.tmp-product01-staging')
+export function buildCommercialEnvExample() {
+  return [
+    '# Tangly OS · 一人公司高转化官网商业套件（Creem MoR 现役环境模板）',
+    'NOTION_PAGE_ID=replace_with_your_notion_database_id',
+    'NOTION_TOKEN=replace_with_your_notion_integration_token',
+    'NEXT_PUBLIC_SITE_MODE=starter',
+    'NEXT_PUBLIC_LINK=https://yourdomain.com',
+    'NEXT_PUBLIC_THEME=editorial',
+    'NEXT_PUBLIC_THEME_SWITCH=false',
+    'NEXT_PUBLIC_TANGLY_MATRIX_BAR=true',
+    'NEXT_PUBLIC_COPILOT_ENABLE=true',
+    'NEXT_PUBLIC_BILLING_API_BASE=https://yourdomain.com',
+    'GEMINI_API_KEY=replace_with_your_gemini_api_key',
+    'COPILOT_ADMIN_SECRET=replace_with_32char_random_secret',
+    'COPILOT_SYNC_SECRET=replace_with_32char_random_secret',
+    'COPILOT_DAILY_BUDGET_USD=1.50',
+    'CREEM_API_KEY=replace_with_your_creem_api_key',
+    'CREEM_WEBHOOK_SECRET=replace_with_your_creem_webhook_secret',
+    'CREEM_PRODUCT_TANGLY_OS_PRO=replace_with_creem_product_id_59',
+    'CREEM_PRODUCT_TANGLY_OS_PRO_ALLIN=replace_with_creem_product_id_149',
+    'CREEM_PRODUCT_SEO_AUDIT_SINGLE=replace_with_creem_product_id_9_9',
+    'CREEM_PRODUCT_SEO_AUDIT_PASS=replace_with_creem_product_id_29',
+    'CREEM_PRODUCT_SEO_GEO_MONITOR_MONTHLY=replace_with_creem_product_id_19_monthly',
+    'CREEM_PRODUCT_ARCHITECTURE_DIAGNOSIS=replace_with_creem_product_id_199',
+    ''
+  ].join('\n')
+}
+
+export function buildCommercialQuickstartMd({ sku = 'tangly-os-pro' } = {}) {
+  const isAllIn = sku === 'tangly-os-pro-allin'
+  return [
+    isAllIn
+      ? '# Tangly OS · 商业全栈全家桶 All-In (v1.1)'
+      : '# Tangly OS · 一人公司高转化官网商业套件 Pro Boilerplate (v1.1)',
+    '',
+    '感谢购买 Tangly OS 商业套件！本源码包已移除全部个人密钥与测试快照，全面对接 Creem MoR 收银，开箱即用。',
+    '',
+    '## 核心特性',
+    '- 三模式一体化底座：`NEXT_PUBLIC_SITE_MODE=blog | seo | starter` 一库多站隔离导出',
+    '- 内置双模态 `Tangly Copilot` AI 主理人（L0 语义缓存 + 日预算硬熔断 + Notion CRM 写入）',
+    '- 内置 SEO & GEO 实时体检引擎、12 讲实战手册与合规 `/llms.txt` + `robots.txt` 生成器',
+    '- 内置 **Creem (Merchant of Record)** 动态结账、HMAC-SHA256 `creem-signature` Webhook 自动发货、月度订阅续期与 `/orders/lookup` 自助提取台',
+    ...(isAllIn
+      ? [
+          '',
+          '## All-In 全家桶扩展目录（`tangly-sites-allin/`）',
+          '- `tangly-sites-allin/apps/starter/`：独立收银边缘后端、`Creem` 客户端、Webhook 与合规法律页生成器',
+          '- `tangly-sites-allin/apps/home/` & `apps/seo/`：品牌总门户与 SEO 专题前端源码',
+          '- `tangly-sites-allin/scripts/`：Cloudflare 矩阵环境变量治理、KV 二进制分发验收、BP 事实自检与线上巡检 SOP 脚本'
+        ]
+      : []),
+    '',
+    '## 5 分钟上线步骤',
+    '1. `yarn install`（安装依赖；若部署 `tangly-sites-allin` 请在对应目录运行 `npm install`）',
+    '2. 复制 `.env.example` 为 `.env.local` 并填入您的 Notion、Gemini 与 Creem 凭据',
+    '3. `node scripts/copilot/manage.mjs init --authorized=yes` 一键初始化您的 Notion CRM 与监控日报表',
+    '4. `NEXT_PUBLIC_SITE_MODE=starter yarn dev` 本地预览，或配置 Cloudflare Pages `yarn export` 部署上线',
+    ''
+  ].join('\n')
+}
+
+function buildSingleProductArchive({ sku, tanglySitesDir }) {
+  const isAllIn = sku === 'tangly-os-pro-allin'
+  const slugSuffix = isAllIn ? '-allin' : ''
+  const stagingDir = path.join(RESULTS_DIR, `.tmp-product01${slugSuffix}-staging`)
   fs.rmSync(stagingDir, { recursive: true, force: true })
   fs.mkdirSync(stagingDir, { recursive: true })
 
@@ -725,7 +792,9 @@ async function runPackageProduct01(args) {
     'out',
     '.backup',
     'results',
+    'dist',
     'dist-products',
+    'prebuilt',
     '.paseo',
     '.vscode',
     '.idea',
@@ -758,7 +827,7 @@ async function runPackageProduct01(args) {
     if (!fs.existsSync(src)) continue
     const st = fs.statSync(src)
     if (st.isDirectory()) {
-      copyFilteredDir(src, path.join(stagingDir, item), excludeTop, stats)
+      copyFilteredDir(src, path.join(stagingDir, item), excludeTop, stats, { excludeTests: true })
     } else {
       fs.copyFileSync(src, path.join(stagingDir, item))
       stats.fileCount += 1
@@ -773,83 +842,82 @@ async function runPackageProduct01(args) {
     const sp = path.join(srcPublic, fname)
     if (!fs.existsSync(sp)) continue
     if (fs.statSync(sp).isDirectory()) {
-      copyFilteredDir(sp, path.join(dstPublic, fname), excludeTop, stats)
+      copyFilteredDir(sp, path.join(dstPublic, fname), excludeTop, stats, { excludeTests: true })
     } else {
       fs.copyFileSync(sp, path.join(dstPublic, fname))
       stats.fileCount += 1
     }
   }
 
-  // Sanitized .env.example & Quickstart guide
-  fs.writeFileSync(
-    path.join(stagingDir, '.env.example'),
-    [
-      '# Tangly OS · 一人公司商业官网套件（Pro Boilerplate）环境模板',
-      'NOTION_PAGE_ID=replace_with_your_notion_database_id',
-      'NOTION_TOKEN=replace_with_your_notion_integration_token',
-      'NEXT_PUBLIC_SITE_MODE=starter',
-      'NEXT_PUBLIC_LINK=https://yourdomain.com',
-      'NEXT_PUBLIC_THEME=editorial',
-      'NEXT_PUBLIC_THEME_SWITCH=false',
-      'NEXT_PUBLIC_TANGLY_MATRIX_BAR=true',
-      'NEXT_PUBLIC_COPILOT_ENABLE=true',
-      'GEMINI_API_KEY=replace_with_your_gemini_api_key',
-      'COPILOT_ADMIN_SECRET=replace_with_32char_random_secret',
-      'COPILOT_SYNC_SECRET=replace_with_32char_random_secret',
-      'COPILOT_DAILY_BUDGET_USD=1.50',
-      'LEMONSQUEEZY_API_KEY=replace_with_your_lemonsqueezy_api_key',
-      'LEMONSQUEEZY_STORE_ID=replace_with_your_store_id',
-      'LEMONSQUEEZY_WEBHOOK_SECRET=replace_with_64char_hmac_secret',
-      ''
-    ].join('\n'),
-    'utf8'
-  )
+  if (isAllIn) {
+    const sitesSrcRoot = path.resolve(String(tanglySitesDir || ''))
+    if (!sitesSrcRoot || !fs.existsSync(sitesSrcRoot)) {
+      throw new Error(`All-In packaging requires valid --tangly-sites-dir; not found: ${sitesSrcRoot}`)
+    }
+    const sitesDstRoot = path.join(stagingDir, 'tangly-sites-allin')
+    const allInCopyItems = [
+      'package.json',
+      'apps/starter',
+      'apps/home',
+      'apps/seo/src',
+      'apps/seo/index.html',
+      'apps/seo/package.json',
+      'apps/seo/vite.config.js',
+      'shared',
+      'scripts'
+    ]
+    for (const relItem of allInCopyItems) {
+      const sp = path.join(sitesSrcRoot, relItem)
+      const dp = path.join(sitesDstRoot, relItem)
+      if (!fs.existsSync(sp)) continue
+      const st = fs.statSync(sp)
+      if (st.isDirectory()) {
+        copyFilteredDir(sp, dp, excludeTop, stats, { excludeTests: true })
+      } else {
+        fs.mkdirSync(path.dirname(dp), { recursive: true })
+        fs.copyFileSync(sp, dp)
+        stats.fileCount += 1
+      }
+    }
+    fs.writeFileSync(
+      path.join(sitesDstRoot, 'README-ALLIN-QUICKSTART.md'),
+      buildCommercialQuickstartMd({ sku: 'tangly-os-pro-allin' }),
+      'utf8'
+    )
+    stats.fileCount += 1
+  }
 
+  fs.writeFileSync(path.join(stagingDir, '.env.example'), buildCommercialEnvExample(), 'utf8')
   fs.writeFileSync(
     path.join(stagingDir, 'README-COMMERCIAL-QUICKSTART.md'),
-    [
-      '# Tangly OS · 一人公司高转化官网商业套件 (v1.0)',
-      '',
-      '感谢购买 Tangly OS 商业官网套件！本源码包已移除全部个人秘钥与测试快照，开箱即用。',
-      '',
-      '## 核心特性',
-      '- 三模式一体化底座：`NEXT_PUBLIC_SITE_MODE=blog | seo | starter` 一库多站隔离导出',
-      '- 内置双模态 `Tangly Copilot` AI 主理人（L0 语义缓存 + 日预算硬熔断 + Notion CRM 写入）',
-      '- 内置 SEO & GEO 实时体检引擎、12 讲实战手册骨架与合规 `/llms.txt` + `robots.txt` 生成器',
-      '- 内置 Lemon Squeezy 页内弹窗收银、HMAC-SHA256 Webhook 自动发货与 `/orders/lookup` 自助提取台',
-      '',
-      '## 5 分钟上线步骤',
-      '1. `yarn install`',
-      '2. 复制 `.env.example` 为 `.env.local` 并填入您的 Notion、Gemini 与 Lemon Squeezy 凭据',
-      '3. `node scripts/copilot/manage.mjs init --authorized=yes` 一键初始化您的 Notion CRM 与监控日报表',
-      '4. `NEXT_PUBLIC_SITE_MODE=starter yarn dev` 本地预览，或配置 Cloudflare Pages `yarn export` 部署上线',
-      ''
-    ].join('\n'),
+    buildCommercialQuickstartMd({ sku }),
     'utf8'
   )
 
   const leakFindings = scanStagingForSecrets(stagingDir)
   if (leakFindings.length > 0) {
-    throw new Error(`Secret scan blocked packaging! Findings: ${JSON.stringify(leakFindings)}`)
+    throw new Error(`Secret scan blocked packaging (${sku})! Findings: ${JSON.stringify(leakFindings)}`)
   }
 
-  const zipPath = path.join(DIST_PRODUCTS_DIR, 'tangly-os-pro-v1.0.zip')
+  const archiveName = isAllIn ? 'tangly-os-pro-allin-v1.1.zip' : 'tangly-os-pro-v1.1.zip'
+  const manifestName = isAllIn ? 'PRODUCT01-ALLIN-MANIFEST.json' : 'PRODUCT01-MANIFEST.json'
+  const zipPath = path.join(DIST_PRODUCTS_DIR, archiveName)
   fs.rmSync(zipPath, { force: true })
 
   // Create standards-compliant zip using PowerShell .NET ZipFile (no extra deps)
   const psScript = `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${stagingDir.replace(/'/g, "''")}', '${zipPath.replace(/'/g, "''")}', [System.IO.Compression.CompressionLevel]::Optimal, $false)`
   const rZip = spawnSync('powershell', ['-NoProfile', '-Command', psScript], { encoding: 'utf8' })
   if (rZip.status !== 0 || !fs.existsSync(zipPath)) {
-    throw new Error(`Zip packaging failed: ${rZip.stderr || rZip.stdout}`)
+    throw new Error(`Zip packaging failed (${sku}): ${rZip.stderr || rZip.stdout}`)
   }
 
   const zipBuf = fs.readFileSync(zipPath)
   const sha256 = crypto.createHash('sha256').update(zipBuf).digest('hex')
   const manifest = {
     ok: true,
-    productSku: 'tangly-os-pro',
-    version: '1.0.0',
-    archiveFile: 'dist-products/tangly-os-pro-v1.0.zip',
+    productSku: sku,
+    version: '1.1.0',
+    archiveFile: `dist-products/${archiveName}`,
     sizeBytes: zipBuf.length,
     sizeMb: Number((zipBuf.length / (1024 * 1024)).toFixed(2)),
     sha256,
@@ -858,35 +926,72 @@ async function runPackageProduct01(args) {
     unauthenticatedPublicExposure: false,
     builtAt: new Date().toISOString()
   }
-  fs.writeFileSync(path.join(DIST_PRODUCTS_DIR, 'PRODUCT01-MANIFEST.json'), JSON.stringify(manifest, null, 2), 'utf8')
+  fs.writeFileSync(path.join(DIST_PRODUCTS_DIR, manifestName), JSON.stringify(manifest, null, 2), 'utf8')
+  fs.rmSync(stagingDir, { recursive: true, force: true })
+  return { manifest, zipPath, archiveName, zipBuf, sha256 }
+}
 
-  let kvUploaded = false
-  if (args['upload-kv'] === 'yes' && zipBuf.length <= 15 * 1024 * 1024) {
-    const kvId = process.env.COPILOT_KV_NAMESPACE_ID || DEFAULT_KV_ID
-    const b64JsonPath = path.join(RESULTS_DIR, '.tmp-product01-kv.json')
-    fs.writeFileSync(
-      b64JsonPath,
-      JSON.stringify({ filename: 'tangly-os-pro-v1.0.zip', sha256, base64: zipBuf.toString('base64') })
-    )
-    const rKv = spawnSync(
-      'npx',
-      ['--yes', 'wrangler', 'kv', 'key', 'put', '--remote', '--namespace-id', kvId, 'billing:asset:product01-zip-b64', '--path', b64JsonPath],
-      { encoding: 'utf8', shell: true }
-    )
-    const metaJsonPath = path.join(RESULTS_DIR, '.tmp-product01-meta-kv.json')
-    fs.writeFileSync(metaJsonPath, JSON.stringify({ available: true, sizeBytes: zipBuf.length, sha256 }))
-    const rMeta = spawnSync(
-      'npx',
-      ['--yes', 'wrangler', 'kv', 'key', 'put', '--remote', '--namespace-id', kvId, 'billing:asset:product01-zip-meta', '--path', metaJsonPath],
-      { encoding: 'utf8', shell: true }
-    )
-    fs.rmSync(b64JsonPath, { force: true })
-    fs.rmSync(metaJsonPath, { force: true })
-    if (rKv.status === 0 && rMeta.status === 0) kvUploaded = true
+async function runPackageProduct01(args) {
+  requireAuthorization(args, 'package-product01')
+  fs.mkdirSync(DIST_PRODUCTS_DIR, { recursive: true })
+  const requestedSku = String(args.sku || 'tangly-os-pro').trim().toLowerCase()
+  const skus =
+    requestedSku === 'both'
+      ? ['tangly-os-pro', 'tangly-os-pro-allin']
+      : ['tangly-os-pro', 'tangly-os-pro-allin'].includes(requestedSku)
+        ? [requestedSku]
+        : (() => {
+            throw new Error(`Unsupported --sku=${requestedSku}. Expected: tangly-os-pro | tangly-os-pro-allin | both`)
+          })()
+
+  const candidateSitesDirs = [
+    args['tangly-sites-dir'],
+    'E:/Workspace/wt-starter-creem',
+    DEFAULT_WT_STARTER_DIR
+  ].filter(Boolean)
+  const tanglySitesDir = candidateSitesDirs.find(d => fs.existsSync(path.resolve(String(d)))) || candidateSitesDirs[0]
+
+  const builds = []
+  for (const sku of skus) {
+    const built = buildSingleProductArchive({ sku, tanglySitesDir })
+    let kvUploaded = false
+    if (args['upload-kv'] === 'yes' && built.zipBuf.length <= 24 * 1024 * 1024) {
+      const kvId = process.env.COPILOT_KV_NAMESPACE_ID || DEFAULT_KV_ID
+      const isAllIn = sku === 'tangly-os-pro-allin'
+      const binKey = isAllIn ? 'billing:asset:product01-allin-zip-bin' : 'billing:asset:product01-zip-bin'
+      const metaKey = isAllIn ? 'billing:asset:product01-allin-zip-meta' : 'billing:asset:product01-zip-meta'
+      const rKv = spawnSync(
+        'npx',
+        ['--yes', 'wrangler', 'kv', 'key', 'put', '--remote', '--namespace-id', kvId, binKey, '--path', built.zipPath],
+        { encoding: 'utf8', shell: true }
+      )
+      const metaJsonPath = path.join(RESULTS_DIR, `.tmp-product01-${sku}-meta-kv.json`)
+      fs.writeFileSync(
+        metaJsonPath,
+        JSON.stringify({
+          available: true,
+          format: 'bin',
+          filename: built.archiveName,
+          sizeBytes: built.zipBuf.length,
+          sha256: built.sha256,
+          updatedAt: built.manifest.builtAt
+        })
+      )
+      const rMeta = spawnSync(
+        'npx',
+        ['--yes', 'wrangler', 'kv', 'key', 'put', '--remote', '--namespace-id', kvId, metaKey, '--path', metaJsonPath],
+        { encoding: 'utf8', shell: true }
+      )
+      fs.rmSync(metaJsonPath, { force: true })
+      if (rKv.status === 0 && rMeta.status === 0) kvUploaded = true
+    }
+    builds.push({ ...built.manifest, kvUploaded })
   }
 
-  fs.rmSync(stagingDir, { recursive: true, force: true })
-  const out = { ...manifest, kvUploaded }
+  const out =
+    builds.length === 1
+      ? builds[0]
+      : { ok: true, mode: 'package-product01', packages: builds }
   const ev = writeEvidence('package-product01-latest.json', out)
   console.log(JSON.stringify({ ...out, evidenceFile: ev }, null, 2))
 }
