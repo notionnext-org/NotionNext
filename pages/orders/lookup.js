@@ -148,8 +148,22 @@ function OrderLookupContent() {
                       </div>
                       <h2 className='mt-1 text-base font-bold text-[#f2f0eb]'>{order.productName}</h2>
                     </div>
-                    <div className='rounded-xl border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 px-3 py-1.5 font-mono text-xs text-[#ff8a5b]'>
-                      剩余体检 Credits：{order.creditsRemaining}
+                    <div className='flex flex-wrap items-center gap-2'>
+                      {(order.billingType === 'recurring' || order.subscriptionStatus) && (
+                        <div
+                          data-testid='lookup-subscription-badge'
+                          className={`rounded-xl border px-3 py-1.5 font-mono text-xs ${
+                            order.subscriptionStatus === 'canceled' || order.subscriptionStatus === 'expired'
+                              ? 'border-rose-500/35 bg-rose-500/10 text-rose-200'
+                              : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                          }`}>
+                          月度订阅 · {(order.subscriptionStatus || 'active').toUpperCase()} · 已续期{' '}
+                          {Number(order.renewalsCount || 0)} 次
+                        </div>
+                      )}
+                      <div className='rounded-xl border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 px-3 py-1.5 font-mono text-xs text-[#ff8a5b]'>
+                        剩余体检 Credits：{order.creditsRemaining}
+                      </div>
                     </div>
                   </div>
 
