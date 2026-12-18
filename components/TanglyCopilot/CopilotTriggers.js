@@ -252,7 +252,7 @@ export function CopilotDynamicIsland() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [enabled, currentContext?.currentTitle])
 
-  if (!enabled || isOpen || (isHomePage && !scrolledPastHero)) return null
+  if (!enabled || isOpen || (!currentContext?.currentTitle && isHomePage && !scrolledPastHero)) return null
 
   const hintQuestion = chips[0] || '请用 3 句话总结本文实战精华'
 
