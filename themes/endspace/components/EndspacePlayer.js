@@ -104,7 +104,7 @@ function Cover({ src, spinning }) {
 }
 
 // Keep frequent time updates local so the queue and navigation stay still.
-function Timeline({ audioRef }) {
+function Timeline({ audioRef, compact = false }) {
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
   useEffect(() => {
@@ -119,12 +119,20 @@ function Timeline({ audioRef }) {
     return () => events.forEach(name => audio.removeEventListener(name, sync))
   }, [audioRef])
 
+  const position =
+    formatTime(time) + ' / ' + (duration ? formatTime(duration) : '--:--')
   return (
-    <div className='flex items-center gap-2 px-1 font-mono text-[11px] tabular-nums text-[var(--endspace-text-secondary)]'>
-      <span>{formatTime(time)}</span>
+    <div
+      className={
+        compact
+          ? 'endspace-compact-timeline'
+          : 'flex items-center gap-2 px-1 font-mono text-[11px] tabular-nums text-[var(--endspace-text-secondary)]'
+      }
+    >
+      {!compact && <span>{formatTime(time)}</span>}
       <input
         aria-label='播放进度'
-        aria-valuetext={formatTime(time) + ' / ' + formatTime(duration)}
+        aria-valuetext={position}
         type='range'
         className='endspace-seek min-w-0 flex-1'
         min={0}
@@ -139,12 +147,16 @@ function Timeline({ audioRef }) {
           setTime(next)
         }}
       />
-      <span>{duration ? formatTime(duration) : '--:--'}</span>
+      {compact ? (
+        <span aria-hidden='true'>{position}</span>
+      ) : (
+        <span>{duration ? formatTime(duration) : '--:--'}</span>
+      )}
     </div>
   )
 }
 
-function Playlist({ id, onSelect, embedded }) {
+function Playlist({ id, onSelect, embedded, modeButton }) {
   const { tracks, index, playing } = useContext(AudioContext)
   const current = useRef(null)
   const list = useRef(null)
@@ -160,9 +172,10 @@ function Playlist({ id, onSelect, embedded }) {
     >
       <div className='flex items-center justify-between border-b border-[var(--endspace-border-base)] px-3 py-2.5 text-[12px] font-semibold'>
         播放列表
-        <span className='font-mono text-[11px] font-normal tabular-nums text-[var(--endspace-text-secondary)]'>
+        <span className='ml-auto font-mono text-[11px] font-normal tabular-nums text-[var(--endspace-text-secondary)]'>
           {index + 1} / {tracks.length}
         </span>
+        {embedded && modeButton}
       </div>
       <div
         ref={list}
@@ -239,41 +252,68 @@ export function EndspacePlayer({ isExpanded, embedded = false }) {
   const playLabel = failed ? '重试播放' : playing ? '暂停' : '播放'
   const name = track.name || '未命名曲目'
   const cover = (
-    <Cover
-      key={track.cover}
-      src={track.cover}
-      spinning={!isExpanded && playing}
-    />
+    <Cover key={track.cover} src={track.cover} spinning={embedded && playing} />
   )
 
-  if (!isExpanded) {
-    return (
-      <button
-        type='button'
-        onClick={toggle}
-        className='endspace-player-mini group'
-        title={playLabel + ' · ' + name}
-        aria-label={playLabel + ' · ' + name}
-      >
-        {cover}
-        <span
-          className={`absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white transition-opacity ${playing ? 'opacity-0 group-hover:opacity-100' : ''}`}
-        >
-          {playing ? (
-            <IconPlayerPauseFilled size={16} />
-          ) : (
-            <IconPlayerPlayFilled size={16} />
-          )}
-        </span>
-      </button>
-    )
+  const queueProps = {
+    ref: queueButton,
+    type: 'button',
+    title: '播放列表',
+    'aria-label': '播放列表',
+    'aria-expanded': open,
+    'aria-controls': open ? queueId : undefined,
+    onClick: () => setOpen(value => !value)
   }
+  const modeButton = (
+    <button
+      type='button'
+      className='endspace-mode'
+      onClick={() => setMode(next)}
+      title={label + ' · 切换到' + modes[next].label}
+      aria-label={label + '，切换到' + modes[next].label}
+    >
+      <ModeIcon size={18} stroke={1.8} />
+    </button>
+  )
+  const metadata = (
+    <span ref={info} className='block min-w-0 flex-1' aria-live='polite'>
+      <TrackLabel className='text-sm font-semibold'>{name}</TrackLabel>
+      <TrackLabel className='mt-0.5 text-[max(11px,0.75rem)] text-[var(--endspace-text-secondary)]'>
+        {failed ? '加载失败，可重试或切歌' : track.artist || '未知歌手'}
+      </TrackLabel>
+    </span>
+  )
+  const previous = (
+    <button
+      type='button'
+      onClick={() => skip(-1)}
+      title='上一首'
+      aria-label='上一首'
+    >
+      <IconPlayerTrackPrev size={embedded ? 15 : 19} stroke={1.8} />
+    </button>
+  )
+  const following = (
+    <button
+      type='button'
+      onClick={() => skip(1)}
+      title='下一首'
+      aria-label='下一首'
+    >
+      <IconPlayerTrackNext size={embedded ? 15 : 19} stroke={1.8} />
+    </button>
+  )
+  const playIcon = playing ? (
+    <IconPlayerPauseFilled size={18} />
+  ) : (
+    <IconPlayerPlayFilled className='ml-0.5' size={18} />
+  )
 
   return (
     <section
       ref={root}
       aria-label='音乐播放器'
-      className={`endspace-player-full relative ${embedded ? '' : 'rounded-2xl border border-[var(--endspace-border-base)] bg-[var(--endspace-bg-primary)] p-3'}`}
+      className={`endspace-player-full relative ${embedded ? 'endspace-compact' : 'rounded-2xl border border-[var(--endspace-border-base)] bg-[var(--endspace-bg-primary)] p-3'}`}
       onKeyDown={event => {
         if (open && event.key === 'Escape') {
           setOpen(false)
@@ -281,68 +321,67 @@ export function EndspacePlayer({ isExpanded, embedded = false }) {
         }
       }}
     >
-      <div className='flex items-center gap-2.5 px-1 pt-1'>
-        {cover}
-        <div ref={info} className='min-w-0 flex-1' aria-live='polite'>
-          <TrackLabel className='text-sm font-semibold'>{name}</TrackLabel>
-          <TrackLabel className='mt-0.5 text-[max(11px,0.75rem)] text-[var(--endspace-text-secondary)]'>
-            {failed ? '加载失败，可重试或切歌' : track.artist || '未知歌手'}
-          </TrackLabel>
-        </div>
-      </div>
-      <Timeline audioRef={audioRef} />
-      <div className='endspace-transport'>
-        <button
-          type='button'
-          onClick={() => setMode(next)}
-          title={label + ' · 切换到' + modes[next].label}
-          aria-label={label + '，切换到' + modes[next].label}
-        >
-          <ModeIcon size={18} stroke={1.8} />
-        </button>
-        <button
-          type='button'
-          onClick={() => skip(-1)}
-          title='上一首'
-          aria-label='上一首'
-        >
-          <IconPlayerTrackPrev size={19} stroke={1.8} />
-        </button>
-        <button
-          type='button'
-          onClick={toggle}
-          title={playLabel}
-          aria-label={playLabel}
-          className='endspace-play'
-        >
-          {playing ? (
-            <IconPlayerPauseFilled size={19} />
-          ) : (
-            <IconPlayerPlayFilled className='ml-0.5' size={19} />
+      {embedded ? (
+        <>
+          <button
+            type='button'
+            onClick={toggle}
+            className='endspace-player-mini group'
+            title={playLabel + ' · ' + name}
+            aria-label={playLabel + ' · ' + name}
+          >
+            {cover}
+            <span
+              className={`absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white transition-opacity ${playing ? 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100' : ''}`}
+            >
+              {playIcon}
+            </span>
+          </button>
+          {isExpanded && (
+            <div className='endspace-compact-details'>
+              <div className='min-w-0 flex-1'>
+                <button {...queueProps} className='endspace-track-button'>
+                  {metadata}
+                  <IconPlaylist size={16} stroke={1.8} />
+                </button>
+                <Timeline audioRef={audioRef} compact />
+              </div>
+              <div className='endspace-skip'>
+                {previous}
+                {following}
+              </div>
+            </div>
           )}
-        </button>
-        <button
-          type='button'
-          onClick={() => skip(1)}
-          title='下一首'
-          aria-label='下一首'
-        >
-          <IconPlayerTrackNext size={19} stroke={1.8} />
-        </button>
-        <button
-          type='button'
-          onClick={() => setOpen(value => !value)}
-          ref={queueButton}
-          title='播放列表'
-          aria-label='播放列表'
-          aria-expanded={open}
-          aria-controls={open ? queueId : undefined}
-        >
-          <IconPlaylist size={19} stroke={1.8} />
-        </button>
-      </div>
-      {open && (
+        </>
+      ) : (
+        <>
+          <div className='flex items-center gap-2.5 px-1 pt-1'>
+            {cover}
+            {metadata}
+          </div>
+          <Timeline audioRef={audioRef} />
+          <div className='endspace-transport'>
+            {modeButton}
+            {previous}
+            <button
+              type='button'
+              onClick={toggle}
+              title={playLabel}
+              aria-label={playLabel}
+              className='endspace-play'
+            >
+              {playIcon}
+            </button>
+            {following}
+            <button {...queueProps}>
+              <IconPlaylist size={19} stroke={1.8} />
+            </button>
+          </div>
+        </>
+      )}
+      {open && isExpanded && (
         <Playlist
+          modeButton={modeButton}
           id={queueId}
           embedded={embedded}
           onSelect={i => {

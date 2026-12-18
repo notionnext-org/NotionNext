@@ -647,12 +647,170 @@ export const Style = () => {
         }
       }
 
+      /* Both states share the same rows. Only the sidebar width changes. */
+      .endspace-dock {
+        container-type: inline-size;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 1fr;
+        margin-inline: 0.75rem;
+        height: 3.5rem;
+        border: 1px solid var(--endspace-border-base);
+        border-radius: 1.75rem;
+        background: var(--endspace-bg-primary);
+        box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
+        transition: border-radius 250ms ease;
+      }
+
+      .endspace-dock[data-music='true'] {
+        height: 7rem;
+        grid-template-rows: 4rem 1px minmax(0, 1fr);
+      }
+
+      .endspace-dock[data-expanded='true'] {
+        border-radius: 1rem;
+      }
+
+      .endspace-dock-divider {
+        margin-inline: 0.75rem;
+        background: var(--endspace-border-base);
+      }
+
+      .endspace-compact {
+        display: flex;
+        align-items: center;
+        padding-inline: calc(0.375rem - 1.5px);
+        gap: 0.55rem;
+      }
+
       .endspace-player-mini {
         position: relative;
         display: block;
-        width: max(40px, 2.5rem);
-        margin: auto;
+        flex: none;
+        width: 2.75rem;
         border-radius: 50%;
+      }
+
+      .endspace-compact-details {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        align-items: center;
+        gap: 0.45rem;
+      }
+
+      .endspace-track-button {
+        position: relative;
+        display: block;
+        width: 100%;
+        text-align: left;
+      }
+
+      .endspace-track-button .endspace-label {
+        line-height: 1.15;
+      }
+
+      .endspace-track-button .endspace-label:last-child {
+        margin-right: 1.4rem;
+      }
+
+      .endspace-track-button svg {
+        position: absolute;
+        right: 0;
+        bottom: -1px;
+        color: var(--endspace-text-secondary);
+      }
+
+      .endspace-track-button:is(:hover, [aria-expanded='true']) svg {
+        color: var(--endspace-text-primary);
+      }
+
+      .endspace-compact-timeline {
+        position: relative;
+        margin-bottom: -0.35rem;
+      }
+
+      .endspace-compact-timeline .endspace-seek {
+        display: block;
+        height: 1.1rem;
+        width: 100%;
+        background-size: 100% 2px;
+      }
+
+      .endspace-compact-timeline .endspace-seek::-webkit-slider-thumb {
+        transform: scale(0.7);
+      }
+
+      .endspace-compact-timeline .endspace-seek::-moz-range-thumb {
+        transform: scale(0.7);
+      }
+
+      .endspace-compact-timeline > span {
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 2px 6px;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        border-radius: 4px;
+        background: var(--endspace-text-primary);
+        color: var(--endspace-bg-primary);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 120ms;
+      }
+
+      .endspace-compact-timeline:is(:hover, :focus-within) > span {
+        opacity: 1;
+      }
+
+      .endspace-skip {
+        display: grid;
+        background: var(--endspace-bg-secondary);
+        border-radius: 0.65rem;
+      }
+
+      .endspace-skip button,
+      .endspace-queue .endspace-mode {
+        display: grid;
+        place-items: center;
+        width: 1.9rem;
+        height: 1.65rem;
+        border-radius: 0.5rem;
+        transition: background-color 150ms;
+      }
+
+      .endspace-skip button:hover,
+      .endspace-queue .endspace-mode:hover {
+        background: var(--endspace-bg-tertiary);
+      }
+
+      .endspace-queue .endspace-mode {
+        margin: -0.35rem -0.25rem -0.35rem 0.45rem;
+        height: 2rem;
+      }
+
+      .endspace-dock .endspace-social {
+        flex-wrap: nowrap;
+        justify-content: safe center;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-inline: 0.35rem;
+      }
+
+      .endspace-dock .endspace-social a {
+        flex: 1 0 1.85rem;
+        width: auto;
+        height: 2.25rem;
+      }
+
+      @container (max-width: 11rem) {
+        .endspace-compact-details,
+        .endspace-dock .endspace-social {
+          visibility: hidden;
+        }
       }
 
       .endspace-cover {
@@ -804,12 +962,6 @@ export const Style = () => {
       }
 
       @media (min-width: 720px) {
-        .endspace-social a {
-          width: 20%;
-          max-width: 2.5rem;
-          height: 2.5rem;
-        }
-
         .endspace-social svg {
           width: 1.125rem;
           height: 1.125rem;

@@ -203,28 +203,19 @@ export const SideNav = (props) => {
         })}
       </div>
 
-      {/* BOTTOM SECTION - Tools & Config */}
-      {/* Music Player, Contact, and Toggle */}
-      <div className="flex-shrink-0 flex flex-col justify-end h-auto pb-4">
-        <div className={`mx-auto transition-[width] duration-300 ease-out ${isHovered ? 'w-[15rem]' : 'w-[3.5rem]'}`}>
-          <div className={`border border-[var(--endspace-border-base)] bg-[var(--endspace-bg-primary)] py-2 shadow-sm transition-[border-radius] duration-200 ${isHovered ? 'rounded-2xl px-2' : 'rounded-full'}`}>
-            {/* Music Player Section */}
-            {musicEnabled && (
-              <>
-                <EndspacePlayer isExpanded={isHovered} embedded />
-
-                <div className={`mx-auto h-px bg-[var(--endspace-border-base)] transition-[width] duration-300 ease-out ${isHovered ? 'my-1.5 w-full' : 'my-2 w-5'}`} />
-              </>
-            )}
-
-            {isHovered ? (
-              <EndspaceSocial />
-            ) : (
-              <div className="flex h-10 items-center justify-center text-[var(--endspace-text-secondary)]">
-                <IconRadar size={18} stroke={1.8} />
-              </div>
-            )}
-          </div>
+      <div className="shrink-0 pb-4">
+        <div className="endspace-dock" data-expanded={isHovered} data-music={musicEnabled}>
+          {musicEnabled && (
+            <>
+              <EndspacePlayer isExpanded={isHovered} embedded />
+              <div className="endspace-dock-divider" />
+            </>
+          )}
+          {isHovered ? (
+            <EndspaceSocial />
+          ) : (
+            <IconRadar size={18} stroke={1.8} className="place-self-center text-[var(--endspace-text-secondary)]" />
+          )}
         </div>
 
         <div className="flex justify-center py-4 text-[var(--endspace-text-secondary)]" aria-hidden="true">
