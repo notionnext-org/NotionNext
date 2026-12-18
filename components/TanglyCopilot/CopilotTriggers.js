@@ -135,18 +135,18 @@ export function CopilotHeroCommandBar() {
 
   return (
     <div data-testid='tc-hero-command-bar' className='relative w-full my-5'>
-      <div className='rounded-2xl border border-white/10 bg-[#14171F] text-white px-4 py-2.5 shadow-[0_8px_24px_rgba(15,23,42,0.14)]'>
+      <div className='rounded-2xl border border-neutral-200/90 bg-white text-neutral-900 shadow-[0_2px_12px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-[#14171F] dark:text-white dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] px-4 py-2.5 transition-colors'>
         <div className='flex flex-col lg:flex-row lg:items-center gap-2.5 lg:gap-4'>
           {/* 左侧：在线状态徽章 */}
           <div className='flex items-center justify-between lg:justify-start gap-2 shrink-0'>
             <div className='flex items-center gap-2'>
-              <span className='h-2 w-2 rounded-full bg-emerald-400 tc-pulse-dot shrink-0' />
-              <span className='text-xs font-bold tracking-wide text-white whitespace-nowrap'>
+              <span className='h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400 tc-pulse-dot shrink-0' />
+              <span className='text-xs font-bold tracking-wide text-neutral-900 dark:text-white whitespace-nowrap'>
                 {brandName}
               </span>
             </div>
             {knowledgeStats?.docsCount > 0 && (
-              <span className='lg:hidden text-[10px] font-mono text-slate-400'>
+              <span className='lg:hidden text-[10px] font-mono text-neutral-500 dark:text-slate-400'>
                 {knowledgeStats.docsCount} 篇索引
               </span>
             )}
@@ -166,22 +166,22 @@ export function CopilotHeroCommandBar() {
                 onBlur={() => setTimeout(() => setFocused(false), 180)}
                 onChange={e => setInputVal(e.target.value)}
                 placeholder={placeholder}
-                className='w-full rounded-xl border border-white/15 bg-white/5 pl-3.5 pr-11 py-1.5 text-sm text-white placeholder:text-slate-400 outline-none focus:border-emerald-400/70 transition-colors'
+                className='w-full rounded-xl border border-neutral-200 bg-[#F7F6F3] pl-3.5 pr-11 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-500 outline-none focus:border-emerald-500/70 dark:border-white/15 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-400 dark:focus:border-emerald-400/70 transition-colors'
               />
-              <kbd className='hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center rounded border border-white/15 bg-white/10 px-1.5 py-0.5 text-[10px] font-mono text-slate-300'>
+              <kbd className='hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center rounded border border-neutral-200 bg-white px-1.5 py-0.5 text-[10px] font-mono text-neutral-500 dark:border-white/15 dark:bg-white/10 dark:text-slate-300'>
                 ⌘K
               </kbd>
             </div>
             <button
               type='submit'
-              className='shrink-0 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap'>
+              className='shrink-0 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-slate-950 px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap'>
               ✨ 深度追问
             </button>
 
             {/* 融合关键词瞬时文章直达（绝对定位不撑高腰带） */}
             {focused && quickSearchMatches.length > 0 && (
-              <div className='absolute left-0 right-0 top-full mt-2 z-30 rounded-xl border border-white/15 bg-[#1B1F2A] divide-y divide-white/10 shadow-xl'>
-                <div className='px-3 py-1.5 text-[11px] font-medium text-slate-400'>
+              <div className='absolute left-0 right-0 top-full mt-2 z-30 rounded-xl border border-neutral-200 bg-white divide-y divide-neutral-100 shadow-xl dark:border-white/15 dark:bg-[#1B1F2A] dark:divide-white/10'>
+                <div className='px-3 py-1.5 text-[11px] font-medium text-neutral-500 dark:text-slate-400'>
                   ⚡ 站内直达匹配（回车立即展开 AI 深度解答）
                 </div>
                 {quickSearchMatches.map(post => (
@@ -189,11 +189,11 @@ export function CopilotHeroCommandBar() {
                     key={post.url}
                     href={post.url}
                     onMouseDown={e => openMatchedPost(e, post.url)}
-                    className='flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-white/5 transition'>
-                    <span className='font-medium text-slate-100 truncate'>
+                    className='flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-neutral-50 dark:hover:bg-white/5 transition'>
+                    <span className='font-medium text-neutral-800 dark:text-slate-100 truncate'>
                       {post.title}
                     </span>
-                    <span className='shrink-0 text-[10px] text-emerald-400'>
+                    <span className='shrink-0 text-[10px] text-emerald-600 dark:text-emerald-400'>
                       {post.category || post.sourceType} →
                     </span>
                   </a>
@@ -209,7 +209,7 @@ export function CopilotHeroCommandBar() {
                 key={chip}
                 type='button'
                 onClick={() => sendMessage(chip, { viewMode: 'split' })}
-                className='max-w-[180px] truncate rounded-full border border-white/15 bg-white/5 hover:border-emerald-400/60 hover:bg-emerald-500/15 px-2.5 py-1 text-[11px] text-slate-200 transition whitespace-nowrap'>
+                className='max-w-[180px] truncate rounded-full border border-neutral-200 bg-[#F7F6F3] hover:border-emerald-500/60 hover:bg-emerald-50/70 px-2.5 py-1 text-[11px] text-neutral-700 dark:border-white/15 dark:bg-white/5 dark:hover:border-emerald-400/60 dark:hover:bg-emerald-500/15 dark:text-slate-200 transition whitespace-nowrap'>
                 {chip}
               </button>
             ))}
