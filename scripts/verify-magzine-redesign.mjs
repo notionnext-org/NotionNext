@@ -98,13 +98,21 @@ class CdpClient {
     await new Promise(r => setTimeout(r, 400))
   }
 
-  async screenshot(outPath, fullPage = false) {
+  async screenshot(outPath, fullPage = false, mirrorDir = null) {
     const { data } = await this.send('Page.captureScreenshot', {
       format: 'png',
       fromSurface: true,
       captureBeyondViewport: fullPage
     })
-    fs.writeFileSync(outPath, Buffer.from(data, 'base64'))
+    const buf = Buffer.from(data, 'base64')
+    if (buf.length === 0) {
+      throw new Error(`Empty screenshot buffer for ${outPath}`)
+    }
+    fs.writeFileSync(outPath, buf)
+    if (mirrorDir) {
+      fs.mkdirSync(mirrorDir, { recursive: true })
+      fs.copyFileSync(outPath, path.join(mirrorDir, path.basename(outPath)))
+    }
   }
 
   close() {
@@ -118,6 +126,11 @@ async function main() {
   const rootDir = process.cwd()
   loadEnvFile(path.join(rootDir, '.env.local'))
   loadEnvFile(path.join(rootDir, '.env.copilot.local'))
+
+  const mirrorIdx = process.argv.indexOf('--mirror-dir')
+  const mirrorDir = mirrorIdx !== -1 && process.argv[mirrorIdx + 1]
+    ? path.resolve(process.argv[mirrorIdx + 1])
+    : null
 
   const outDir = path.join(rootDir, 'output')
   fs.mkdirSync(outDir, { recursive: true })
@@ -179,7 +192,7 @@ async function main() {
     await cdp.navigate(`${BASE_URL}/`)
     await cdp.evalJs(`document.documentElement.classList.remove('dark'); localStorage.setItem('darkMode', 'false');`)
     await new Promise(r => setTimeout(r, 500))
-    await cdp.screenshot(path.join(outDir, 'magzine-desktop-light.png'), false)
+    await cdp.screenshot(path.join(outDir, 'magzine-desktop-light.png'), false, mirrorDir)
 
     const homeDesktop = await cdp.evalJs(`(() => {
       const rootEl = document.getElementById('theme-editorial') || document.getElementById('main') || document.body;
@@ -210,14 +223,14 @@ async function main() {
     // === 1440x900 Desktop Dark ===
     await cdp.evalJs(`document.documentElement.classList.add('dark'); localStorage.setItem('darkMode', 'true');`)
     await new Promise(r => setTimeout(r, 500))
-    await cdp.screenshot(path.join(outDir, 'magzine-desktop-dark.png'), false)
+    await cdp.screenshot(path.join(outDir, 'magzine-desktop-dark.png'), false, mirrorDir)
     const darkBg = await cdp.evalJs(`getComputedStyle(document.getElementById('theme-editorial') || document.body).backgroundColor`)
 
     // === 390x844 Mobile Light ===
     await cdp.evalJs(`document.documentElement.classList.remove('dark'); localStorage.setItem('darkMode', 'false');`)
     await cdp.setViewport(390, 844, true)
     await new Promise(r => setTimeout(r, 500))
-    await cdp.screenshot(path.join(outDir, 'magzine-mobile-light.png'), false)
+    await cdp.screenshot(path.join(outDir, 'magzine-mobile-light.png'), false, mirrorDir)
     const mobileOverflow = await cdp.evalJs(`document.documentElement.scrollWidth > window.innerWidth`)
 
     // === Assertion 2: 5 random historical slugs (200 OK) + aged notice ===
