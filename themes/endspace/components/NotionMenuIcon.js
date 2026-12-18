@@ -4,6 +4,9 @@ import {
   IconBriefcase,
   IconFolderOpen,
   IconHome,
+  IconInfoCircle,
+  IconLink,
+  IconNotes,
   IconSearch,
   IconTags,
   IconUsers
@@ -31,9 +34,24 @@ const BUILTIN_ICONS = {
   tag: IconTags
 }
 
+// Older Notion menus use Font Awesome class names for common navigation items.
+const MENU_ALIASES = {
+  'fa-archive': IconArchive,
+  'fa-folder': IconFolderOpen,
+  'fa-home': IconHome,
+  'fa-info': IconInfoCircle,
+  'fa-link': IconLink,
+  'fa-search': IconSearch,
+  'fa-tags': IconTags,
+  'fa-users': IconUsers,
+  '🗒️': IconNotes
+}
+
 const getBuiltinIcon = icon => {
-  if (typeof icon !== 'string' || !icon.startsWith('endspace:')) return null
-  return BUILTIN_ICONS[icon.slice('endspace:'.length)] || null
+  if (typeof icon !== 'string') return null
+  if (icon.startsWith('endspace:')) return BUILTIN_ICONS[icon.slice('endspace:'.length)] || null
+  const alias = icon.split(/\s+/).find(name => Object.hasOwn(MENU_ALIASES, name))
+  return alias ? MENU_ALIASES[alias] : null
 }
 
 const getIconSrc = icon =>

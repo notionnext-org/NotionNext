@@ -20,6 +20,8 @@ import { PostMeta } from './components/PostMeta'
 import SearchInput from './components/SearchInput'
 import { SideBar } from './components/SideBar'
 import { SideNav } from './components/SideNav'
+import CursorEffects from './components/CursorEffects'
+import { EndspaceAudio } from './components/EndspaceAudio'
 import TitleBar from './components/TitleBar'
 import LoadingCover from './components/LoadingCover'
 import MobileNav from './components/MobileNav'
@@ -70,6 +72,7 @@ const LayoutBase = (props) => {
       className={`${siteConfig('FONT_STYLE')} min-h-screen relative`}
     >
       <Style />
+      <CursorEffects />
 
       {/* Nest: mount point for public/js/nest.js (reads zIndex/opacity/color/count attributes) */}
       {siteConfig('NEST') && (
@@ -91,11 +94,10 @@ const LayoutBase = (props) => {
       {/* Loading animation */}
       {LOADING_COVER && <LoadingCover />}
 
-      {/* Left vertical navigation (desktop) */}
-      <SideNav {...props} />
-
-      {/* Mobile bottom navigation */}
-      <MobileNav {...props} />
+      <EndspaceAudio>
+        <SideNav {...props} />
+        <MobileNav {...props} />
+      </EndspaceAudio>
 
       {/* Main content area - using flex layout for sticky footer */}
       <div className="md:ml-[5rem] flex flex-col min-h-screen">

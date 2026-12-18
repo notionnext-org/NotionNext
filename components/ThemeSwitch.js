@@ -609,8 +609,8 @@ const ThemeSwitch = () => {
       <Draggable stick={true}>
         <div
           id='draggableBox'
-          style={{ left: '0px', top: '80vh' }}
-          className={`group fixed z-50 flex max-w-[calc(100vw-1rem)] select-none items-center overflow-hidden rounded-xl border p-1 backdrop-blur-md transition ${
+          style={{ top: '80vh' }}
+          className={`group fixed left-0 z-50 flex max-w-[calc(100vw-1rem)] select-none items-center overflow-hidden rounded-xl border p-1 backdrop-blur-md transition ${currentTheme === 'endspace' ? 'md:left-[17rem]' : ''} ${
             isDarkMode
               ? 'border-gray-700/90 bg-gray-950/95 shadow-[0_8px_24px_rgba(0,0,0,0.4)] ring-1 ring-white/[0.06]'
               : 'border-gray-200/90 bg-white/95 shadow-[0_8px_24px_rgba(15,23,42,0.14)] ring-1 ring-black/[0.03]'

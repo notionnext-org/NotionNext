@@ -8,7 +8,7 @@
 const idNest = '__nest'
 function createNest() {
   const e = document.getElementById(idNest)
-  if(!e) return
+  if (!e || e.querySelector('canvas')) return
   function n(e, n, t) {
     return e.getAttribute(n) || t
   }
@@ -23,9 +23,10 @@ function createNest() {
         document.body.clientHeight)
   }
   function o() {
+    if (!i.isConnected) return
     c.clearRect(0, 0, u, d)
     const e = [s].concat(x)
-    let n, t, i, l, r, w
+    let n, t, intensity, l, r, w
     x.forEach(function (o) {
       for (
         o.x += o.xa,
@@ -48,10 +49,10 @@ function createNest() {
               (n === s &&
                 w >= n.max / 2 &&
                 ((o.x -= 0.03 * l), (o.y -= 0.03 * r)),
-              (i = (n.max - w) / n.max),
+              (intensity = (n.max - w) / n.max),
               c.beginPath(),
-              (c.lineWidth = i / 2),
-              (c.strokeStyle = 'rgba(' + a.c + ',' + (i + 0.2) + ')'),
+              (c.lineWidth = intensity / 2),
+              (c.strokeStyle = 'rgba(' + a.c + ',' + (intensity + 0.2) + ')'),
               c.moveTo(o.x, o.y),
               c.lineTo(n.x, n.y),
               c.stroke()))
@@ -60,7 +61,6 @@ function createNest() {
       m(o)
   }
   var i = document.createElement('canvas')
-  i.id = id
   var a = (function () {
       const t = e
       return {
@@ -82,19 +82,25 @@ function createNest() {
       window.setTimeout(e, 1e3 / 45)
     }
   const l = Math.random
-  var r,
-    s = { x: null, y: null, max: 2e4 }
-  ;(i.style.cssText =
-    'position:fixed;top:0;left:0;pointer-events:none;z-index:' + a.z + ';opacity:' + a.o),
-    (r = 'body'), e.appendChild(i),
-    t(),
-    (window.onresize = t),
-    (window.onmousemove = function (e) {
-      ;(e = e || window.event), (s.x = e.clientX), (s.y = e.clientY)
-    }),
-    (window.onmouseout = function () {
-      ;(s.x = null), (s.y = null)
-    })
+  const s = { x: null, y: null, max: 2e4 }
+  i.style.cssText =
+    'position:fixed;top:0;left:0;pointer-events:none;z-index:' + a.z + ';opacity:' + a.o
+  e.appendChild(i)
+  t()
+  const move = event => {
+    s.x = event.clientX
+    s.y = event.clientY
+  }
+  const leave = () => { s.x = s.y = null }
+  window.addEventListener('resize', t)
+  window.addEventListener('mousemove', move)
+  window.addEventListener('mouseout', leave)
+  cleanupNest = () => {
+    window.removeEventListener('resize', t)
+    window.removeEventListener('mousemove', move)
+    window.removeEventListener('mouseout', leave)
+    i.remove()
+  }
   for (var x = [], w = 0; a.n > w; w++) {
     const e = l() * u,
       n = l() * d,
@@ -107,11 +113,10 @@ function createNest() {
   }, 100)
 }
 
+let cleanupNest
 function destroyNest() {
-  const nest = document.getElementById(idNest)
-  if (nest && nest.parentNode && nest.parentNode.contains(nest)) {
-    nest.parentNode.removeChild(nest)
-  }
+  cleanupNest?.()
+  cleanupNest = null
 }
 
 window.createNest = createNest

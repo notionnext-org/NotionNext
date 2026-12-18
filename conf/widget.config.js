@@ -34,7 +34,7 @@ module.exports = {
       cover: 'http://p1.music.126.net/ggCZGLbtzSBr2SL2QS1opw==/109951170928386693.jpg'
     },
     {
-      名称 : 'Halo Universalization',
+      name: 'Halo Universalization',
       artist: '塞壬唱片-MSR / Erik Castro / Robert Wolf',
       url: 'http://music.163.com/song/media/outer/url?id=2700384134.mp3',
       cover: 'http://p1.music.126.net/ggCZGLbtzSBr2SL2QS1opw==/109951170928386693.jpg'

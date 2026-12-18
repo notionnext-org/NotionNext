@@ -1,71 +1,14 @@
 import { useRouter } from 'next/router'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useContext } from 'react'
 import { siteConfig } from '@/lib/config'
-import { handleEmailClick } from '@/lib/plugins/mailEncrypt'
+import EndspaceSocial from './EndspaceSocial'
 import { useGlobal } from '@/lib/global'
 import SmartLink from '@/components/SmartLink'
 import { EndspacePlayer } from './EndspacePlayer'
+import { AudioContext } from './EndspaceAudio'
 import NotionMenuIcon from './NotionMenuIcon'
-import {
-  IconBrandX,
-  IconChevronDown
-} from '@tabler/icons-react'
-import RadarFillIcon from 'remixicon-react/RadarFillIcon'
+import { IconChevronDown, IconRadar, IconChevronLeft } from '@tabler/icons-react'
 import { getEndspaceActiveMenuName, getEndspaceMenuItems } from './menu'
-
-  // Social Icons (Solid)
-import GithubFillIcon from 'remixicon-react/GithubFillIcon'
-import WeiboFillIcon from 'remixicon-react/WeiboFillIcon'
-import BilibiliFillIcon from 'remixicon-react/BilibiliFillIcon'
-import TelegramFillIcon from 'remixicon-react/TelegramFillIcon'
-import InstagramFillIcon from 'remixicon-react/InstagramFillIcon'
-import YoutubeFillIcon from 'remixicon-react/YoutubeFillIcon'
-import LinkedinBoxFillIcon from 'remixicon-react/LinkedinBoxFillIcon'
-import WechatFillIcon from 'remixicon-react/WechatFillIcon'
-import GlobeFillIcon from 'remixicon-react/GlobeFillIcon'
-import MailFillIcon from 'remixicon-react/MailFillIcon'
-
-const OrcidIcon = ({ size = 16 }) => (
-  <i
-    className='fab fa-orcid'
-    aria-hidden='true'
-    style={{ fontSize: size, lineHeight: 1 }}
-  />
-)
-
-const CsdnIcon = ({ size = 16 }) => (
-  <i
-    className='fab fa-csdn'
-    aria-hidden='true'
-    style={{ fontSize: size, lineHeight: 1 }}
-  />
-)
-
-const JuejinIcon = ({ size = 16 }) => (
-  <i
-    className='fab fa-juejin'
-    aria-hidden='true'
-    style={{ fontSize: size, lineHeight: 1 }}
-  />
-)
-
-
-// Social icon mapping
-const SocialIconComponents = {
-  'CONTACT_GITHUB': GithubFillIcon,
-  'CONTACT_ORCID': OrcidIcon,
-  'CONTACT_CSDN': CsdnIcon,
-  'CONTACT_JUEJIN': JuejinIcon,
-  'CONTACT_TWITTER': IconBrandX,
-  'CONTACT_WEIBO': WeiboFillIcon,
-  'CONTACT_BILIBILI': BilibiliFillIcon,
-  'CONTACT_TELEGRAM': TelegramFillIcon,
-  'CONTACT_INSTAGRAM': InstagramFillIcon,
-  'CONTACT_YOUTUBE': YoutubeFillIcon,
-  'CONTACT_LINKEDIN': LinkedinBoxFillIcon,
-  'CONTACT_WEHCHAT_PUBLIC': WechatFillIcon,
-  'CONTACT_ZHISHIXINGQIU': GlobeFillIcon
-}
 
 const pathMatches = (asPath, path) => {
   const cleanPath = asPath.split(/[?#]/)[0] || '/'
@@ -78,13 +21,14 @@ export const SideNav = (props) => {
   const router = useRouter()
   const { siteInfo } = useGlobal()
   const { customNav, customMenu } = props
-  const [isHovered, setIsHovered] = useState(false)
+  const [mouseInside, setMouseInside] = useState(false)
+  const [keyboardInside, setKeyboardInside] = useState(false)
+  const isHovered = mouseInside || keyboardInside
   const [activeTab, setActiveTab] = useState('Home')
   const [openSubMenuId, setOpenSubMenuId] = useState(null)
   const [indicatorStyle, setIndicatorStyle] = useState({ top: 0, opacity: 0 })
   const navRef = useRef(null)
   const itemRefs = useRef({})
-  const emailIcon = useRef(null)
   
   // Get avatar from props or global context (Hexo way uses props)
   const avatarUrl = props?.siteInfo?.icon || siteInfo?.icon || siteConfig('AVATAR')
@@ -94,30 +38,7 @@ export const SideNav = (props) => {
     [customMenu, customNav]
   )
 
-  // Social icon config - using contact.config.js settings
-  const socialLinks = [
-    { key: 'CONTACT_GITHUB', label: 'GitHub' },
-    { key: 'CONTACT_ORCID', label: 'ORCID' },
-    { key: 'CONTACT_CSDN', label: 'CSDN' },
-    { key: 'CONTACT_JUEJIN', label: '稀土掘金' },
-    { key: 'CONTACT_TWITTER', label: 'Twitter' },
-    { key: 'CONTACT_WEIBO', label: 'Weibo' },
-    { key: 'CONTACT_BILIBILI', label: 'Bilibili' },
-    { key: 'CONTACT_TELEGRAM', label: 'Telegram' },
-    { key: 'CONTACT_INSTAGRAM', label: 'Instagram' },
-    { key: 'CONTACT_YOUTUBE', label: 'YouTube' },
-    { key: 'CONTACT_XIAOHONGSHU', svg: '/svg/xiaohongshu.svg', label: 'Xiaohongshu' },
-    { key: 'CONTACT_LINKEDIN', label: 'LinkedIn' },
-    { key: 'CONTACT_ZHISHIXINGQIU', label: 'Zhishixingqiu' },
-    { key: 'CONTACT_WEHCHAT_PUBLIC', label: 'WeChat' },
-  ]
-
-  const CONTACT_EMAIL = siteConfig('CONTACT_EMAIL')
-  // 与 EndspacePlayer 的渲染条件保持一致：未启用或音频列表为空时不预留播放器区域
-  const musicEnabled =
-    Boolean(siteConfig('MUSIC_PLAYER')) &&
-    ((siteConfig('MUSIC_PLAYER_AUDIO_LIST') || []).length > 0 ||
-      (Boolean(siteConfig('MUSIC_PLAYER_METING')) && siteConfig('MUSIC_PLAYER_METING_ID')))
+  const musicEnabled = useContext(AudioContext).tracks.length > 0
 
   // Update indicator position - with validation to prevent stuck indicator
   const updateIndicatorPosition = (tabName) => {
@@ -171,23 +92,17 @@ export const SideNav = (props) => {
     )
   }
 
-  // Render social icon
-  const renderSocialIcon = (key, svg, label) => {
-    if (svg) {
-      return <img src={svg} alt={label} className="w-3 h-3 opacity-60 hover:opacity-100" />
-    }
-    const IconComponent = SocialIconComponents[key]
-    if (IconComponent) {
-      return <IconComponent size={14} stroke={1.5} />
-    }
-    return null
-  }
-
   return (
     <div 
       className={`fixed left-0 top-0 bottom-0 z-40 hidden md:flex flex-col bg-[var(--endspace-bg-base)] border-r border-[var(--endspace-border-base)] transition-all duration-300 ease-in-out shadow-md ${isHovered ? 'w-[16rem]' : 'w-[5rem]'}`}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseEnter={() => setMouseInside(true)}
+      onMouseLeave={() => setMouseInside(false)}
+      onFocus={event => {
+        if (event.target.matches(':focus-visible')) setKeyboardInside(true)
+      }}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardInside(false)
+      }}
     >
       {/* Avatar Section - Top of sidebar, clickable to personal page */}
       {/* Fixed height container to prevent layout shift when expanded */}
@@ -203,7 +118,7 @@ export const SideNav = (props) => {
         </SmartLink>
         {/* Author Info - shown when expanded, fills the reserved space below avatar */}
         <div className={`mt-3 text-center transition-all duration-300 overflow-hidden ${isHovered ? 'opacity-100 max-h-20' : 'opacity-0 max-h-0'}`}>
-          <SmartLink href="/aboutme" className="hover:text-[var(--endspace-accent-yellow)] transition-colors">
+          <SmartLink href="/aboutme" className="hover:text-[var(--endspace-text-secondary)] transition-colors">
             <div className="text-sm font-bold text-[var(--endspace-text-primary)] uppercase tracking-wider">
               {siteConfig('AUTHOR') || ''}
             </div>
@@ -291,90 +206,30 @@ export const SideNav = (props) => {
       {/* BOTTOM SECTION - Tools & Config */}
       {/* Music Player, Contact, and Toggle */}
       <div className="flex-shrink-0 flex flex-col justify-end h-auto pb-4">
-        <div className={`mx-auto transition-[width] duration-300 ease-out ${isHovered ? 'w-[13.5rem]' : 'w-[3rem]'}`}>
-          <div className={`overflow-visible border border-gray-200 bg-gray-100/95 shadow-sm transition-[border-radius] duration-200 ${
-            isHovered
-              ? musicEnabled
-                ? 'h-[7rem] rounded-2xl px-3 py-2'
-                : 'h-[3.5rem] rounded-2xl px-3 py-2'
-              : musicEnabled
-                ? 'h-[6.75rem] rounded-full px-1 py-2'
-                : 'h-[3.5rem] rounded-full px-1 py-2'
-          }`}>
+        <div className={`mx-auto transition-[width] duration-300 ease-out ${isHovered ? 'w-[15rem]' : 'w-[3.5rem]'}`}>
+          <div className={`border border-[var(--endspace-border-base)] bg-[var(--endspace-bg-primary)] py-2 shadow-sm transition-[border-radius] duration-200 ${isHovered ? 'rounded-2xl px-2' : 'rounded-full'}`}>
             {/* Music Player Section */}
             {musicEnabled && (
               <>
-                <div className={`flex items-center justify-center ${isHovered ? 'h-[3rem]' : 'h-10'}`}>
-                  <EndspacePlayer isExpanded={isHovered} embedded />
-                </div>
+                <EndspacePlayer isExpanded={isHovered} embedded />
 
-                <div className={`mx-auto h-px bg-gray-300/80 transition-[width] duration-300 ease-out ${isHovered ? 'my-1.5 w-full' : 'my-2 w-5'}`} />
+                <div className={`mx-auto h-px bg-[var(--endspace-border-base)] transition-[width] duration-300 ease-out ${isHovered ? 'my-1.5 w-full' : 'my-2 w-5'}`} />
               </>
             )}
 
-            {/* Contact Links Section */}
-            <div className="flex h-10 items-center justify-center overflow-hidden">
-              {/* Collapsed State: Contact Button */}
-              <div className={`flex justify-center transition-opacity duration-150 ${isHovered ? 'pointer-events-none absolute opacity-0' : 'opacity-100'}`}>
-                <div className="w-10 h-10 flex items-center justify-center text-gray-500 rounded-full cursor-pointer hover:text-black hover:bg-gray-200 transition-colors">
-                  <RadarFillIcon size={18} />
-                </div>
+            {isHovered ? (
+              <EndspaceSocial />
+            ) : (
+              <div className="flex h-10 items-center justify-center text-[var(--endspace-text-secondary)]">
+                <IconRadar size={18} stroke={1.8} />
               </div>
-
-              {/* Expanded State: Horizontal Icon Row */}
-              <div className={`transition-opacity duration-150 ${isHovered ? 'opacity-100' : 'pointer-events-none absolute opacity-0'}`}>
-                <div className="mx-auto flex w-full items-center justify-center gap-1.5 flex-nowrap px-1">
-                  {CONTACT_EMAIL && (
-                    <a
-                      onClick={e =>
-                        handleEmailClick(e, emailIcon, CONTACT_EMAIL)
-                      }
-                      title='email'
-                      className='w-[1.75rem] h-[1.75rem] flex cursor-pointer items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-200 hover:text-black flex-shrink-0'
-                      ref={emailIcon}>
-                      <MailFillIcon size={14} />
-                    </a>
-                  )}
-
-                  {socialLinks.map(({ key, svg, label }) => {
-                    const url = siteConfig(key)
-                    if (!url) return null
-                    return (
-                      <a
-                        key={key}
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={label}
-                        className="w-[1.75rem] h-[1.75rem] flex items-center justify-center text-gray-500 rounded-full hover:text-black hover:bg-gray-200 transition-colors flex-shrink-0"
-                      >
-                        {renderSocialIcon(key, svg, label)}
-                      </a>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Bottom Toggle Button - Simple Black Triangle */}
-        <div className="py-4">
-          <div className="flex justify-center">
-            <div 
-              className="w-[2rem] h-[2rem] flex items-center justify-center cursor-pointer"
-              title={isHovered ? 'Collapse' : 'Expand'}
-            >
-              {/* Simple Black Triangle */}
-              <div 
-                className={`w-0 h-0 border-t-[6px] border-t-transparent border-b-[6px] border-b-transparent transition-transform duration-300 ${
-                  isHovered 
-                    ? 'border-r-[10px] border-r-[var(--endspace-text-primary)] border-l-0' 
-                    : 'border-l-[10px] border-l-[var(--endspace-text-primary)] border-r-0'
-                }`}
-              />
-            </div>
-          </div>
+        <div className="flex justify-center py-4 text-[var(--endspace-text-secondary)]" aria-hidden="true">
+          <IconChevronLeft size={22} stroke={1.8}
+            className={`h-8 transition-transform motion-reduce:transition-none ${isHovered ? '' : 'rotate-180'}`} />
         </div>
       </div>
     </div>
