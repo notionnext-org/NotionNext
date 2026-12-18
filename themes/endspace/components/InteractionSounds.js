@@ -5,42 +5,33 @@ import CONFIG from '../config'
 export const SoundContext = createContext(null)
 const preferenceKey = 'endspace:interaction-sounds'
 
-// A soft switch click and the same two notes in opposite directions.
-// Each note is [delay in seconds, frequency in Hz, decay in seconds].
+// Offsets and durations in seconds in switches.wav. Both recordings are CC0.
+// https://freesound.org/people/getwecked/sounds/764661/ (mechanical key)
+// https://freesound.org/people/ZekiFoxx/sounds/259867/ (piano power switch)
 const cues = {
-  tap: [[0, 640, 0.055]],
-  open: [
-    [0, 520, 0.07],
-    [0.04, 780, 0.09]
-  ],
-  close: [
-    [0, 780, 0.055],
-    [0.035, 520, 0.08]
-  ]
+  tap: [0, 0.12],
+  open: [0.12, 0.18],
+  close: [0.3, 0.12]
 }
 
-function playCue(audio, cue) {
-  const now = audio.currentTime
-  for (const [delay, frequency, duration] of cues[cue]) {
-    const start = now + delay
-    const end = start + duration
-    const tone = audio.createOscillator()
-    const envelope = audio.createGain()
-    tone.frequency.setValueAtTime(frequency, start)
-    tone.frequency.exponentialRampToValueAtTime(frequency * 0.85, end)
-    envelope.gain.setValueAtTime(0, start)
-    envelope.gain.linearRampToValueAtTime(0.072, start + 0.003)
-    envelope.gain.exponentialRampToValueAtTime(0.00016, end)
-    tone.connect(envelope).connect(audio.destination)
-    tone.start(start)
-    tone.stop(end)
+async function fetchRecording() {
+  try {
+    const response = await fetch('/audio/endspace/switches.wav')
+    if (response.ok) return await response.arrayBuffer()
+  } catch {
+    // A missing recording should leave the controls usable offline.
   }
+  return null
 }
 
 export default function InteractionSounds({ children, ...props }) {
   const available = siteConfig('ENDSPACE_INTERACTION_SOUNDS', true, CONFIG)
   const [enabled, setEnabled] = useState(false)
   const audio = useRef(null)
+  /** @type {import('react').MutableRefObject<Promise<ArrayBuffer | null> | null>} */
+  const recording = useRef(null)
+  /** @type {import('react').MutableRefObject<Promise<AudioBuffer> | null>} */
+  const decoded = useRef(null)
   const lastPlayed = useRef(-Infinity)
 
   useEffect(() => {
@@ -55,25 +46,52 @@ export default function InteractionSounds({ children, ...props }) {
     }
   }, [])
 
+  // Preload one small recording, keeping audio initialization behind a gesture.
+  useEffect(() => {
+    if (available && enabled) recording.current ??= fetchRecording()
+  }, [available, enabled])
+
   // Create a single Web Audio context on demand, independent of the music player.
-  function sound(cue) {
+  async function sound(cue) {
     const Context = window.AudioContext || window.webkitAudioContext
     const now = performance.now()
     if (!Context || now - lastPlayed.current < 90) return
+    lastPlayed.current = now
     try {
       if (!audio.current) audio.current = new Context()
       const context = audio.current
-      if (context.state !== 'running') context.resume().catch(() => {})
-      playCue(context, cue)
-      lastPlayed.current = now
+      if (context.state !== 'running') await context.resume()
+      if (!decoded.current) {
+        recording.current ??= fetchRecording()
+        const bytes = await recording.current
+        if (!bytes) {
+          recording.current = null
+          return
+        }
+        decoded.current ??= context.decodeAudioData(bytes)
+      }
+      const buffer = await decoded.current
+      // Discard stale clicks after a slow load, navigation or mute.
+      if (
+        audio.current !== context ||
+        lastPlayed.current !== now ||
+        performance.now() - now > 200
+      )
+        return
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(context.destination)
+      source.start(0, ...cues[cue])
     } catch {
-      // Audio may be unavailable in restricted browser contexts.
+      recording.current = null
+      decoded.current = null
     }
   }
 
   function toggle() {
     setEnabled(!enabled)
-    if (!enabled) sound('open')
+    if (enabled) lastPlayed.current = -Infinity
+    else sound('open')
     try {
       window.localStorage.setItem(preferenceKey, enabled ? 'off' : 'on')
     } catch {

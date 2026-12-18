@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { siteConfig } from '@/lib/config'
 import InteractionSounds from '@/themes/endspace/components/InteractionSounds'
 import FloatingControls from '@/themes/endspace/components/FloatingControls'
@@ -27,35 +27,36 @@ const renderTheme = () =>
   )
 
 let context
+const recording = {
+  ok: true,
+  arrayBuffer: () => Promise.resolve(new ArrayBuffer(16))
+}
+const waitForPlays = count =>
+  waitFor(() => expect(context.createBufferSource).toHaveBeenCalledTimes(count))
+
 beforeEach(() => {
   siteConfig.mockImplementation((key, fallback) => fallback)
-  const param = {
-    setValueAtTime: jest.fn(),
-    linearRampToValueAtTime: jest.fn(),
-    exponentialRampToValueAtTime: jest.fn()
-  }
+  global.fetch.mockResolvedValue(recording)
   context = {
     state: 'running',
-    currentTime: 0,
-    createOscillator: jest.fn(() => ({
-      frequency: param,
-      connect: target => target,
-      start: jest.fn(),
-      stop: jest.fn()
+    decodeAudioData: jest.fn().mockResolvedValue({ duration: 0.42 }),
+    createBufferSource: jest.fn(() => ({
+      connect: jest.fn(),
+      start: jest.fn()
     })),
-    createGain: () => ({ gain: param, connect: jest.fn() }),
     close: jest.fn().mockResolvedValue()
   }
   window.AudioContext = jest.fn(() => context)
 })
 
 afterEach(() => {
+  global.fetch.mockReset()
   window.AudioContext = originalAudioContext
   localStorage.removeItem(storageKey)
   jest.restoreAllMocks()
 })
 
-it('only plays for intentional navigation and limits rapid repeats', () => {
+it('plays distinct slices of one recording and limits rapid repeats', async () => {
   const clock = jest.spyOn(performance, 'now').mockReturnValue(0)
   const { unmount } = renderTheme()
   const article = screen.getByText('Article')
@@ -65,28 +66,70 @@ it('only plays for intentional navigation and limits rapid repeats', () => {
   expect(window.AudioContext).not.toHaveBeenCalled()
   fireEvent.click(article)
   fireEvent.click(article)
-  expect(context.createOscillator).toHaveBeenCalledTimes(1)
+  await waitForPlays(1)
   clock.mockReturnValue(200)
   fireEvent.click(logs())
+  await waitForPlays(2)
   clock.mockReturnValue(400)
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-  expect(context.createOscillator).toHaveBeenCalledTimes(5)
+  await waitForPlays(3)
+  clock.mockReturnValue(600)
+  fireEvent.click(article)
+  await waitForPlays(4)
+  const sources = context.createBufferSource.mock.results.map(r => r.value)
+  expect(sources).toHaveLength(4)
+  expect(sources.map(source => source.start.mock.calls[0])).toEqual([
+    [0, 0, 0.12],
+    [0, 0.12, 0.18],
+    [0, 0.3, 0.12],
+    [0, 0, 0.12]
+  ])
+  expect(sources[3].buffer).toBe(sources[0].buffer)
+  expect(global.fetch).toHaveBeenCalledTimes(1)
+  expect(context.decodeAudioData).toHaveBeenCalledTimes(1)
   expect(window.AudioContext).toHaveBeenCalledTimes(1)
   unmount()
   expect(context.close).toHaveBeenCalledTimes(1)
 })
 
-it('remembers mute and only previews the sound when re-enabled', () => {
+it('remembers mute and only previews the sound when re-enabled', async () => {
   const { unmount } = renderTheme()
   fireEvent.click(toggle())
   unmount()
+  global.fetch.mockClear()
   renderTheme()
+  expect(global.fetch).not.toHaveBeenCalled()
   expect(toggle()).toHaveAttribute('aria-pressed', 'false')
   fireEvent.click(logs())
   expect(window.AudioContext).not.toHaveBeenCalled()
   fireEvent.click(toggle())
+  await waitForPlays(1)
   expect(toggle()).toHaveAttribute('aria-pressed', 'true')
-  expect(context.createOscillator).toHaveBeenCalledTimes(2)
+})
+
+it('drops a pending sound when the listener mutes during loading', async () => {
+  let finish
+  global.fetch.mockReturnValueOnce(
+    new Promise(resolve => {
+      finish = resolve
+    })
+  )
+  renderTheme()
+  fireEvent.click(logs())
+  fireEvent.click(toggle())
+  finish(recording)
+  await waitFor(() => expect(context.decodeAudioData).toHaveBeenCalled())
+  expect(context.createBufferSource).not.toHaveBeenCalled()
+})
+
+it('keeps navigation usable if the recording is unavailable', async () => {
+  global.fetch.mockRejectedValueOnce(new Error('offline'))
+  renderTheme()
+  fireEvent.click(logs())
+  expect(
+    await screen.findByRole('button', { name: 'Close' })
+  ).toBeInTheDocument()
+  expect(context.createBufferSource).not.toHaveBeenCalled()
 })
 
 it('keeps controls usable when audio is unavailable or disabled by the site', () => {
