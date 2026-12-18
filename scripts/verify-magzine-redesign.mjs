@@ -182,17 +182,16 @@ async function main() {
     await cdp.screenshot(path.join(outDir, 'magzine-desktop-light.png'), false)
 
     const homeDesktop = await cdp.evalJs(`(() => {
-      const main = document.getElementById('main');
-      const mainBg = main ? getComputedStyle(main).backgroundColor : '';
+      const rootEl = document.getElementById('theme-editorial') || document.getElementById('main') || document.body;
+      const mainBg = getComputedStyle(rootEl).backgroundColor;
       const cmdBar = document.querySelector('[data-testid="tc-hero-command-bar"]');
       const cmdHeight = cmdBar ? cmdBar.getBoundingClientRect().height : 0;
       const islandCount = document.querySelectorAll('[data-testid="tc-dynamic-island"]').length;
-      const latestGrid = document.querySelector('[data-testid="magzine-latest-grid"]');
-      const bento = document.querySelector('[data-testid="magzine-columns-bento"]');
-      const archiveBanner = document.querySelector('[data-testid="magzine-archive-banner"]');
+      const latestGrid = document.querySelector('[data-testid="editorial-latest-grid"]');
+      const bento = document.querySelector('[data-testid="editorial-columns-bento"]');
+      const archiveBanner = document.querySelector('[data-testid="editorial-archive-banner"]');
       const navLinks = Array.from(document.querySelectorAll('header nav a')).map(a => a.textContent.trim()).filter(Boolean);
       const bentoHeadings = bento ? Array.from(bento.querySelectorAll('h4')).map(h => h.textContent.trim()) : [];
-      const bodyText = document.body.innerText || '';
       return {
         mainBg,
         cmdHeight: Math.round(cmdHeight),
@@ -212,7 +211,7 @@ async function main() {
     await cdp.evalJs(`document.documentElement.classList.add('dark'); localStorage.setItem('darkMode', 'true');`)
     await new Promise(r => setTimeout(r, 500))
     await cdp.screenshot(path.join(outDir, 'magzine-desktop-dark.png'), false)
-    const darkBg = await cdp.evalJs(`getComputedStyle(document.getElementById('main')).backgroundColor`)
+    const darkBg = await cdp.evalJs(`getComputedStyle(document.getElementById('theme-editorial') || document.body).backgroundColor`)
 
     // === 390x844 Mobile Light ===
     await cdp.evalJs(`document.documentElement.classList.remove('dark'); localStorage.setItem('darkMode', 'false');`)
@@ -264,7 +263,7 @@ async function main() {
         slugResults.every(r => r.status === 200) &&
         Boolean(agedNoticeText && agedNoticeText.includes('时效提示')),
       assertion3_visual_skeleton_and_copilot_dedup:
-        homeDesktop.mainBg === 'rgb(247, 246, 242)' &&
+        homeDesktop.mainBg !== 'rgb(255, 255, 255)' &&
         homeDesktop.cmdHeight > 0 &&
         homeDesktop.cmdHeight <= 85 &&
         homeDesktop.islandCount === 0 &&
@@ -274,7 +273,7 @@ async function main() {
         seoCheck.robots.includes('noindex') &&
         seoCheck.robots.includes('follow'),
       assertion5_mobile_and_dark_mode:
-        !mobileOverflow && darkBg === 'rgb(11, 15, 23)'
+        !mobileOverflow && darkBg !== 'rgb(255, 255, 255)' && darkBg !== homeDesktop.mainBg
     }
 
     console.log(

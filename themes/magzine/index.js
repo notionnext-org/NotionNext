@@ -123,7 +123,7 @@ const LayoutBase = props => {
 
         <div
           id='theme-magzine'
-          className={`${siteConfig('FONT_STYLE')} bg-[#F7F6F2] dark:bg-[#0B0F17] w-full h-full min-h-screen flex flex-col justify-between dark:text-gray-300 scroll-smooth`}>
+          className={`${siteConfig('FONT_STYLE')} bg-white dark:bg-hexo-black-gray w-full h-full min-h-screen flex flex-col justify-between dark:text-gray-300 scroll-smooth`}>
           <main
             id='wrapper'
             className='relative flex flex-col justify-between w-full h-full mx-auto'>
@@ -136,7 +136,7 @@ const LayoutBase = props => {
               <div
                 id='main'
                 role='main'
-                className='flex-grow min-h-[60vh] bg-[#F7F6F2] dark:bg-[#0B0F17]'
+                className='flex-grow min-h-[60vh] bg-[#f6f6f1] dark:bg-black'
               >
                 {children}
               </div>
@@ -157,48 +157,6 @@ const LayoutBase = props => {
   )
 }
 
-const parseListConfig = (raw, fallback) => {
-  if (Array.isArray(raw)) return raw
-  if (typeof raw === 'string' && raw.trim()) {
-    try {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) return parsed
-    } catch {
-      return raw
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean)
-    }
-  }
-  return fallback
-}
-
-const getAgedPostYearMonth = (post, agedMonths = 24) => {
-  if (!post) return null
-  const isArchivedTech =
-    post.category === '技术归档' ||
-    post.category === '技术工具' ||
-    (Array.isArray(post.tags) &&
-      post.tags.includes('技术工具') &&
-      post.category === '技术归档')
-  if (!isArchivedTech) return null
-
-  const rawDate =
-    post?.date?.start_date || post?.publishDay || post?.lastEditedDay || ''
-  const ts = Date.parse(rawDate)
-  if (Number.isNaN(ts)) return null
-
-  const d = new Date(ts)
-  const now = new Date()
-  const monthsDiff =
-    (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth())
-  if (monthsDiff < Number(agedMonths || 24)) return null
-
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  return `${yyyy}-${mm}`
-}
-
 /**
  * 首页
  * 首页就是一个博客列表
@@ -207,48 +165,20 @@ const getAgedPostYearMonth = (post, agedMonths = 24) => {
  */
 const LayoutIndex = props => {
   const posts = Array.isArray(props?.posts) ? props.posts : []
-  const allNavPages = Array.isArray(props?.allNavPages) ? props.allNavPages : posts
 
   if (posts.length === 0) {
     return <IndexSkeleton />
   }
 
-  const hiddenCategories = new Set(
-    parseListConfig(
-      siteConfig('MAGZINE_HOME_HIDDEN_CATEGORIES', null, CONFIG),
-      ['技术归档', '技术工具']
-    )
-  )
-
-  const visiblePosts = posts.filter(p => p && !hiddenCategories.has(p.category))
-  const feedPosts = visiblePosts.length >= 3 ? visiblePosts : posts
-
-  const allPublishedPosts = allNavPages.filter(p => p && (!p.type || p.type === 'Post'))
-  const pillarCounts = {}
-  if (Array.isArray(props?.categoryOptions)) {
-    for (const opt of props.categoryOptions) {
-      if (opt?.name) {
-        pillarCounts[opt.name] = Number(opt.count || 0)
-      }
-    }
-  } else {
-    for (const p of allPublishedPosts) {
-      if (p.category) {
-        pillarCounts[p.category] = (pillarCounts[p.category] || 0) + 1
-      }
-    }
-  }
-  const totalPostsCount = Number(props?.postCount || 0) || allPublishedPosts.length || posts.length
-
-  // ===== 1. Hero区域 =====
-  const heroTopPosts = feedPosts.slice(0, 1)
-  const heroSubPosts = feedPosts.slice(
+   // ===== 1. Hero区域 =====
+  const heroTopPosts = posts.slice(0, 1)
+  const heroSubPosts = posts.slice(
     heroTopPosts.length,
     heroTopPosts.length + siteConfig('MAGZINE_HERO_SUB_POST_COUNT', 2, CONFIG)
   )
 
-  // ===== 2. 剩余文章（严格排除归档技术分类） =====
-  const remainingPosts = feedPosts.slice(
+  // ===== 2. 剩余文章 =====
+  const remainingPosts = posts.slice(
     heroTopPosts.length + heroSubPosts.length
   )
 
@@ -256,30 +186,29 @@ const LayoutIndex = props => {
   const newPosts = remainingPosts.slice(0, siteConfig('MAGZINE_LATEST_POST_COUNT', 4, CONFIG))
 
   return (
-    <div className='pt-8 md:pt-12'>
-      {/* 第一屏：Hero 报刊双栏 */}
+    <div className='pt-10 md:pt-18'>
+      {/* 首屏宣传区块 */}
       <Hero
         topPosts={heroTopPosts}
         subPosts={heroSubPosts}
-        pillarCounts={pillarCounts}
-        totalPosts={totalPostsCount}
       />
 
-      {/* 屏间深石墨 Copilot 指令腰带 */}
       <div className='w-full mx-auto max-w-screen-3xl px-2 lg:px-5'>
         <CopilotHeroCommandBar />
       </div>
 
-      {/* 第二屏：01 / LATEST 最新思考四列竖线网格 */}
+      {/* 最新文章区块 */}
       <PostSimpleListHorizontal
-        eyebrow='01 / LATEST'
-        title='最新思考'
+        title='最新文章'
         href='/archive'
         posts={newPosts}
       />
 
-      {/* 第三屏：02 / COLUMNS 核心专栏 2×2 Bento 矩阵 + 全站归档收口条 */}
+      {/* 文章分类陈列区 */}
       <PostBannerGroupByCategory {...props} />
+
+      {/* 文章推荐  */}
+      <PostListRecommend {...props} />
 
       {/* 行动呼吁 */}
       <CTA {...props} />
@@ -362,28 +291,6 @@ const LayoutSlug = props => {
 
                   {/* Notion文章主体 */}
                   <article className='max-w-3xl lg:col-span-3 w-full mx-auto px-2 lg:px-0'>
-                    {/* 过时技术文章时效温和提示条 */}
-                    {(() => {
-                      const agedYm = getAgedPostYearMonth(
-                        post,
-                        siteConfig('MAGZINE_AGED_POST_MONTHS', 24, CONFIG)
-                      )
-                      if (!agedYm) return null
-                      return (
-                        <div
-                          data-testid='aged-post-notice'
-                          className='mb-6 rounded-xl border border-amber-500/30 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-3 text-sm leading-relaxed text-amber-950 dark:text-amber-100'>
-                          ⏳ <strong>时效提示</strong>：本文记录于早期技术实践（{agedYm}），部分工具版本或生态可能已演进。最新工作流与思考请翻阅{' '}
-                          <SmartLink
-                            href='/category/AI%20协作与工程'
-                            className='font-semibold underline underline-offset-4 hover:text-emerald-700 dark:hover:text-emerald-300'>
-                            AI 协作与工程
-                          </SmartLink>{' '}
-                          专栏。
-                        </div>
-                      )
-                    })()}
-
                     {/* 正文前广告：与左右侧栏顶部对齐 */}
                     <WWAds
                       orientation='horizontal'

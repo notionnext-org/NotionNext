@@ -1,7 +1,7 @@
 const CONFIG = {
   MAGZINE_COLOR_PRIMARY: '#7BE986',
   MAGZINE_COLOR_PRIMARY_DARK: '#62BA6B',
-  MAGZINE_COLOR_BG: '#F7F6F2',
+  MAGZINE_COLOR_BG: '#f6f6f1',
   MAGZINE_COLOR_SCROLLBAR: '#4e4e4e',
 
   // 首屏信息栏按钮文字
@@ -11,14 +11,6 @@ const CONFIG = {
   MAGZINE_HOME_BUTTON_TEXT: '了解更多',
 
   MAGZINE_HOME_HIDDEN_CATEGORY: '分享杂文', //不希望在首页展示的文章分类，用英文逗号隔开
-  MAGZINE_HOME_HIDDEN_CATEGORIES: ['技术归档', '技术工具'],
-  MAGZINE_HOME_PILLARS: [
-    'AI 协作与工程',
-    '交易与风险认知',
-    '思维认知与随笔',
-    '一人公司与建站'
-  ],
-  MAGZINE_AGED_POST_MONTHS: 24,
 
   MAGZINE_HOME_TITLE: '立即开创您的在线业务。完全免费。',
   MAGZINE_HOME_DESCRIPTION:

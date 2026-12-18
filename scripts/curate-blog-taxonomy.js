@@ -202,7 +202,16 @@ async function main() {
   }
 
   const desiredConfigs = {
-    THEME: 'magzine',
+    THEME: 'editorial',
+    EDITORIAL_HOME_PILLARS: JSON.stringify([
+      'AI 协作与工程',
+      '交易与风险认知',
+      '思维认知与随笔',
+      '一人公司与建站'
+    ]),
+    EDITORIAL_HOME_HIDDEN_CATEGORIES: JSON.stringify(['技术归档', '技术工具']),
+    EDITORIAL_HOME_HIDDEN_CATEGORY: '技术归档,技术工具',
+    EDITORIAL_AGED_POST_MONTHS: '24',
     MAGZINE_HOME_PILLARS: JSON.stringify([
       'AI 协作与工程',
       '交易与风险认知',
