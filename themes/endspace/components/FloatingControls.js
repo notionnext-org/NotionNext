@@ -1,10 +1,39 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useContext, useCallback } from 'react'
 import throttle from 'lodash.throttle'
 import { uuidToId } from 'notion-utils'
-import { IconClock, IconListTree, IconArrowUp, IconX, IconMessage } from '@tabler/icons-react'
+import { IconClock, IconListTree, IconArrowUp, IconX, IconMessage, IconVolume, IconVolumeOff } from '@tabler/icons-react'
+import { SoundContext } from './InteractionSounds'
 import { siteConfig } from '@/lib/config'
 import { hasEnabledComments } from '@/lib/utils/comments'
 import { SideBar } from './SideBar'
+
+// Common Button Style (Double Circle)
+const ControlBtn = ({ icon: Icon, onClick, active, label, pressed, title = label, percent, iconClassName = "text-black", iconSize = 20 }) => (
+  <button
+    onClick={onClick}
+    className="w-10 h-10 rounded-full bg-white flex items-center justify-center p-1 cursor-pointer group shadow-lg transition-transform active:scale-95"
+    aria-label={label}
+    aria-pressed={pressed}
+    title={title}
+  >
+    <div
+      className={`w-full h-full rounded-full flex items-center justify-center transition-colors duration-200 ${
+          active ? 'bg-[#FBFB46]' : 'bg-transparent group-hover:bg-[#FBFB46]'
+      }`}
+    >
+      {percent != null ? (
+          <div className="relative w-full h-full flex items-center justify-center">
+              <span className={`text-[10px] font-bold font-mono ${active ? 'text-black hidden' : 'text-gray-600 group-hover:hidden'}`}>
+                  {Math.round(percent)}%
+              </span>
+              <Icon size={iconSize} stroke={2} className={`${iconClassName} ${active ? 'block' : 'hidden group-hover:block'}`} />
+          </div>
+      ) : (
+          <Icon size={iconSize} stroke={2} className={iconClassName} />
+      )}
+    </div>
+  </button>
+)
 
 /**
  * FloatingControls Component
@@ -12,6 +41,7 @@ import { SideBar } from './SideBar'
  */
 const FloatingControls = ({ toc, ...props }) => {
   const { post, lock } = props
+  const sounds = useContext(SoundContext)
   const showComments = post && !lock && post.comment !== 'Hide' && hasEnabledComments(siteConfig)
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState(null) // 'logs' | 'toc'
@@ -62,45 +92,21 @@ const FloatingControls = ({ toc, ...props }) => {
   )
 
   const handleScrollToTop = () => {
+    sounds?.play('tap')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const toggleDrawer = (tab) => {
     if (isOpen && activeTab === tab) {
+      sounds?.play('close')
       setIsOpen(false)
       setActiveTab(null)
     } else {
+      sounds?.play('open')
       setIsOpen(true)
       setActiveTab(tab)
     }
   }
-
-  // Common Button Style (Double Circle)
-  const ControlBtn = ({ icon: Icon, onClick, active, label, showPercent, iconClassName = "text-black", iconSize = 20 }) => (
-    <button
-      onClick={onClick}
-      className="w-10 h-10 rounded-full bg-white flex items-center justify-center p-1 cursor-pointer group shadow-lg transition-transform active:scale-95"
-      aria-label={label}
-      title={label}
-    >
-      <div 
-        className={`w-full h-full rounded-full flex items-center justify-center transition-colors duration-200 ${
-            active ? 'bg-[#FBFB46]' : 'bg-transparent group-hover:bg-[#FBFB46]'
-        }`}
-      >
-        {showPercent ? (
-            <div className="relative w-full h-full flex items-center justify-center">
-                <span className={`text-[10px] font-bold font-mono ${active ? 'text-black hidden' : 'text-gray-600 group-hover:hidden'}`}>
-                    {Math.round(percent)}%
-                </span>
-                <Icon size={iconSize} stroke={2} className={`${iconClassName} ${active ? 'block' : 'hidden group-hover:block'}`} />
-            </div>
-        ) : (
-            <Icon size={iconSize} stroke={2} className={iconClassName} />
-        )}
-      </div>
-    </button>
-  )
 
   return (
     <>
@@ -143,7 +149,7 @@ const FloatingControls = ({ toc, ...props }) => {
                         </>
                     )}
                 </h3>
-                <button onClick={() => setIsOpen(false)} className="text-gray-400 hover:text-black">
+                <button aria-label="Close" onClick={() => toggleDrawer(activeTab)} className="text-gray-400 hover:text-black">
                     <IconX size={18} />
                 </button>
              </div>
@@ -185,6 +191,15 @@ const FloatingControls = ({ toc, ...props }) => {
       <div className="fixed right-4 bottom-8 z-50 flex flex-col items-end gap-2 pointer-events-none">
         {/* Capsule */}
         <div className="bg-gray-400/80 backdrop-blur-sm p-1.5 rounded-full shadow-lg flex flex-row lg:flex-col gap-3 pointer-events-auto">
+             {sounds && (
+               <ControlBtn
+                 icon={sounds.enabled ? IconVolume : IconVolumeOff}
+                 label="交互音效"
+                 title={sounds.enabled ? '关闭交互音效' : '开启交互音效'}
+                 pressed={sounds.enabled}
+                 onClick={sounds.toggle}
+               />
+             )}
              {/* LOGS */}
              <ControlBtn 
                 icon={IconClock} 
@@ -202,7 +217,7 @@ const FloatingControls = ({ toc, ...props }) => {
                     label="Table of Contents" 
                     active={activeTab === 'toc'}
                     onClick={() => toggleDrawer('toc')}
-                    showPercent={true}
+                    percent={percent}
                     iconClassName="text-gray-500"
                     iconSize={28}
                  />
@@ -216,6 +231,7 @@ const FloatingControls = ({ toc, ...props }) => {
                     onClick={() => {
                         const comments = document.getElementById('comments')
                         if (comments) {
+                            sounds?.play('tap')
                             comments.scrollIntoView({ behavior: 'smooth' })
                         }
                     }}

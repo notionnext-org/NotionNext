@@ -9,6 +9,8 @@ import {
   IconPlayerTrackPrev,
   IconRepeat,
   IconRepeatOnce,
+  IconTriangleFilled,
+  IconTriangleInvertedFilled,
   IconWaveSine
 } from '@tabler/icons-react'
 import { AudioContext } from './EndspaceAudio'
@@ -290,7 +292,11 @@ export function EndspacePlayer({ isExpanded, embedded = false }) {
       title='上一首'
       aria-label='上一首'
     >
-      <IconPlayerTrackPrev size={embedded ? 15 : 19} stroke={1.8} />
+      {embedded ? (
+        <IconTriangleFilled size={12} />
+      ) : (
+        <IconPlayerTrackPrev size={19} stroke={1.8} />
+      )}
     </button>
   )
   const following = (
@@ -300,7 +306,11 @@ export function EndspacePlayer({ isExpanded, embedded = false }) {
       title='下一首'
       aria-label='下一首'
     >
-      <IconPlayerTrackNext size={embedded ? 15 : 19} stroke={1.8} />
+      {embedded ? (
+        <IconTriangleInvertedFilled size={12} />
+      ) : (
+        <IconPlayerTrackNext size={19} stroke={1.8} />
+      )}
     </button>
   )
   const playIcon = playing ? (

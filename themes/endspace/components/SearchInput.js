@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useContext } from 'react'
+import { SoundContext } from './InteractionSounds'
 import { useRouter } from 'next/router'
 import { IconX } from '@tabler/icons-react'
 import SmartLink from '@/components/SmartLink'
@@ -9,6 +10,7 @@ import SmartLink from '@/components/SmartLink'
  */
 export const SearchInput = ({ keyword = '', locale, compact = false, titleMeta = '', allNavPages = [] }) => {
   const router = useRouter()
+  const sounds = useContext(SoundContext)
   const [searchTerm, setSearchTerm] = useState(keyword || '')
   const [isFocused, setIsFocused] = useState(false)
   const inputFocusClass = compact
@@ -38,6 +40,7 @@ export const SearchInput = ({ keyword = '', locale, compact = false, titleMeta =
   const handleSearch = (e) => {
     e.preventDefault()
     if (searchTerm.trim()) {
+      sounds?.play('tap')
       router.push(`/search/${encodeURIComponent(searchTerm)}`)
     }
   }

@@ -21,6 +21,7 @@ import SearchInput from './components/SearchInput'
 import { SideBar } from './components/SideBar'
 import { SideNav } from './components/SideNav'
 import CursorEffects from './components/CursorEffects'
+import InteractionSounds from './components/InteractionSounds'
 import { EndspaceAudio } from './components/EndspaceAudio'
 import TitleBar from './components/TitleBar'
 import LoadingCover from './components/LoadingCover'
@@ -67,7 +68,7 @@ const LayoutBase = (props) => {
   }, [])
 
   return (
-    <div
+    <InteractionSounds
       id="theme-endspace"
       className={`${siteConfig('FONT_STYLE')} min-h-screen relative`}
     >
@@ -147,7 +148,7 @@ const LayoutBase = (props) => {
         {/* Floating Controls (Unified) */}
         {(!post || props.postUnlockUnavailable) && <FloatingControls {...props} post={undefined} />}
       </div>
-    </div>
+    </InteractionSounds>
   )
 }
 

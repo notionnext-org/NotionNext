@@ -109,7 +109,14 @@ export const Style = () => {
         color: var(--endspace-text-primary);
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         overflow-x: hidden;
-        cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 2L20 11L12 13L9 21Z' stroke='white' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 2 2, auto;
+      }
+
+      /* Keep the light at the exact hit point even when the trail is idle. */
+      @media (any-pointer: fine) and (forced-colors: none) {
+        #theme-endspace,
+        #theme-endspace * {
+          cursor: url('/svg/endspace-cursor.svg') 16 16, auto !important;
+        }
       }
 
       .endspace-cursor-fx {
@@ -649,6 +656,8 @@ export const Style = () => {
 
       /* Both states share the same rows. Only the sidebar width changes. */
       .endspace-dock {
+        --disc-size: 2.75rem;
+        --dock-icon-size: clamp(16px, 1.175rem, 20px);
         container-type: inline-size;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -668,26 +677,52 @@ export const Style = () => {
       }
 
       .endspace-dock[data-expanded='true'] {
-        border-radius: 1rem;
+        border-radius: 1.25rem;
+      }
+
+      /* Keep each row readable until the listener interacts with that track. */
+      .endspace-dock button:not(:hover, :focus-visible) .endspace-label[data-scroll] {
+        mask-image: none;
+        text-overflow: ellipsis;
+      }
+
+      .endspace-dock button:not(:hover, :focus-visible) .endspace-label[data-scroll] > span {
+        display: inline;
+        animation: none;
+      }
+
+      .endspace-dock button:not(:hover, :focus-visible) .endspace-label [aria-hidden] {
+        display: none;
+      }
+
+      /* Keep the compact rows intact where mobile touch styles overlap the sidebar. */
+      .endspace-compact > button,
+      .endspace-compact-details button,
+      .endspace-dock .endspace-social a {
+        min-height: 0;
       }
 
       .endspace-dock-divider {
-        margin-inline: 0.75rem;
+        margin-inline: 0.875rem;
         background: var(--endspace-border-base);
       }
 
       .endspace-compact {
         display: flex;
         align-items: center;
-        padding-inline: calc(0.375rem - 1.5px);
-        gap: 0.55rem;
+        padding-inline: calc(0.375rem - 1px);
+        gap: 0.5rem;
+      }
+
+      .endspace-dock[data-expanded='true'] .endspace-compact {
+        padding-inline: 0.5rem 0.625rem;
       }
 
       .endspace-player-mini {
         position: relative;
         display: block;
         flex: none;
-        width: 2.75rem;
+        width: var(--disc-size);
         border-radius: 50%;
       }
 
@@ -696,7 +731,7 @@ export const Style = () => {
         flex: 1;
         min-width: 0;
         align-items: center;
-        gap: 0.45rem;
+        gap: 0.5rem;
       }
 
       .endspace-track-button {
@@ -704,10 +739,15 @@ export const Style = () => {
         display: block;
         width: 100%;
         text-align: left;
+        border-radius: 0.25rem;
       }
 
       .endspace-track-button .endspace-label {
-        line-height: 1.15;
+        line-height: 1.22;
+      }
+
+      .endspace-track-button .endspace-label:first-child {
+        letter-spacing: -0.01em;
       }
 
       .endspace-track-button .endspace-label:last-child {
@@ -718,31 +758,41 @@ export const Style = () => {
         position: absolute;
         right: 0;
         bottom: -1px;
+        width: 1.05rem;
+        height: 1.05rem;
         color: var(--endspace-text-secondary);
+        transition: color 150ms;
       }
 
-      .endspace-track-button:is(:hover, [aria-expanded='true']) svg {
+      .endspace-track-button:is(:hover, :focus-visible, [aria-expanded='true']) svg {
         color: var(--endspace-text-primary);
       }
 
       .endspace-compact-timeline {
         position: relative;
-        margin-bottom: -0.35rem;
+        margin-bottom: -0.3rem;
       }
 
       .endspace-compact-timeline .endspace-seek {
         display: block;
         height: 1.1rem;
         width: 100%;
-        background-size: 100% 2px;
+        background-size: 100% 3px;
+        --thumb-scale: 0;
+      }
+
+      .endspace-compact-timeline .endspace-seek:enabled:is(:hover, :focus-visible, :active) {
+        --thumb-scale: 0.8;
       }
 
       .endspace-compact-timeline .endspace-seek::-webkit-slider-thumb {
-        transform: scale(0.7);
+        transform: scale(var(--thumb-scale));
+        transition: transform 150ms;
       }
 
       .endspace-compact-timeline .endspace-seek::-moz-range-thumb {
-        transform: scale(0.7);
+        transform: scale(var(--thumb-scale));
+        transition: transform 150ms;
       }
 
       .endspace-compact-timeline > span {
@@ -767,28 +817,58 @@ export const Style = () => {
       }
 
       .endspace-skip {
+        position: relative;
         display: grid;
+        color: var(--endspace-text-secondary);
+      }
+
+      /* Match the cover height without reducing either button's hit area. */
+      .endspace-skip::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        margin-block: auto;
+        height: var(--disc-size);
         background: var(--endspace-bg-secondary);
-        border-radius: 0.65rem;
+        border-radius: 0.75rem;
+        pointer-events: none;
+        transition: background-color 150ms;
       }
 
       .endspace-skip button,
       .endspace-queue .endspace-mode {
         display: grid;
         place-items: center;
-        width: 1.9rem;
-        height: 1.65rem;
         border-radius: 0.5rem;
-        transition: background-color 150ms;
+        transition: background-color 150ms, color 150ms;
       }
 
-      .endspace-skip button:hover,
+      .endspace-skip button {
+        position: relative;
+        width: 1.8rem;
+        height: max(24px, 1.5rem);
+      }
+
+      .endspace-skip svg {
+        width: clamp(11px, 0.75rem, 14px);
+        height: clamp(11px, 0.75rem, 14px);
+      }
+
+      .endspace-skip button:first-child svg { margin-top: 3px; }
+      .endspace-skip button:last-child svg { margin-bottom: 3px; }
+
+      .endspace-skip button:is(:hover, :focus-visible) {
+        color: var(--endspace-text-primary);
+      }
+
+      .endspace-skip:has(button:is(:hover, :focus-visible))::before,
       .endspace-queue .endspace-mode:hover {
         background: var(--endspace-bg-tertiary);
       }
 
       .endspace-queue .endspace-mode {
         margin: -0.35rem -0.25rem -0.35rem 0.45rem;
+        width: 1.9rem;
         height: 2rem;
       }
 
@@ -797,13 +877,14 @@ export const Style = () => {
         justify-content: safe center;
         overflow-x: auto;
         scrollbar-width: none;
-        padding-inline: 0.35rem;
+        padding-inline: 0.5rem;
       }
 
       .endspace-dock .endspace-social a {
         flex: 1 0 1.85rem;
         width: auto;
-        height: 2.25rem;
+        height: 2.125rem;
+        border-radius: 0.65rem;
       }
 
       @container (max-width: 11rem) {
@@ -933,10 +1014,15 @@ export const Style = () => {
       }
 
       .endspace-queue.absolute {
+        border-radius: 1rem;
         box-shadow:
           0 2px 5px rgb(0 0 0 / 5%),
           0 0 0 0.5rem var(--endspace-bg-base),
           0 10px 28px rgb(0 0 0 / 12%);
+      }
+
+      .endspace-dock .endspace-queue-list button {
+        border-radius: 0.65rem;
       }
 
       .endspace-social a {
@@ -962,9 +1048,9 @@ export const Style = () => {
       }
 
       @media (min-width: 720px) {
-        .endspace-social svg {
-          width: 1.125rem;
-          height: 1.125rem;
+        .endspace-dock .endspace-social svg {
+          width: var(--dock-icon-size);
+          height: var(--dock-icon-size);
         }
       }
 

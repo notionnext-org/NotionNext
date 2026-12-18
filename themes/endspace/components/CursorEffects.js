@@ -32,6 +32,8 @@ export default function CursorEffects() {
         })
         effect.setFxParams({
           'bloom.intensity': 0.12,
+          'trail.width': 4,
+          'trail.lifetimeMs': 240,
           'disk.radius': 32,
           'disk.lifetimeMs': 120
         })

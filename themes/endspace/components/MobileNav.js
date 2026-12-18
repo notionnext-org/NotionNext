@@ -1,5 +1,6 @@
 import { useRouter } from 'next/router'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useContext } from 'react'
+import { SoundContext } from './InteractionSounds'
 import { siteConfig } from '@/lib/config'
 import EndspaceSocial from './EndspaceSocial'
 import { useGlobal } from '@/lib/global'
@@ -22,6 +23,11 @@ export const MobileNav = (props) => {
   const { customNav, customMenu } = props
   const [activeTab, setActiveTab] = useState('Home')
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const sounds = useContext(SoundContext)
+  const toggleMenu = () => {
+    sounds?.play(isMenuOpen ? 'close' : 'open')
+    setIsMenuOpen(!isMenuOpen)
+  }
   const [openSubMenuId, setOpenSubMenuId] = useState(null)
   
   // Get avatar from props or global context
@@ -88,7 +94,8 @@ export const MobileNav = (props) => {
 
           {/* Right: Hamburger Menu Button */}
           <button
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            onClick={toggleMenu}
+            aria-expanded={isMenuOpen}
             className="w-14 h-14 flex items-center justify-center text-[var(--endspace-text-primary)] hover:text-[#d4d4d8] transition-colors"
             aria-label="Toggle Menu"
           >
@@ -106,7 +113,7 @@ export const MobileNav = (props) => {
         className={`fixed inset-0 z-40 md:hidden bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${
           isMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
-        onClick={() => setIsMenuOpen(false)}
+        onClick={toggleMenu}
       />
 
       {/* Slide-in Menu Panel */}
@@ -143,7 +150,10 @@ export const MobileNav = (props) => {
                   type="button"
                   className={`${className} text-left`}
                   aria-expanded={isOpen}
-                  onClick={() => setOpenSubMenuId(isOpen ? null : item.id)}
+                  onClick={() => {
+                    sounds?.play(isOpen ? 'close' : 'open')
+                    setOpenSubMenuId(isOpen ? null : item.id)
+                  }}
                 >
                   <div className="endspace-menu-icon-wrap transition-colors">
                      {renderIcon(item)}

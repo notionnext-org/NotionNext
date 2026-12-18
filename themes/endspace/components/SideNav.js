@@ -6,6 +6,7 @@ import { useGlobal } from '@/lib/global'
 import SmartLink from '@/components/SmartLink'
 import { EndspacePlayer } from './EndspacePlayer'
 import { AudioContext } from './EndspaceAudio'
+import { SoundContext } from './InteractionSounds'
 import NotionMenuIcon from './NotionMenuIcon'
 import { IconChevronDown, IconRadar, IconChevronLeft } from '@tabler/icons-react'
 import { getEndspaceActiveMenuName, getEndspaceMenuItems } from './menu'
@@ -39,6 +40,7 @@ export const SideNav = (props) => {
   )
 
   const musicEnabled = useContext(AudioContext).tracks.length > 0
+  const sounds = useContext(SoundContext)
 
   // Update indicator position - with validation to prevent stuck indicator
   const updateIndicatorPosition = (tabName) => {
@@ -142,7 +144,10 @@ export const SideNav = (props) => {
           const isActive = activeTab === item.name
           const hasSubMenu = item.subMenus?.length > 0
           const isOpen = openSubMenuId === item.id
-          const toggleSubMenu = () => setOpenSubMenuId(isOpen ? null : item.id)
+          const toggleSubMenu = () => {
+            sounds?.play(isOpen ? 'close' : 'open')
+            setOpenSubMenuId(isOpen ? null : item.id)
+          }
 
           const itemContent = (
             <div
