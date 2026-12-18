@@ -160,28 +160,45 @@ async function main() {
     ? `/article/${startHerePost.slug.replace(/^\/+/, '')}`
     : '/article/start-here-tangly-ai-personal-ip-system'
 
-  const TARGET_MENUS = [
-    { title: '从这里开始', slug: startHereHref },
-    { title: 'AI 协作', slug: '/category/AI 协作与工程' },
-    { title: '交易研究', slug: '/category/交易与风险认知' },
-    { title: '思维随笔', slug: '/category/思维认知与随笔' },
-    { title: '一人公司', slug: '/category/一人公司与建站' },
-    { title: '全站归档', slug: '/archive' }
-  ]
+  // Pin each top-level Menu row by Notion page ID so SubMenus stay attached to their parent
+  const TARGET_MENUS_BY_ID = {
+    '3a0f93b9-208b-810d-9605-dc191bced84e': { title: '从这里开始', slug: startHereHref },
+    '100f93b9-208b-80a9-9eb6-ecff39ba292a': { title: 'AI 协作', slug: '/category/AI 协作与工程' },
+    '10ef93b9-208b-80d1-9946-e84c06e55e08': { title: '交易研究', slug: '/category/交易与风险认知' },
+    '6c07306b-0711-4cc2-8f09-16bdf2368212': { title: '思维随笔', slug: '/category/思维认知与随笔' },
+    'fc660a65-14a3-42e1-912e-dee857585a33': { title: '一人公司', slug: '/category/一人公司与建站' },
+    'b474ddc4-a9ff-4e3f-b27f-7a41488bca3e': { title: '全站归档', slug: '/archive' }
+  }
+
+  // Keep high-value topic aggregation SubMenus under 交易研究 (10ef93b9...)
+  const KEEP_SUBMENUS_BY_ID = {
+    '10ef93b9-208b-8037-b0aa-d776baba74cf': { title: '价格行为', slug: '/tag/价格行为' },
+    '10ef93b9-208b-80ef-b016-c8b5412a8652': { title: '交易认知', slug: '/tag/交易理念' },
+    '1e2f93b9-208b-80ab-823c-f0b4b83c4dfa': { title: '主力行为', slug: '/tag/订单流' }
+  }
 
   const menuRows = pages.filter(p => p.type === 'Menu')
   const subMenuRows = pages.filter(p => p.type === 'SubMenu')
   const menuUpdates = []
-  for (let i = 0; i < Math.min(menuRows.length, TARGET_MENUS.length); i++) {
-    const row = menuRows[i]
-    const target = TARGET_MENUS[i]
+  for (const row of menuRows) {
+    const target = TARGET_MENUS_BY_ID[row.id]
+    if (!target) continue
     if (row.title !== target.title || row.slug !== target.slug || row.status !== 'Published') {
       menuUpdates.push({ id: row.id, from: `${row.title} (${row.slug})`, to: target })
     }
   }
-  const subMenuUpdates = subMenuRows
-    .filter(r => r.status === 'Published')
-    .map(r => ({ id: r.id, title: r.title }))
+  const subMenuRestoreUpdates = []
+  const subMenuUpdates = []
+  for (const row of subMenuRows) {
+    const keepTarget = KEEP_SUBMENUS_BY_ID[row.id]
+    if (keepTarget) {
+      if (row.title !== keepTarget.title || row.slug !== keepTarget.slug || row.status !== 'Published') {
+        subMenuRestoreUpdates.push({ id: row.id, from: `${row.title} (${row.status})`, to: keepTarget })
+      }
+    } else if (row.status === 'Published') {
+      subMenuUpdates.push({ id: row.id, title: row.title })
+    }
+  }
 
   // 3. Find CONFIG-TABLE child database
   const configPage = pages.find(p => p.type === 'Config' || p.title === 'CONFIG')
@@ -271,6 +288,7 @@ async function main() {
   console.log('After category counts:', JSON.stringify(afterCounts, null, 2))
   console.log(`Post updates needed: ${postUpdates.length} / ${posts.length}`)
   console.log(`Menu updates needed: ${menuUpdates.length}`, menuUpdates)
+  console.log(`SubMenu rows to publish/update: ${subMenuRestoreUpdates.length}`, subMenuRestoreUpdates)
   console.log(`SubMenu rows to unpublish (Draft): ${subMenuUpdates.length}`)
   console.log(`CONFIG-TABLE ID: ${configTableId}, keys to upsert: ${Object.keys(desiredConfigs).join(', ')}`)
 
@@ -307,6 +325,16 @@ async function main() {
       }
     })
   }
+  for (const sm of subMenuRestoreUpdates) {
+    await notion.pages.update({
+      page_id: sm.id,
+      properties: {
+        title: { title: [{ text: { content: sm.to.title } }] },
+        slug: { rich_text: [{ text: { content: sm.to.slug } }] },
+        status: { select: { name: 'Published' } }
+      }
+    })
+  }
   for (const sm of subMenuUpdates) {
     await notion.pages.update({
       page_id: sm.id,
@@ -315,7 +343,7 @@ async function main() {
       }
     })
   }
-  console.log(`Updated ${menuUpdates.length} Menu rows and set ${subMenuUpdates.length} SubMenu rows to Draft.`)
+  console.log(`Updated ${menuUpdates.length} Menu rows, published ${subMenuRestoreUpdates.length} whitelisted SubMenu rows, and set ${subMenuUpdates.length} SubMenu rows to Draft.`)
 
   // Apply CONFIG-TABLE updates
   if (configTableId) {
