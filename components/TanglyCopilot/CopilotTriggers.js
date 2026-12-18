@@ -407,12 +407,12 @@ export function CopilotSelectionPopover() {
     <div
       data-testid='tc-selection-popover'
       style={{ left: `${popover.x}px`, top: `${popover.y}px`, transform: 'translateX(-50%)' }}
-      className='fixed z-50 flex flex-wrap sm:flex-nowrap items-center justify-center gap-1 rounded-2xl sm:rounded-full border border-neutral-700/70 bg-neutral-950/92 dark:bg-white/95 text-white dark:text-neutral-950 px-2 py-1 text-[11px] sm:text-xs shadow-2xl backdrop-blur-xl max-w-[calc(100vw-24px)]'>
+      className='fixed z-50 flex flex-wrap sm:flex-nowrap items-center justify-center gap-1 rounded-2xl sm:rounded-full border border-neutral-700/70 bg-neutral-950/95 dark:bg-white/95 text-white dark:text-neutral-950 px-2 py-1 text-[11px] sm:text-xs shadow-2xl backdrop-blur-xl max-w-[calc(100vw-24px)]'>
       <button
         type='button'
         onMouseDown={e => e.preventDefault()}
         onClick={() => triggerAsk('请结合上下文帮我用白话拆解这段话的底层逻辑：')}
-        className='rounded-full px-2.5 py-1 hover:bg-white/15 dark:hover:bg-neutral-900/10 font-medium whitespace-nowrap transition'>
+        className='rounded-full px-2.5 py-1 text-white dark:text-neutral-950 hover:bg-white/15 dark:hover:bg-neutral-900/10 font-medium whitespace-nowrap transition'>
         ✨ 让 Tangly AI 拆解这段
       </button>
       <span className='h-3.5 w-px bg-neutral-700 dark:bg-neutral-300' />
@@ -420,7 +420,7 @@ export function CopilotSelectionPopover() {
         type='button'
         onMouseDown={e => e.preventDefault()}
         onClick={() => triggerAsk('结合我的业务/项目场景，这段话具体应该怎么落地执行？')}
-        className='rounded-full px-2.5 py-1 hover:bg-white/15 dark:hover:bg-neutral-900/10 font-medium whitespace-nowrap transition'>
+        className='rounded-full px-2.5 py-1 text-white dark:text-neutral-950 hover:bg-white/15 dark:hover:bg-neutral-900/10 font-medium whitespace-nowrap transition'>
         💼 结合我的业务怎么落地？
       </button>
     </div>
