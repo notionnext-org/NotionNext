@@ -6,6 +6,12 @@ import { useGlobal } from '@/lib/global'
 import { edConfig, getPostHref } from '../lib/configHelper'
 import CategoryItem from './CategoryItem'
 
+function estimateMinutes(post) {
+  if (post?.readTime && Number(post.readTime) > 0) return Number(post.readTime)
+  const len = String(post?.summary || '').length + String(post?.title || '').length
+  return Math.max(3, Math.min(18, Math.ceil(len / 35)))
+}
+
 /**
  * 水平左右布局次条文章（克制杂志版式，严格对齐首屏右列）
  */
@@ -16,6 +22,7 @@ const PostItemCardWide = ({ post, showSummary }) => {
   const showIcon = edConfig('EDITORIAL_POST_TITLE_ICON', false)
   const { locale } = useGlobal()
   const href = getPostHref(post)
+  const minutes = estimateMinutes(post)
 
   return (
     <article className='group flex items-start justify-between gap-5'>
@@ -25,6 +32,7 @@ const PostItemCardWide = ({ post, showSummary }) => {
           {post?.date?.start_date && (
             <time className='ed-mono ed-subtle text-xs'>{post.date.start_date}</time>
           )}
+          <span className='ed-mono ed-subtle text-xs'>· 约 {minutes} 分钟</span>
         </div>
 
         <SmartLink href={href} className='block'>
