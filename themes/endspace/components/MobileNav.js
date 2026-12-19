@@ -135,7 +135,7 @@ export const MobileNav = (props) => {
 
             if (!hasSubMenu) {
               return (
-                <SmartLink key={item.id || item.name} href={item.path} className={className}>
+                <SmartLink key={item.id || item.name} href={item.path} data-menu-link='' aria-current={activeTab === item.name ? 'page' : undefined} className={className}>
                   <div className="endspace-menu-icon-wrap transition-colors">
                      {renderIcon(item)}
                   </div>

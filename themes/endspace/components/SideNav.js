@@ -187,7 +187,7 @@ export const SideNav = (props) => {
 
           return (
             <div key={item.id || item.name}>
-              {hasSubMenu ? itemContent : <SmartLink href={item.path}>{itemContent}</SmartLink>}
+              {hasSubMenu ? itemContent : <SmartLink href={item.path} data-menu-link='' aria-current={isActive ? 'page' : undefined}>{itemContent}</SmartLink>}
               {hasSubMenu && isOpen && isHovered && (
                 <div className="ml-[5rem] mr-3 border-l border-[var(--endspace-border-base)] py-1">
                   {item.subMenus.map(subItem => (

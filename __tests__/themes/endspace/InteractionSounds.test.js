@@ -22,6 +22,8 @@ const renderTheme = () =>
       <div id='article-wrapper'>
         <a href='#note'>Footnote</a>
       </div>
+      <a href='#menu' data-menu-link=''>Menu</a>
+      <a href='#current' data-menu-link='' aria-current='page'>Current</a>
       <FloatingControls />
     </InteractionSounds>
   )
@@ -39,7 +41,7 @@ beforeEach(() => {
   global.fetch.mockResolvedValue(recording)
   context = {
     state: 'running',
-    decodeAudioData: jest.fn().mockResolvedValue({ duration: 0.42 }),
+    decodeAudioData: jest.fn().mockResolvedValue({ duration: 1.2 }),
     createBufferSource: jest.fn(() => ({
       connect: jest.fn(),
       start: jest.fn()
@@ -74,15 +76,16 @@ it('plays distinct slices of one recording and limits rapid repeats', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   await waitForPlays(3)
   clock.mockReturnValue(600)
-  fireEvent.click(article)
+  fireEvent.click(screen.getByText('Current'))
+  fireEvent.click(screen.getByText('Menu'))
   await waitForPlays(4)
   const sources = context.createBufferSource.mock.results.map(r => r.value)
   expect(sources).toHaveLength(4)
   expect(sources.map(source => source.start.mock.calls[0])).toEqual([
-    [0, 0, 0.12],
-    [0, 0.12, 0.18],
-    [0, 0.3, 0.12],
-    [0, 0, 0.12]
+    [0, 0, 0.3],
+    [0, 0.3, 0.3],
+    [0, 0.6, 0.3],
+    [0, 0.9, 0.3]
   ])
   expect(sources[3].buffer).toBe(sources[0].buffer)
   expect(global.fetch).toHaveBeenCalledTimes(1)
