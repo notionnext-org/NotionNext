@@ -13,6 +13,7 @@ export default function MagneticButton({
   children
 }) {
   const ref = useRef(null)
+  const rectRef = useRef(null)
   const disabledRef = useRef(false)
 
   useEffect(() => {
@@ -24,9 +25,15 @@ export default function MagneticButton({
     disabledRef.current = reduced || coarse
   }, [])
 
+  const onPointerEnter = () => {
+    if (disabledRef.current || !ref.current) return
+    rectRef.current = ref.current.getBoundingClientRect()
+  }
+
   const onPointerMove = e => {
     if (disabledRef.current || !ref.current) return
-    const rect = ref.current.getBoundingClientRect()
+    const rect = rectRef.current || ref.current.getBoundingClientRect()
+    rectRef.current = rect
     if (!rect.width || !rect.height) return
     const rx = (e.clientX - rect.left) / rect.width - 0.5
     const ry = (e.clientY - rect.top) / rect.height - 0.5
@@ -37,6 +44,7 @@ export default function MagneticButton({
   }
 
   const onPointerLeave = () => {
+    rectRef.current = null
     if (!ref.current) return
     ref.current.style.transform = 'translate3d(0, 0, 0)'
   }
@@ -44,6 +52,7 @@ export default function MagneticButton({
   return (
     <span
       ref={ref}
+      onPointerEnter={onPointerEnter}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
       className='tangly-magnetic-wrap inline-block'

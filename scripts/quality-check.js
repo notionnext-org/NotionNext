@@ -101,6 +101,149 @@ function checkBundleSize() {
   log('ℹ️  包大小检查跳过（需要构建）', 'yellow')
 }
 
+const TAILWIND_V3_OPACITY_STEPS = new Set([
+  0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100
+])
+
+/**
+ * 校验 Tailwind v3 透明度修饰符是否为合法的 5 倍数步长（防 bg-neutral-950/92 类隐形失效）
+ */
+function checkTailwindOpacity(targetDirs = ['components/TanglyCopilot', 'themes/tangly']) {
+  log('\n🎨 检查 Tailwind v3 透明度类名...', 'blue')
+  const re =
+    /(?:bg|text|border|ring|divide|fill|stroke|from|via|to|shadow|placeholder)-[\w-]+?\/(\d{1,3})\b/g
+  const violations = []
+
+  const walk = dir => {
+    if (!fs.existsSync(dir)) return
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, ent.name)
+      if (ent.isDirectory()) {
+        if (ent.name === 'node_modules' || ent.name === '.next') continue
+        walk(fullPath)
+      } else if (/\.(js|jsx|ts|tsx)$/.test(ent.name)) {
+        const lines = fs.readFileSync(fullPath, 'utf8').split('\n')
+        lines.forEach((line, idx) => {
+          re.lastIndex = 0
+          let m
+          while ((m = re.exec(line)) !== null) {
+            const val = Number(m[1])
+            if (!TAILWIND_V3_OPACITY_STEPS.has(val)) {
+              violations.push(`${path.relative(process.cwd(), fullPath)}:${idx + 1}: ${m[0]}`)
+            }
+          }
+        })
+      }
+    }
+  }
+
+  for (const rel of targetDirs) {
+    walk(path.resolve(process.cwd(), rel))
+  }
+
+  if (violations.length > 0) {
+    log(`❌ 发现 ${violations.length} 处非 Tailwind v3 步长透明度类名:`, 'red')
+    violations.forEach(v => console.log(`   - ${v}`))
+    return { success: false, violations }
+  }
+  log('✅ Tailwind v3 透明度类名检查通过', 'green')
+  return { success: true, violations: [] }
+}
+
+/**
+ * 使用 esbuild (platform: browser) + 无 process 的 vm 沙箱检查 Cloudflare Pages Functions 兼容性
+ */
+async function checkCloudflareFunctionsSandbox(
+  entryFiles = [
+    'functions/api/copilot/chat.js',
+    'functions/api/copilot/context-chips.js',
+    'functions/api/copilot/admin.js',
+    'functions/api/copilot/lead.js',
+    'functions/api/copilot/sync.js'
+  ]
+) {
+  log('\n☁️  检查 Cloudflare Functions 无 process Worker 沙箱兼容性...', 'blue')
+  let esbuild
+  try {
+    esbuild = require('esbuild')
+  } catch {
+    try {
+      esbuild = require('next/dist/compiled/esbuild')
+    } catch {
+      log('⚠️  未找到 esbuild，跳过 Worker 沙箱检查', 'yellow')
+      return { success: true, skipped: true }
+    }
+  }
+
+  const vm = require('vm')
+  const failures = []
+
+  for (const relEntry of entryFiles) {
+    const absEntry = path.resolve(process.cwd(), relEntry)
+    if (!fs.existsSync(absEntry)) continue
+    try {
+      const built = await esbuild.build({
+        entryPoints: [absEntry],
+        bundle: true,
+        format: 'cjs',
+        platform: 'browser',
+        write: false
+      })
+      const code = built.outputFiles[0].text
+      const mod = { exports: {} }
+      const sandbox = {
+        module: mod,
+        exports: mod.exports,
+        console,
+        TextEncoder,
+        TextDecoder,
+        URL,
+        Request,
+        Response,
+        Headers,
+        crypto: globalThis.crypto,
+        fetch: async () => new Response(JSON.stringify({}), { status: 200 }),
+        setTimeout,
+        clearTimeout,
+        TransformStream,
+        ReadableStream,
+        WritableStream,
+        AbortController
+      }
+      vm.runInNewContext(code, sandbox)
+
+      if (relEntry.endsWith('chat.js') && typeof mod.exports.onRequest === 'function') {
+        const fakeKv = {
+          get: async k => (k.includes('quota:') ? JSON.stringify({ used: 99, unlocked: false }) : null),
+          put: async () => {}
+        }
+        const req = new Request('https://blog.tangly1024.com/api/copilot/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': '127.0.0.1' },
+          body: JSON.stringify({ query: 'sandbox check', messages: [], mode: 'public', stream: false })
+        })
+        const resp = await mod.exports.onRequest({
+          request: req,
+          env: { NEXT_PUBLIC_SITE_MODE: 'blog', COPILOT_KV: fakeKv, GEMINI_API_KEY: 'dummy' }
+        })
+        if (resp.status >= 500) {
+          throw new Error(`onRequest returned HTTP ${resp.status}`)
+        }
+      }
+    } catch (err) {
+      failures.push(`${relEntry}: ${err.message}`)
+    }
+  }
+
+  if (failures.length > 0) {
+    log(`❌ Cloudflare Worker 沙箱检查失败 (${failures.length} 项):`, 'red')
+    failures.forEach(f => console.log(`   - ${f}`))
+    return { success: false, failures }
+  }
+  log('✅ Cloudflare Functions Worker 沙箱兼容性检查通过', 'green')
+  return { success: true, failures: [] }
+}
+
 function generateReport(results) {
   log('\n📋 生成质量报告...', 'blue')
   
@@ -122,10 +265,24 @@ function generateReport(results) {
 }
 
 async function main() {
+  const args = process.argv.slice(2)
+  const fastOnly = args.includes('--fast')
+
   log('🚀 开始代码质量检查', 'magenta')
-  
+
   const results = []
-  
+
+  const tailwindOpacityResult = checkTailwindOpacity()
+  results.push({ name: 'Tailwind 透明度类名', success: tailwindOpacityResult.success, type: 'style-guard' })
+
+  const workerSandboxResult = await checkCloudflareFunctionsSandbox()
+  results.push({ name: 'Cloudflare Worker 沙箱', success: workerSandboxResult.success, type: 'worker-guard' })
+
+  if (fastOnly) {
+    const failed = results.filter(r => !r.success).length
+    process.exit(failed > 0 ? 1 : 0)
+  }
+
   // 检查配置文件
   const configFiles = [
     { path: '.eslintrc.js', name: 'ESLint 配置' },
@@ -190,4 +347,10 @@ if (require.main === module) {
   })
 }
 
-module.exports = { main, runCommand, checkFileExists }
+module.exports = {
+  main,
+  runCommand,
+  checkFileExists,
+  checkTailwindOpacity,
+  checkCloudflareFunctionsSandbox
+}

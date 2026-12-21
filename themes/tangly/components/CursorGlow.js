@@ -23,26 +23,55 @@ export default function CursorGlow() {
     let currentY = targetY
     let rafId = 0
 
-    const onMove = e => {
-      targetX = e.clientX
-      targetY = e.clientY
-    }
-
     const tick = () => {
-      currentX += (targetX - currentX) * 0.14
-      currentY += (targetY - currentY) * 0.14
+      const dx = targetX - currentX
+      const dy = targetY - currentY
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+        currentX = targetX
+        currentY = targetY
+        if (glowRef.current) {
+          glowRef.current.style.transform = `translate3d(${currentX - 240}px, ${currentY - 240}px, 0)`
+        }
+        rafId = 0
+        return
+      }
+      currentX += dx * 0.14
+      currentY += dy * 0.14
       if (glowRef.current) {
         glowRef.current.style.transform = `translate3d(${currentX - 240}px, ${currentY - 240}px, 0)`
       }
       rafId = requestAnimationFrame(tick)
     }
 
+    const scheduleTick = () => {
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    const onMove = e => {
+      targetX = e.clientX
+      targetY = e.clientY
+      scheduleTick()
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId)
+        rafId = 0
+      } else if (!document.hidden && (Math.abs(targetX - currentX) >= 0.5 || Math.abs(targetY - currentY) >= 0.5)) {
+        scheduleTick()
+      }
+    }
+
     window.addEventListener('pointermove', onMove, { passive: true })
-    rafId = requestAnimationFrame(tick)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    scheduleTick()
 
     return () => {
-      cancelAnimationFrame(rafId)
+      if (rafId) cancelAnimationFrame(rafId)
       window.removeEventListener('pointermove', onMove)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 

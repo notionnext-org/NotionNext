@@ -8,7 +8,12 @@ const Style = ({ accentOverride = '' }) => (
   <style jsx global>{`
     ${themeConsoleStyle('tangly', CONFIG)}
 
+    :root:has(#theme-tangly) {
+      color-scheme: dark;
+    }
+
     #theme-tangly {
+      color-scheme: dark;
       --tangly-accent: ${accentOverride || 'var(--tangly-console-primary)'};
       --tangly-accent-soft: color-mix(
         in srgb,
@@ -68,7 +73,7 @@ const Style = ({ accentOverride = '' }) => (
     /* 顶栏 */
     #theme-tangly .tangly-header {
       position: sticky;
-      top: 0;
+      top: var(--tangly-matrix-bar-offset, 0px);
       z-index: 30;
       background: color-mix(in srgb, var(--tangly-console-bg) 86%, transparent);
       backdrop-filter: saturate(140%) blur(12px);
@@ -78,7 +83,7 @@ const Style = ({ accentOverride = '' }) => (
     /* 首页透明覆盖顶栏（放在基础样式确保动态块水合前首帧即透明悬浮） */
     #theme-tangly .tangly-header.is-overlay {
       position: fixed;
-      top: 0;
+      top: var(--tangly-matrix-bar-offset, 0px);
       left: 0;
       right: 0;
       z-index: 40;
@@ -147,6 +152,12 @@ const Style = ({ accentOverride = '' }) => (
       height: 0.42rem;
       border-radius: 9999px;
       background: var(--tangly-accent);
+    }
+
+    @media (max-width: 719px) {
+      #theme-tangly .tangly-status-pill {
+        display: none;
+      }
     }
 
     #theme-tangly .tangly-icon-btn {

@@ -56,53 +56,70 @@ function getNodesWithAdsByGoogleClass(node) {
   return adsNodes
 }
 
+let adsenseObserver = null
+let adsenseInitTimer = null
+
 /**
  * 初始化谷歌广告
  * @returns
  */
 export const initGoogleAdsense = ADSENSE_GOOGLE_ID => {
   console.log('Load Adsense')
-  loadExternalResource(
-    `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_GOOGLE_ID}`,
-    'js'
-  ).then(url => {
-    setTimeout(() => {
-      // 页面加载完成后加载一次广告
-      const ads = document.querySelectorAll('ins.adsbygoogle')
-      if (window.adsbygoogle && ads.length > 0) {
-        requestAd(Array.from(ads))
+  Promise.resolve(
+    loadExternalResource(
+      `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_GOOGLE_ID}`,
+      'js'
+    )
+  )
+    .then(() => {
+      if (adsenseInitTimer) {
+        clearTimeout(adsenseInitTimer)
       }
+      adsenseInitTimer = setTimeout(() => {
+        adsenseInitTimer = null
+        // 页面加载完成后加载一次广告
+        const ads = document.querySelectorAll('ins.adsbygoogle')
+        if (window.adsbygoogle && ads.length > 0) {
+          requestAd(Array.from(ads))
+        }
 
-      // 创建一个 MutationObserver 实例，监听页面上新出现的广告单元
-      const observer = new MutationObserver(mutations => {
-        mutations.forEach(mutation => {
-          // 检查每个添加到DOM中的节点
-          mutation.addedNodes.forEach(node => {
-            // 如果节点是adsbygoogle元素，则请求广告
-            if (node.nodeType === Node.ELEMENT_NODE) {
-              const adsNodes = getNodesWithAdsByGoogleClass(node)
-              if (adsNodes.length > 0) {
-                requestAd(adsNodes)
+        // 清理旧的 MutationObserver，避免路由切换后重复挂载多个监听器
+        if (adsenseObserver) {
+          adsenseObserver.disconnect()
+          adsenseObserver = null
+        }
+
+        // 创建一个 MutationObserver 实例，监听页面上新出现的广告单元
+        adsenseObserver = new MutationObserver(mutations => {
+          mutations.forEach(mutation => {
+            // 检查每个添加到DOM中的节点
+            mutation.addedNodes.forEach(node => {
+              // 如果节点是adsbygoogle元素，则请求广告
+              if (node.nodeType === Node.ELEMENT_NODE) {
+                const adsNodes = getNodesWithAdsByGoogleClass(node)
+                if (adsNodes.length > 0) {
+                  requestAd(adsNodes)
+                }
               }
-            }
+            })
           })
         })
-      })
 
-      // 配置 MutationObserver 监听特定类型的 DOM 变化
-      const observerConfig = {
-        childList: true, // 观察目标子节点的变化
-        subtree: true // 包括目标节点的所有后代节点
-      }
+        // 配置 MutationObserver 监听特定类型的 DOM 变化
+        const observerConfig = {
+          childList: true, // 观察目标子节点的变化
+          subtree: true // 包括目标节点的所有后代节点
+        }
 
-      // 启动 MutationObserver
-      observer.observe(
-        document.querySelector('#article-wrapper #notion-article') ||
-          document.body,
-        observerConfig
-      )
-    }, 100)
-  })
+        // 启动 MutationObserver
+        adsenseObserver.observe(
+          document.querySelector('#article-wrapper #notion-article') ||
+            document.body,
+          observerConfig
+        )
+      }, 100)
+    })
+    .catch(() => {})
 }
 
 /**

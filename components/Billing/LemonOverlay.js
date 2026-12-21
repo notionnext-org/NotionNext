@@ -1,29 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-let lemonScriptPromise = null
+function resolveBillingApiBase() {
+  return String(process.env.NEXT_PUBLIC_BILLING_API_BASE || '')
+    .trim()
+    .replace(/\/+$/, '')
+}
 
 export function ensureLemonSqueezyJs() {
-  if (typeof window === 'undefined') return Promise.resolve(false)
-  if (window.LemonSqueezy && window.createLemonSqueezy) {
-    return Promise.resolve(true)
-  }
-  if (lemonScriptPromise) return lemonScriptPromise
-  lemonScriptPromise = new Promise(resolve => {
-    const script = document.createElement('script')
-    script.src = 'https://assets.lemonsqueezy.com/lemon.js'
-    script.async = true
-    script.onload = () => {
-      try {
-        window.createLemonSqueezy?.()
-      } catch {}
-      resolve(true)
-    }
-    script.onerror = () => resolve(false)
-    document.head.appendChild(script)
-  })
-  return lemonScriptPromise
+  return Promise.resolve(false)
 }
 
 export default function LemonOverlayModal({
@@ -40,7 +26,7 @@ export default function LemonOverlayModal({
   const [fallbackLeadMode, setFallbackLeadMode] = useState(false)
   const [leadSubmitted, setLeadSubmitted] = useState(false)
   const [leadNote, setLeadNote] = useState('')
-  const activeEmailRef = useRef('')
+  const billingBase = resolveBillingApiBase()
 
   useEffect(() => {
     if (!isOpen) {
@@ -50,38 +36,15 @@ export default function LemonOverlayModal({
     }
   }, [isOpen])
 
-  useEffect(() => {
-    if (!isOpen) return
-    ensureLemonSqueezyJs().then(ok => {
-      if (ok && window.LemonSqueezy?.Setup) {
-        window.LemonSqueezy.Setup({
-          eventHandler: evt => {
-            if (evt?.event === 'Checkout.Success') {
-              const orderId = evt?.data?.order?.data?.id || evt?.data?.id || ''
-              const buyerEmail = evt?.data?.order?.data?.attributes?.user_email || activeEmailRef.current
-              window.LemonSqueezy?.Url?.Close?.()
-              onPaymentSuccess?.({
-                orderId: String(orderId),
-                email: buyerEmail,
-                sku: skuConfig?.sku
-              })
-            }
-          }
-        })
-      }
-    })
-  }, [isOpen, skuConfig?.sku, onPaymentSuccess])
-
   const startCheckout = useCallback(
     async e => {
       e?.preventDefault?.()
       if (!skuConfig) return
       setLoading(true)
       setErrorMsg('')
-      activeEmailRef.current = email.trim()
 
       try {
-        const res = await fetch('/api/billing/create-checkout', {
+        const res = await fetch(`${billingBase}/api/billing/create-checkout`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -92,7 +55,10 @@ export default function LemonOverlayModal({
           })
         })
         const json = await res.json().catch(() => ({}))
-        if (res.status === 503 && json.code === 'LEMONSQUEEZY_UNCONFIGURED') {
+        if (
+          res.status === 503 &&
+          (json.code === 'CREEM_UNCONFIGURED' || json.code === 'LEMONSQUEEZY_UNCONFIGURED')
+        ) {
           setFallbackLeadMode(true)
           setErrorMsg(json.error || '支付 Key 尚未注入，已切换为早鸟登记与人工发货通道。')
           return
@@ -101,11 +67,9 @@ export default function LemonOverlayModal({
           throw new Error(json.error || `创建结账单失败 (${res.status})`)
         }
 
-        const loaded = await ensureLemonSqueezyJs()
-        if (loaded && window.LemonSqueezy?.Url?.Open) {
-          window.LemonSqueezy.Url.Open(json.checkoutUrl)
-        } else {
-          window.open(json.checkoutUrl, '_blank', 'noopener,noreferrer')
+        const popup = window.open(json.checkoutUrl, '_blank', 'noopener,noreferrer')
+        if (!popup) {
+          window.location.href = json.checkoutUrl
         }
       } catch (err) {
         setErrorMsg(err.message || '结账初始化异常')
@@ -113,7 +77,7 @@ export default function LemonOverlayModal({
         setLoading(false)
       }
     },
-    [email, skuConfig, sourceSite, targetUrl]
+    [billingBase, email, skuConfig, sourceSite, targetUrl]
   )
 
   const submitEarlyBirdLead = async e => {
@@ -125,7 +89,7 @@ export default function LemonOverlayModal({
     setLoading(true)
     setErrorMsg('')
     try {
-      const res = await fetch('/api/copilot/lead', {
+      const res = await fetch(`${billingBase}/api/copilot/lead`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -152,28 +116,30 @@ export default function LemonOverlayModal({
   if (!isOpen || !skuConfig) return null
 
   return (
-    <div className='fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm'>
-      <div className='relative w-full max-w-md rounded-2xl border border-zinc-800 bg-[#11141b] p-6 text-zinc-100 shadow-2xl'>
+    <div className='fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm'>
+      <div className='relative w-full max-w-md rounded-2xl border border-white/15 bg-[#0e0f14] p-6 text-[#f2f0eb] shadow-2xl'>
         <button
           type='button'
           onClick={onClose}
           aria-label='关闭结账弹窗'
-          className='absolute top-4 right-4 rounded-lg px-2 py-1 text-xs text-zinc-400 hover:bg-white/10 hover:text-white'>
+          className='absolute top-4 right-4 rounded-lg px-2 py-1 text-xs text-[#9a968d] hover:bg-white/10 hover:text-[#f2f0eb]'>
           ✕
         </button>
 
-        <div className='inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300'>
-          <span>Lemon Squeezy 全球安全收银</span>
+        <div className='inline-flex items-center gap-1.5 rounded-full border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#ff8a5b]'>
+          <span>Creem 全球安全收银</span>
         </div>
 
-        <h3 className='mt-3 text-lg font-bold text-white'>{skuConfig.name}</h3>
-        <p className='mt-1.5 text-xs leading-relaxed text-zinc-400'>{skuConfig.deliverySummary}</p>
+        <h3 className='mt-3 text-lg font-bold text-[#f2f0eb]'>{skuConfig.name}</h3>
+        <p className='mt-1.5 text-xs leading-relaxed text-[#9a968d]'>{skuConfig.deliverySummary}</p>
 
-        <div className='mt-4 flex items-baseline gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3'>
-          <span className='font-mono text-2xl font-bold text-emerald-400'>${skuConfig.priceUsd}</span>
-          <span className='text-xs text-zinc-400'>USD</span>
+        <div className='mt-4 flex items-baseline gap-2 rounded-xl border border-white/10 bg-[#14161f] px-4 py-3'>
+          <span className='font-mono text-2xl font-bold text-[#ff5a1f]'>${skuConfig.priceUsd}</span>
+          <span className='text-xs text-[#9a968d]'>
+            {skuConfig.billingType === 'recurring' ? '/ 月 · USD（可随时退订）' : 'USD'}
+          </span>
           {skuConfig.compareAtUsd && (
-            <span className='ml-2 text-xs text-zinc-500 line-through'>${skuConfig.compareAtUsd}</span>
+            <span className='ml-2 text-xs text-[#69665f] line-through'>${skuConfig.compareAtUsd}</span>
           )}
         </div>
 
@@ -184,7 +150,7 @@ export default function LemonOverlayModal({
             }}
             className='mt-4 space-y-3'>
             <div>
-              <label className='mb-1 block text-xs font-medium text-zinc-300'>
+              <label className='mb-1 block text-xs font-medium text-[#d6d3cb]'>
                 接收交付凭证的邮箱（支付后自动绑定 /orders/lookup 提取）
               </label>
               <input
@@ -193,7 +159,7 @@ export default function LemonOverlayModal({
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder='you@domain.com'
-                className='w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-emerald-500'
+                className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 text-sm text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
               />
             </div>
 
@@ -206,12 +172,16 @@ export default function LemonOverlayModal({
             <button
               type='submit'
               disabled={loading}
-              className='flex w-full items-center justify-center rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60'>
-              {loading ? '正在唤起 Lemon Squeezy 收银弹窗...' : `🔒 立即支付 $${skuConfig.priceUsd} 并原地解锁`}
+              className='flex h-11 w-full items-center justify-center rounded-xl bg-[#ff5a1f] px-4 text-sm font-bold text-[#07070a] transition hover:bg-[#ff703a] disabled:opacity-60'>
+              {loading
+                ? '正在打开 Creem 安全结账页...'
+                : skuConfig.billingType === 'recurring'
+                  ? `🔒 立即订阅 $${skuConfig.priceUsd}/月 并原地解锁`
+                  : `🔒 立即支付 $${skuConfig.priceUsd} 并原地解锁`}
             </button>
           </form>
         ) : leadSubmitted ? (
-          <div className='mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs leading-relaxed text-emerald-200'>
+          <div className='mt-4 rounded-xl border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 p-4 text-xs leading-relaxed text-[#ffb08f]'>
             ✅ 已写入 Tangly Notion CRM（🔥高意向购买单）！站长将第一时间发送专属收款与交付凭证给您。
           </div>
         ) : (
@@ -229,27 +199,29 @@ export default function LemonOverlayModal({
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder='请输入您的邮箱或微信号'
-              className='w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-emerald-500'
+              className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 text-sm text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
             />
             <input
               type='text'
               value={leadNote}
               onChange={e => setLeadNote(e.target.value)}
               placeholder='可选：补充您的网站 URL 或交付要求'
-              className='w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-emerald-500'
+              className='h-10 w-full rounded-xl border border-white/15 bg-[#07070a] px-3.5 text-sm text-[#f2f0eb] placeholder-[#69665f] outline-none focus:border-[#ff5a1f]'
             />
             <button
               type='submit'
               disabled={loading}
-              className='flex w-full items-center justify-center rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-60'>
+              className='flex h-11 w-full items-center justify-center rounded-xl bg-[#ff5a1f] px-4 text-sm font-bold text-[#07070a] transition hover:bg-[#ff703a] disabled:opacity-60'>
               {loading ? '提交中...' : '📩 提交锁定席位 / 接收支付通道通知'}
             </button>
           </form>
         )}
 
-        <div className='mt-3 flex items-center justify-between text-[11px] text-zinc-500'>
+        <div className='mt-3 flex items-center justify-between text-[11px] text-[#9a968d]'>
           <span>Webhook 自动签发永久提取码</span>
-          <a href='/orders/lookup' className='text-zinc-300 underline hover:text-white'>
+          <a
+            href={billingBase ? `${billingBase}/orders/lookup` : '/orders/lookup'}
+            className='text-[#d6d3cb] underline hover:text-[#f2f0eb]'>
             已有订单？自助找回 →
           </a>
         </div>
