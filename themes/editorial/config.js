@@ -53,6 +53,7 @@ const CONFIG = {
 
   // 列表与详情显示控制
   EDITORIAL_POST_LIST_COVER: true,
+  EDITORIAL_COVER_FIT_MODE: 'auto', // 可选: 'auto'（智能防裁切） | 'contain'（全不裁切） | 'cover'（传统满幅裁切）
   EDITORIAL_POST_LIST_PREVIEW: false,
   EDITORIAL_POST_LIST_CATEGORY: true,
   EDITORIAL_POST_LIST_TAG: true,

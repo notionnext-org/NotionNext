@@ -1,4 +1,3 @@
-import LazyImage from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
@@ -9,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { edConfig, getPostHref } from '../lib/configHelper'
 import { useEditorialGlobal } from '../lib/context'
 import CategoryItem from './CategoryItem'
+import SmartCoverImage from './SmartCoverImage'
 import TagItemMini from './TagItemMini'
 
 /**
@@ -116,20 +116,14 @@ export const ArticleInfo = ({ post }) => {
         </div>
 
         {showCover && (
-          <div
-            className='mt-9 w-full overflow-hidden rounded-xl'
-            style={{ border: '1px solid var(--ed-line)' }}>
-            <div className='aspect-[21/9] max-h-[54vh] w-full overflow-hidden'>
-              <LazyImage
-                priority
-                alt={post?.title}
-                src={post.pageCover}
-                width={1440}
-                height={640}
-                className='h-full w-full object-cover'
-              />
-            </div>
-          </div>
+          <SmartCoverImage
+            mode='hero'
+            priority
+            alt={post?.title}
+            src={post.pageCover}
+            width={1440}
+            containerClassName='mx-auto mt-9 max-w-5xl'
+          />
         )}
       </div>
     </header>
@@ -341,17 +335,16 @@ export const PostGroupLatest = ({ latestPosts }) => {
           return (
             <SmartLink key={post.id} href={href} className='group flex items-start gap-3'>
               {cover && (
-                <div
-                  className='h-12 w-16 shrink-0 overflow-hidden rounded-lg'
-                  style={{ border: '1px solid var(--ed-line)' }}>
-                  <LazyImage
-                    alt={post?.title}
-                    src={cover}
-                    width={96}
-                    height={72}
-                    className='ed-media-img h-full w-full object-cover'
-                  />
-                </div>
+                <SmartCoverImage
+                  mode='card'
+                  alt={post?.title}
+                  src={cover}
+                  targetRatio={4 / 3}
+                  width={160}
+                  containerClassName='h-12 w-16 shrink-0 rounded-lg'
+                  imgClassName='ed-media-img'
+                  style={{ border: '1px solid var(--ed-line)' }}
+                />
               )}
               <div className='min-w-0 flex-1'>
                 <div

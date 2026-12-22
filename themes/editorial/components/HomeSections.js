@@ -1,4 +1,3 @@
-import LazyImage from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import SmartLink from '@/components/SmartLink'
 import { useGlobal } from '@/lib/global'
@@ -7,6 +6,7 @@ import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
 import { edConfig, getPostHref } from '../lib/configHelper'
 import CategoryItem from './CategoryItem'
+import SmartCoverImage from './SmartCoverImage'
 
 const NotionPage = dynamic(() => import('@/components/NotionPage'), {
   ssr: false
@@ -55,15 +55,15 @@ export const PostItemCard = ({ post, showSummary = false }) => {
     <article className='ed-surface-card group flex h-full flex-col overflow-hidden'>
       {showCover && cover && (
         <SmartLink href={href} className='block overflow-hidden'>
-          <div className='aspect-[16/10] w-full overflow-hidden'>
-            <LazyImage
-              alt={post?.title}
-              src={cover}
-              width={480}
-              height={300}
-              className='ed-media-img h-full w-full object-cover'
-            />
-          </div>
+          <SmartCoverImage
+            mode='card'
+            alt={post?.title}
+            src={cover}
+            aspectClass='aspect-[16/9]'
+            targetRatio={16 / 9}
+            width={480}
+            imgClassName='ed-media-img'
+          />
         </SmartLink>
       )}
 
