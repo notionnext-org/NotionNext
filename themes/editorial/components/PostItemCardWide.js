@@ -1,10 +1,10 @@
-import LazyImage from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import NotionPage from '@/components/NotionPage'
 import SmartLink from '@/components/SmartLink'
 import { useGlobal } from '@/lib/global'
 import { edConfig, getPostHref } from '../lib/configHelper'
 import CategoryItem from './CategoryItem'
+import SmartCoverImage from './SmartCoverImage'
 
 function estimateMinutes(post) {
   if (post?.readTime && Number(post.readTime) > 0) return Number(post.readTime)
@@ -66,14 +66,16 @@ const PostItemCardWide = ({ post, showSummary }) => {
       {post?.pageCoverThumbnail && (
         <SmartLink
           href={href}
-          className='relative h-24 w-32 shrink-0 overflow-hidden rounded-lg sm:w-36'
-          style={{ border: '1px solid var(--ed-line)' }}>
-          <LazyImage
+          className='relative block h-24 w-32 shrink-0 overflow-hidden rounded-lg sm:w-36'>
+          <SmartCoverImage
+            mode='card'
             alt={post?.title}
             src={post.pageCoverThumbnail}
-            width={220}
-            height={150}
-            className='ed-media-img h-full w-full object-cover'
+            targetRatio={1.5}
+            width={240}
+            containerClassName='h-full w-full rounded-lg'
+            imgClassName='ed-media-img'
+            style={{ border: '1px solid var(--ed-line)' }}
           />
         </SmartLink>
       )}
