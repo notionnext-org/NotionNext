@@ -4,49 +4,7 @@
  */
 const PosterStyle = () => (
   <style jsx global>{`
-    /* 首页透明覆盖顶栏 */
-    #theme-tangly .tangly-header.is-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 40;
-      background: transparent;
-      backdrop-filter: none;
-      border-bottom: 1px solid transparent;
-      color: #f2f0eb;
-      transition:
-        background-color 0.28s ease,
-        border-color 0.28s ease,
-        backdrop-filter 0.28s ease;
-    }
-
-    #theme-tangly .tangly-header.is-overlay.is-scrolled {
-      background: rgba(7, 7, 10, 0.78);
-      backdrop-filter: saturate(150%) blur(14px);
-      border-bottom-color: rgba(255, 255, 255, 0.08);
-    }
-
-    #theme-tangly .tangly-header.is-overlay a,
-    #theme-tangly .tangly-header.is-overlay .tangly-nav-link {
-      color: rgba(242, 240, 235, 0.72);
-    }
-
-    #theme-tangly .tangly-header.is-overlay a:hover,
-    #theme-tangly .tangly-header.is-overlay .tangly-nav-link:hover,
-    #theme-tangly .tangly-header.is-overlay .tangly-brand-name {
-      color: #f2f0eb;
-    }
-
-    #theme-tangly .tangly-header.is-overlay .tangly-status-pill {
-      background: rgba(255, 255, 255, 0.05);
-      border-color: rgba(255, 255, 255, 0.12);
-      color: rgba(242, 240, 235, 0.8);
-    }
-
-    #theme-tangly .tangly-header.is-overlay .tangly-status-dot {
-      background: #ff5a1f;
-    }
+    /* 首页透明覆盖顶栏样式已前移至 style.js，确保 LayoutBase 首帧加载时顶栏即刻保持透明 */
 
     /* 海报根容器 */
     #theme-tangly .tangly-poster {

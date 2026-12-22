@@ -112,7 +112,13 @@ const ExternalPlugin = props => {
     NOTION_CONFIG
   )
   const TIANLI_KEY = siteConfig('TianliGPT_KEY', null, NOTION_CONFIG)
-  const GLOBAL_JS = siteConfig('GLOBAL_JS', '', NOTION_CONFIG)
+  const DISABLE_GLOBAL_JS =
+    String(process.env.NEXT_PUBLIC_DISABLE_GLOBAL_JS || '')
+      .trim()
+      .toLowerCase() === 'true'
+  const GLOBAL_JS = DISABLE_GLOBAL_JS
+    ? ''
+    : siteConfig('GLOBAL_JS', '', NOTION_CONFIG)
   const CLARITY_ID = siteConfig('CLARITY_ID', null, NOTION_CONFIG)
   const IMG_SHADOW = siteConfig('IMG_SHADOW', null, NOTION_CONFIG)
   const ANIMATE_CSS_URL = siteConfig('ANIMATE_CSS_URL', null, NOTION_CONFIG)
@@ -132,6 +138,9 @@ const ExternalPlugin = props => {
   const COZE_BOT_ID = siteConfig('COZE_BOT_ID')
   const AI_CHAT_API = siteConfig('AI_CHAT_API')
   const DOCS_CHAT_API = siteConfig('DOCS_CHAT_API')
+  const COPILOT_RAW = siteConfig('COPILOT_ENABLE', false, NOTION_CONFIG)
+  const COPILOT_ENABLED =
+    COPILOT_RAW === true || COPILOT_RAW === 'true' || COPILOT_RAW === 'Yes'
   const HILLTOP_ADS_META_ID = siteConfig(
     'HILLTOP_ADS_META_ID',
     null,
@@ -169,26 +178,30 @@ const ExternalPlugin = props => {
       return () => window.clearTimeout(timeoutId)
     }
 
+    const safeLoad = (url, type) => {
+      Promise.resolve(loadExternalResource(url, type)).catch(() => {})
+    }
+
     const cancelTasks = []
     cancelTasks.push(
       scheduleTask(() => {
-        loadExternalResource('/css/custom.css', 'css')
-        loadExternalResource('/js/custom.js', 'js')
+        safeLoad('/css/custom.css', 'css')
+        safeLoad('/js/custom.js', 'js')
 
         if (IMG_SHADOW) {
-          loadExternalResource('/css/img-shadow.css', 'css')
+          safeLoad('/css/img-shadow.css', 'css')
         }
 
         if (ANIMATE_CSS_URL) {
-          loadExternalResource(ANIMATE_CSS_URL, 'css')
+          safeLoad(ANIMATE_CSS_URL, 'css')
         }
 
         for (const url of externalJsList) {
-          loadExternalResource(url, 'js')
+          safeLoad(url, 'js')
         }
 
         for (const url of externalCssList) {
-          loadExternalResource(url, 'css')
+          safeLoad(url, 'css')
         }
       })
     )
@@ -199,15 +212,19 @@ const ExternalPlugin = props => {
   }, [ANIMATE_CSS_URL, IMG_SHADOW, externalCssList, externalJsList])
 
   const router = useRouter()
+  const routePath = router?.asPath
   useEffect(() => {
+    if (typeof window === 'undefined' || routePath === undefined) return
+    let adsTimer = null
+
     // 异步渲染谷歌广告
     if (ADSENSE_GOOGLE_ID) {
-      setTimeout(() => {
+      adsTimer = window.setTimeout(() => {
         initGoogleAdsense(ADSENSE_GOOGLE_ID)
       }, 3000)
     }
 
-    setTimeout(() => {
+    const innerUrlTimer = window.setTimeout(() => {
       // 映射url
       convertInnerUrl({
         allPages: innerLinkPages,
@@ -215,8 +232,13 @@ const ExternalPlugin = props => {
         innerPageUrlParentPath: INNER_PAGE_URL_PARENT_PATH
       })
     }, 500)
+
+    return () => {
+      if (adsTimer) window.clearTimeout(adsTimer)
+      window.clearTimeout(innerUrlTimer)
+    }
   }, [
-    router,
+    routePath,
     ADSENSE_GOOGLE_ID,
     INNER_PAGE_URL_PARENT_PATH,
     innerLinkPages,
@@ -273,19 +295,20 @@ const ExternalPlugin = props => {
       {FLUTTERINGRIBBON && <FlutteringRibbon />}
       {COMMENT_TWIKOO_COUNT_ENABLE && <TwikooCommentCounter {...props} />}
       {RIBBON && <Ribbon />}
-      {DIFY_CHATBOT_ENABLED && <DifyChatbot />}
+      {!COPILOT_ENABLED && DIFY_CHATBOT_ENABLED && <DifyChatbot />}
       {CUSTOM_RIGHT_CLICK_CONTEXT_MENU && (
         <CustomContextMenu {...props} canCopy={canCopy} />
       )}
       {!canCopy && <DisableCopy />}
-      {WEB_WHIZ_ENABLED && <WebWhiz />}
+      {!COPILOT_ENABLED && WEB_WHIZ_ENABLED && <WebWhiz />}
       {AD_WWADS_BLOCK_DETECT && <AdBlockDetect />}
       {TIANLI_KEY && <TianliGPT />}
       <VConsole />
       {ENABLE_NPROGRSS && <LoadingProgress />}
       {pluginsIdle && <AosAnimation />}
       {ANALYTICS_51LA_ID && ANALYTICS_51LA_CK && <LA51 />}
-      {AI_CHAT_API || DOCS_CHAT_API ? <DocsChat /> : COZE_BOT_ID && <Coze />}
+      {!COPILOT_ENABLED &&
+        (AI_CHAT_API || DOCS_CHAT_API ? <DocsChat /> : COZE_BOT_ID && <Coze />)}
 
       {ANALYTICS_51LA_ID && ANALYTICS_51LA_CK && (
         <>
@@ -298,7 +321,7 @@ const ExternalPlugin = props => {
         </>
       )}
 
-      {CHATBASE_ID && (
+      {!COPILOT_ENABLED && CHATBASE_ID && (
         <>
           <script
             id={CHATBASE_ID}

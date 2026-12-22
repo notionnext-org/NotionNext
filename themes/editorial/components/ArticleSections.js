@@ -1,4 +1,3 @@
-import LazyImage from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
@@ -9,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { edConfig, getPostHref } from '../lib/configHelper'
 import { useEditorialGlobal } from '../lib/context'
 import CategoryItem from './CategoryItem'
+import SmartCoverImage from './SmartCoverImage'
 import TagItemMini from './TagItemMini'
 
 /**
@@ -59,8 +59,8 @@ export const ReadingProgress = () => {
  * 文章页居中对称刊物头信息与封面
  */
 export const ArticleInfo = ({ post }) => {
-  const showCategory = edConfig('EDITORIAL_POST_DETAIL_CATEGORY', true)
-  const showTag = edConfig('EDITORIAL_POST_DETAIL_TAG', true)
+  const showCategory = post?.type !== 'Page' && edConfig('EDITORIAL_POST_DETAIL_CATEGORY', true)
+  const showTag = post?.type !== 'Page' && edConfig('EDITORIAL_POST_DETAIL_TAG', true)
   const showIcon = edConfig('EDITORIAL_POST_TITLE_ICON', false)
   const showCover =
     post?.type &&
@@ -116,20 +116,14 @@ export const ArticleInfo = ({ post }) => {
         </div>
 
         {showCover && (
-          <div
-            className='mt-9 w-full overflow-hidden rounded-xl'
-            style={{ border: '1px solid var(--ed-line)' }}>
-            <div className='aspect-[21/9] max-h-[54vh] w-full overflow-hidden'>
-              <LazyImage
-                priority
-                alt={post?.title}
-                src={post.pageCover}
-                width={1440}
-                height={640}
-                className='h-full w-full object-cover'
-              />
-            </div>
-          </div>
+          <SmartCoverImage
+            mode='hero'
+            priority
+            alt={post?.title}
+            src={post.pageCover}
+            width={1440}
+            containerClassName='mx-auto mt-9 max-w-5xl'
+          />
         )}
       </div>
     </header>
@@ -258,7 +252,9 @@ export const CatalogFloat = ({ post }) => {
           style={{
             backgroundColor: 'color-mix(in srgb, var(--ed-surface) 92%, transparent)',
             border: '1px solid var(--ed-line)',
-            color: 'var(--ed-text)'
+            color: 'var(--ed-text)',
+            bottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))',
+            right: 'calc(1rem + env(safe-area-inset-right, 0px))'
           }}>
           <i className='fas fa-list-ul' style={{ color: 'var(--ed-accent)' }} />
           <span>目录</span>
@@ -271,7 +267,9 @@ export const CatalogFloat = ({ post }) => {
             onClick={() => changeTocVisible(false)}
             className='fixed inset-0 z-40 bg-black/60 backdrop-blur-xs'
           />
-          <div className='fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md'>
+          <div
+            className='fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md'
+            style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}>
             <div
               className='rounded-2xl p-5 shadow-2xl'
               style={{
@@ -337,17 +335,16 @@ export const PostGroupLatest = ({ latestPosts }) => {
           return (
             <SmartLink key={post.id} href={href} className='group flex items-start gap-3'>
               {cover && (
-                <div
-                  className='h-12 w-16 shrink-0 overflow-hidden rounded-lg'
-                  style={{ border: '1px solid var(--ed-line)' }}>
-                  <LazyImage
-                    alt={post?.title}
-                    src={cover}
-                    width={96}
-                    height={72}
-                    className='ed-media-img h-full w-full object-cover'
-                  />
-                </div>
+                <SmartCoverImage
+                  mode='card'
+                  alt={post?.title}
+                  src={cover}
+                  targetRatio={4 / 3}
+                  width={160}
+                  containerClassName='h-12 w-16 shrink-0 rounded-lg'
+                  imgClassName='ed-media-img'
+                  style={{ border: '1px solid var(--ed-line)' }}
+                />
               )}
               <div className='min-w-0 flex-1'>
                 <div
@@ -454,10 +451,44 @@ export const TouchMeCard = () => {
 }
 
 /**
- * 文末上一篇 / 下一篇双栏对称卡片
+ * 文末上一篇 / 下一篇双栏对称卡片 + 阅读至文末自动弹出的「下一篇」强引导弹窗
  */
 export const PostNavAround = ({ prev, next }) => {
   const { locale } = useGlobal()
+  const router = useRouter()
+  const [showPopup, setShowPopup] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+
+  useEffect(() => {
+    setShowPopup(false)
+    setDismissed(false)
+  }, [router.asPath])
+
+  useEffect(() => {
+    if (!next) return undefined
+    let rafId = 0
+    const checkScroll = () => {
+      rafId = 0
+      const doc = document.documentElement
+      const scrollTop = window.scrollY || doc.scrollTop || 0
+      const scrollHeight = doc.scrollHeight - window.innerHeight
+      const pct = scrollHeight > 0 ? scrollTop / scrollHeight : 0
+      const endEl = document.getElementById('editorial-article-end')
+      const nearEnd = endEl ? endEl.getBoundingClientRect().top <= window.innerHeight * 0.95 : false
+      setShowPopup(pct >= 0.72 || nearEnd)
+    }
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(checkScroll)
+    }
+    checkScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
+  }, [next, router.asPath])
 
   if (!edConfig('EDITORIAL_ARTICLE_ADJACENT', true)) {
     return null
@@ -467,42 +498,89 @@ export const PostNavAround = ({ prev, next }) => {
   }
 
   return (
-    <nav
-      aria-label='文章翻页'
-      className='mt-10 grid grid-cols-1 gap-4 pt-8 sm:grid-cols-2'
-      style={{ borderTop: '1px solid var(--ed-line)' }}>
-      {prev ? (
-        <SmartLink href={getPostHref(prev)} className='ed-surface-card group block p-5'>
-          <div className='ed-mono ed-muted text-[11px] uppercase tracking-wider'>
-            ← {locale.COMMON.PREV_POST || '上一篇'}
-          </div>
-          <div
-            className='ed-serif mt-2 line-clamp-2 text-base font-bold transition-colors group-hover:text-[var(--ed-accent)]'
-            style={{ color: 'var(--ed-text)' }}>
-            {prev.title}
-          </div>
-        </SmartLink>
-      ) : (
-        <div />
-      )}
+    <>
+      <nav
+        id='editorial-article-end'
+        aria-label='文章翻页'
+        className='mt-10 grid grid-cols-1 gap-4 pt-8 sm:grid-cols-2'
+        style={{ borderTop: '1px solid var(--ed-line)' }}>
+        {prev ? (
+          <SmartLink href={getPostHref(prev)} className='ed-surface-card group block p-5'>
+            <div className='ed-mono ed-muted text-[11px] uppercase tracking-wider'>
+              ← {locale.COMMON.PREV_POST || '上一篇'}
+            </div>
+            <div
+              className='ed-serif mt-2 line-clamp-2 text-base font-bold transition-colors group-hover:text-[var(--ed-accent)]'
+              style={{ color: 'var(--ed-text)' }}>
+              {prev.title}
+            </div>
+          </SmartLink>
+        ) : (
+          <div />
+        )}
 
-      {next ? (
-        <SmartLink
-          href={getPostHref(next)}
-          className='ed-surface-card group block p-5 sm:text-right'>
-          <div className='ed-mono ed-muted text-[11px] uppercase tracking-wider'>
-            {locale.COMMON.NEXT_POST || '下一篇'} →
-          </div>
+        {next ? (
+          <SmartLink
+            href={getPostHref(next)}
+            className='ed-surface-card group block p-5 sm:text-right'
+            style={{ borderColor: 'var(--ed-accent)' }}>
+            <div
+              className='ed-mono text-[11px] font-semibold uppercase tracking-wider'
+              style={{ color: 'var(--ed-accent)' }}>
+              继续阅读 · {locale.COMMON.NEXT_POST || '下一篇'} →
+            </div>
+            <div
+              className='ed-serif mt-2 line-clamp-2 text-base font-bold transition-colors group-hover:text-[var(--ed-accent)]'
+              style={{ color: 'var(--ed-text)' }}>
+              {next.title}
+            </div>
+          </SmartLink>
+        ) : (
+          <div />
+        )}
+      </nav>
+
+      {next && !dismissed && (
+        <aside
+          id='editorial-next-post-popup'
+          aria-label='下一篇阅读引导'
+          className={`fixed bottom-4 left-4 right-4 z-40 transition-all duration-300 md:bottom-6 md:left-6 md:right-auto md:w-80 ${
+            showPopup
+              ? 'pointer-events-auto translate-y-0 opacity-100'
+              : 'pointer-events-none translate-y-6 opacity-0'
+          }`}>
           <div
-            className='ed-serif mt-2 line-clamp-2 text-base font-bold transition-colors group-hover:text-[var(--ed-accent)]'
-            style={{ color: 'var(--ed-text)' }}>
-            {next.title}
+            className='ed-surface-card relative p-4 shadow-xl'
+            style={{ borderColor: 'var(--ed-accent)', borderWidth: '1.5px' }}>
+            <div className='mb-1.5 flex items-center justify-between gap-2'>
+              <span
+                className='ed-mono inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider'
+                style={{ color: 'var(--ed-accent)' }}>
+                <span className='h-1.5 w-1.5 rounded-full bg-current' aria-hidden='true' />
+                继续阅读 · {locale.COMMON.NEXT_POST || '下一篇'}
+              </span>
+              <button
+                type='button'
+                aria-label='关闭下一篇提示'
+                onClick={() => setDismissed(true)}
+                className='ed-muted rounded px-1.5 py-0.5 text-xs transition-colors hover:text-[var(--ed-text)]'>
+                ✕
+              </button>
+            </div>
+            <SmartLink href={getPostHref(next)} className='group block'>
+              <div
+                className='ed-serif line-clamp-2 text-sm font-bold leading-snug transition-colors group-hover:text-[var(--ed-accent)]'
+                style={{ color: 'var(--ed-text)' }}>
+                {next.title}
+              </div>
+              <div className='ed-mono ed-muted mt-2 text-[11px] transition-colors group-hover:text-[var(--ed-accent)]'>
+                按文章排序前往下一篇 →
+              </div>
+            </SmartLink>
           </div>
-        </SmartLink>
-      ) : (
-        <div />
+        </aside>
       )}
-    </nav>
+    </>
   )
 }
 

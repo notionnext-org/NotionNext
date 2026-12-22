@@ -56,6 +56,7 @@ beforeEach(() => {
   mockSearch.mockReset()
   mockTagOptions = []
   mockRouter.asPath = '/'
+  delete mockConfig.COPILOT_ENABLE
   Object.assign(mockConfig, {
     ALGOLIA_APP_ID: 'audit-app',
     ALGOLIA_SEARCH_ONLY_APP_KEY: 'audit-search-key',
@@ -454,4 +455,57 @@ test('does not update state or highlight results after unmount', async () => {
   } finally {
     stateSpy.mockRestore()
   }
+})
+
+test('positions wrapper above theme headers with safe-area padding and keeps backdrop clickable', () => {
+  const ref = createRef()
+  render(<AlgoliaSearchModal cRef={ref} />)
+  act(() => ref.current.openSearch())
+
+  const wrapper = document.getElementById('search-wrapper')
+  const dialog = screen.getByRole('dialog', { name: '搜索' })
+  const backdrop = wrapper.querySelector('.glassmorphism')
+
+  expect(wrapper).toHaveClass(
+    'fixed',
+    'inset-0',
+    'z-[80]',
+    'pt-[max(1rem,env(safe-area-inset-top))]',
+    'pb-[max(1rem,env(safe-area-inset-bottom))]'
+  )
+  expect(wrapper).not.toHaveClass('z-30', 'sm:mt-[10vh]')
+
+  expect(dialog).toHaveClass('relative', 'z-10', 'h-auto', 'overflow-hidden', 'sm:max-h-[min(80vh,100%)]')
+  expect(dialog.className.split(/\s+/)).not.toContain('dark:bg-')
+  expect(dialog.className.split(/\s+/)).not.toContain('hover:border-blue-600')
+
+  const input = screen.getByRole('textbox', { name: '搜索关键词' })
+  expect(input).toHaveClass('focus:outline-none')
+  expect(input).not.toHaveClass('outline-blue-500')
+
+  const closeButton = screen.getByRole('button', { name: '关闭搜索' })
+  expect(closeButton).toHaveClass('p-2')
+
+  expect(backdrop).toBeInTheDocument()
+  expect(backdrop).toHaveClass('fixed', 'inset-0', 'z-0')
+
+  fireEvent.click(backdrop)
+  expect(wrapper).toHaveClass('invisible')
+})
+
+test('yields Ctrl+K to Tangly Copilot when COPILOT_ENABLE is enabled while keeping openSearch working', () => {
+  mockConfig.COPILOT_ENABLE = 'true'
+  const ref = createRef()
+  render(<AlgoliaSearchModal cRef={ref} />)
+
+  const wrapper = document.getElementById('search-wrapper')
+  expect(wrapper).toHaveClass('invisible')
+
+  fireEvent.keyDown(document, { key: 'k', code: 'KeyK', ctrlKey: true })
+  fireEvent.keyUp(document, { key: 'k', code: 'KeyK', ctrlKey: true })
+  expect(wrapper).toHaveClass('invisible')
+  expect(mockRouter.push).not.toHaveBeenCalled()
+
+  act(() => ref.current.openSearch())
+  expect(wrapper).not.toHaveClass('invisible')
 })

@@ -1,10 +1,16 @@
-import LazyImage from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import NotionPage from '@/components/NotionPage'
 import SmartLink from '@/components/SmartLink'
 import { useGlobal } from '@/lib/global'
 import { edConfig, getPostHref } from '../lib/configHelper'
 import CategoryItem from './CategoryItem'
+import SmartCoverImage from './SmartCoverImage'
+
+function estimateMinutes(post) {
+  if (post?.readTime && Number(post.readTime) > 0) return Number(post.readTime)
+  const len = String(post?.summary || '').length + String(post?.title || '').length
+  return Math.max(3, Math.min(18, Math.ceil(len / 35)))
+}
 
 /**
  * 水平左右布局次条文章（克制杂志版式，严格对齐首屏右列）
@@ -16,6 +22,7 @@ const PostItemCardWide = ({ post, showSummary }) => {
   const showIcon = edConfig('EDITORIAL_POST_TITLE_ICON', false)
   const { locale } = useGlobal()
   const href = getPostHref(post)
+  const minutes = estimateMinutes(post)
 
   return (
     <article className='group flex items-start justify-between gap-5'>
@@ -25,6 +32,7 @@ const PostItemCardWide = ({ post, showSummary }) => {
           {post?.date?.start_date && (
             <time className='ed-mono ed-subtle text-xs'>{post.date.start_date}</time>
           )}
+          <span className='ed-mono ed-subtle text-xs'>· 约 {minutes} 分钟</span>
         </div>
 
         <SmartLink href={href} className='block'>
@@ -58,14 +66,16 @@ const PostItemCardWide = ({ post, showSummary }) => {
       {post?.pageCoverThumbnail && (
         <SmartLink
           href={href}
-          className='relative h-24 w-32 shrink-0 overflow-hidden rounded-lg sm:w-36'
-          style={{ border: '1px solid var(--ed-line)' }}>
-          <LazyImage
+          className='relative block h-24 w-32 shrink-0 overflow-hidden rounded-lg sm:w-36'>
+          <SmartCoverImage
+            mode='card'
             alt={post?.title}
             src={post.pageCoverThumbnail}
-            width={220}
-            height={150}
-            className='ed-media-img h-full w-full object-cover'
+            targetRatio={1.5}
+            width={240}
+            containerClassName='h-full w-full rounded-lg'
+            imgClassName='ed-media-img'
+            style={{ border: '1px solid var(--ed-line)' }}
           />
         </SmartLink>
       )}

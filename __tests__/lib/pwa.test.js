@@ -136,4 +136,30 @@ describe('PWA helpers', () => {
     expect(() => getPwaConfig()).not.toThrow()
     expect(getPwaConfig()).toMatchObject({ name: 'NotionNext' })
   })
+
+  it('uses dark manifest defaults when APPEARANCE is dark without explicit light colors', () => {
+    expect(
+      buildPwaManifest({
+        siteInfo: { title: 'Dark Blog' },
+        notionConfig: { APPEARANCE: 'dark' }
+      })
+    ).toMatchObject({
+      background_color: '#000000',
+      theme_color: '#000000'
+    })
+
+    expect(
+      buildPwaManifest({
+        siteInfo: { title: 'Dark Blog' },
+        notionConfig: {
+          APPEARANCE: 'dark',
+          PWA_THEME_COLOR_DARK: '#0d1117',
+          PWA_BACKGROUND_COLOR_DARK: '#090c10'
+        }
+      })
+    ).toMatchObject({
+      background_color: '#090c10',
+      theme_color: '#0d1117'
+    })
+  })
 })
