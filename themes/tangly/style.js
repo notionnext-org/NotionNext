@@ -70,13 +70,12 @@ const Style = ({ accentOverride = '' }) => (
       color: var(--tangly-console-text-secondary);
     }
 
-    /* 顶栏 */
+    /* 顶栏（使用高不透明度实底替代 backdrop-filter，避免滚动回读合成掉帧） */
     #theme-tangly .tangly-header {
       position: sticky;
       top: var(--tangly-matrix-bar-offset, 0px);
       z-index: 30;
-      background: color-mix(in srgb, var(--tangly-console-bg) 86%, transparent);
-      backdrop-filter: saturate(140%) blur(12px);
+      background: var(--tangly-console-bg);
       border-bottom: 1px solid var(--tangly-hairline);
     }
 
@@ -88,19 +87,16 @@ const Style = ({ accentOverride = '' }) => (
       right: 0;
       z-index: 40;
       background: transparent;
-      backdrop-filter: none;
       border-bottom: 1px solid transparent;
       color: #f2f0eb;
       transition:
-        background-color 0.28s ease,
-        border-color 0.28s ease,
-        backdrop-filter 0.28s ease;
+        background-color 0.2s ease,
+        border-color 0.2s ease;
     }
 
     #theme-tangly .tangly-header.is-overlay.is-scrolled {
-      background: rgba(7, 7, 10, 0.78);
-      backdrop-filter: saturate(150%) blur(14px);
-      border-bottom-color: rgba(255, 255, 255, 0.08);
+      background: rgba(7, 7, 10, 0.94);
+      border-bottom-color: rgba(255, 255, 255, 0.09);
     }
 
     #theme-tangly .tangly-header.is-overlay a,
@@ -240,7 +236,6 @@ const Style = ({ accentOverride = '' }) => (
         var(--tangly-accent-glow),
         transparent 68%
       );
-      filter: blur(22px);
       pointer-events: none;
     }
 

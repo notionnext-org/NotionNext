@@ -7,11 +7,9 @@ import { siteConfig } from '@/lib/config'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
 import ArticleToc from './components/ArticleToc'
-import CursorGlow from './components/CursorGlow'
 import MagneticButton from './components/MagneticButton'
 import PosterCanvas from './components/PosterCanvas'
 import SplitReveal from './components/SplitReveal'
-import { useGsap } from './components/useGsap'
 import CONFIG from './config'
 import PosterStyle from './poster-style'
 import Style from './style'
@@ -113,18 +111,24 @@ const SiteHeader = () => {
   const isHome = router.pathname === '/'
   const prefix = isHome ? '' : '/'
   const [scrolled, setScrolled] = useState(false)
+  const scrolledRef = useRef(false)
 
   useEffect(() => {
     if (!isHome || typeof window === 'undefined') {
+      scrolledRef.current = false
       setScrolled(false)
       return
     }
-    const onScroll = () => {
-      setScrolled(window.scrollY > 40)
+    const update = () => {
+      const next = window.scrollY > 40
+      if (next !== scrolledRef.current) {
+        scrolledRef.current = next
+        setScrolled(next)
+      }
     }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
   }, [isHome])
 
   return (
@@ -200,12 +204,28 @@ const EmptyState = ({ title = '暂无内容' }) => (
   </div>
 )
 
+const ExpCoverImage = ({ src, alt }) => {
+  const [failed, setFailed] = useState(false)
+  if (!src || failed || String(src).includes('bg_image')) return null
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading='lazy'
+      decoding='async'
+      onError={() => setFailed(true)}
+      className='h-full w-full object-cover'
+    />
+  )
+}
+
 /* ------------------------------------------------------------------ *
- * 海报首页（5 屏电影感滚动叙事）
+ * 轻量首页（5 个核心板块，零 Canvas/GSAP/模糊回读/无限动画）
  * ------------------------------------------------------------------ */
 
 const LayoutIndex = props => {
   const posterRef = useRef(null)
+  const progressBarRef = useRef(null)
   const trackRef = useRef(null)
 
   const scrollLab = delta => {
@@ -221,6 +241,30 @@ const LayoutIndex = props => {
   const questions = splitItems('TANGLY_POSTER_QUESTIONS')
     .map(parseQuestion)
     .slice(0, 3)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    let rafId = 0
+    const syncProgress = () => {
+      rafId = 0
+      const bar = progressBarRef.current
+      if (!bar) return
+      const doc = document.documentElement
+      const total = doc.scrollHeight - window.innerHeight
+      const progress =
+        total <= 0 ? 0 : Math.max(0, Math.min(1, window.scrollY / total))
+      bar.style.transform = `scaleX(${progress.toFixed(4)})`
+    }
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncProgress)
+    }
+    syncProgress()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined' || !rssUrl) {
@@ -262,138 +306,11 @@ const LayoutIndex = props => {
       : `mailto:${rawEmail}`
     : '/about'
 
-  useGsap(
-    posterRef,
-    ({ gsap, ScrollTrigger, reduced, isMobile }) => {
-      if (reduced) return
-
-      // 1. 首屏入场时间线
-      const heroTl = gsap.timeline({ defaults: { ease: 'power4.out' } })
-      heroTl
-        .from('.tangly-p-hero .tangly-char', {
-          yPercent: 110,
-          opacity: 0,
-          stagger: 0.025,
-          duration: 0.9
-        })
-        .from(
-          '.tangly-p-hero-fade',
-          {
-            y: 18,
-            opacity: 0,
-            stagger: 0.08,
-            duration: 0.7
-          },
-          '-=0.45'
-        )
-
-      // 桌面端：强幅度自然滚动驱动（取消整屏 Pin，绝不卡住滚轮）
-      if (!isMobile && ScrollTrigger) {
-        // 全局顶部实时滚动进度条
-        gsap.to('.tangly-scroll-progress-bar', {
-          scaleX: 1,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: posterRef.current,
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 0.12
-          }
-        })
-
-        // 第 1 屏 Hero：随滚动明显缩放退场 + 背景纵深放大
-        gsap.to('.tangly-p-hero-inner', {
-          yPercent: -18,
-          scale: 0.92,
-          opacity: 0.15,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.tangly-p-hero',
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true
-          }
-        })
-        gsap.to('.tangly-poster-bg', {
-          scale: 1.15,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.tangly-p-hero',
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true
-          }
-        })
-
-        // 第 2 屏：问题卡片随滚动放大、上移并点亮左边框
-        gsap.utils.toArray('.tangly-q-card').forEach(card => {
-          gsap.fromTo(
-            card,
-            { y: 52, scale: 0.93, opacity: 0.35 },
-            {
-              y: 0,
-              scale: 1,
-              opacity: 1,
-              ease: 'power2.out',
-              scrollTrigger: {
-                trigger: card,
-                start: 'top 88%',
-                end: 'top 42%',
-                scrub: 0.4
-              }
-            }
-          )
-        })
-
-        // 第 3 屏：实验长廊卡片大幅错位视差与入场（不劫持垂直滚轮）
-        gsap.utils.toArray('.tangly-exp-card').forEach((card, idx) => {
-          gsap.fromTo(
-            card,
-            { y: idx % 2 === 0 ? 70 : 110, scale: 0.92, opacity: 0.25 },
-            {
-              y: idx % 2 === 0 ? -12 : 12,
-              scale: 1,
-              opacity: 1,
-              ease: 'power2.out',
-              scrollTrigger: {
-                trigger: '#lab',
-                start: 'top 85%',
-                end: 'center 45%',
-                scrub: 0.5
-              }
-            }
-          )
-        })
-      }
-
-      // 第 5 屏：收尾大字揭示（仅桌面端）
-      if (!isMobile && ScrollTrigger) {
-        const outroChars = gsap.utils.toArray('.tangly-p-outro .tangly-char')
-        if (outroChars.length > 0) {
-          gsap.from(outroChars, {
-            yPercent: 110,
-            opacity: 0,
-            stagger: 0.025,
-            duration: 0.85,
-            ease: 'power4.out',
-            scrollTrigger: {
-              trigger: '.tangly-p-outro',
-              start: 'top 80%',
-              once: true
-            }
-          })
-        }
-      }
-    },
-    [posts.length]
-  )
-
   return (
     <main ref={posterRef} className='tangly-poster'>
       <PosterStyle />
-      <CursorGlow />
       <div className='tangly-scroll-progress-wrap' aria-hidden='true'>
-        <div className='tangly-scroll-progress-bar' />
+        <div ref={progressBarRef} className='tangly-scroll-progress-bar' />
       </div>
 
       {/* 第 1 屏：全屏暗色电影感海报首屏 */}
@@ -525,13 +442,7 @@ const LayoutIndex = props => {
                       className='tangly-exp-media'
                       style={{ background: bg }}
                     >
-                      {cover && !String(cover).includes('bg_image') && (
-                        <LazyImage
-                          src={cover}
-                          alt={post?.title || expId}
-                          className='h-full w-full object-cover'
-                        />
-                      )}
+                      <ExpCoverImage src={cover} alt={post?.title || expId} />
                     </div>
                     <div className='tangly-exp-scrim' aria-hidden='true' />
 
@@ -600,14 +511,13 @@ const LayoutIndex = props => {
                 </div>
               ))
             ) : blogPosts.length > 0 ? (
-              blogPosts.map((post, idx) => (
+              blogPosts.map(post => (
                 <SmartLink
                   key={post.id}
                   href={post.link}
                   target='_blank'
                   rel='noreferrer'
-                  style={{ animationDelay: `${idx * 70}ms` }}
-                  className='tangly-w-row tangly-w-row-in group'
+                  className='tangly-w-row group'
                 >
                   <div className='flex items-baseline justify-between gap-6'>
                     <div className='min-w-0 flex-1'>
