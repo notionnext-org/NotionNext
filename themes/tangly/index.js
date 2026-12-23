@@ -6,13 +6,16 @@ import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
+import AiCenterStage from './components/AiCenterStage'
 import ArticleToc from './components/ArticleToc'
-import CursorGlow from './components/CursorGlow'
+import CountUp from './components/CountUp'
 import MagneticButton from './components/MagneticButton'
 import PosterCanvas from './components/PosterCanvas'
+import SmoothScroll from './components/SmoothScroll'
 import SplitReveal from './components/SplitReveal'
-import { useGsap } from './components/useGsap'
+import SpotlightTiltCard from './components/SpotlightTiltCard'
 import CONFIG from './config'
+import { PALETTE_LIST, resolvePaletteId } from './palettes'
 import PosterStyle from './poster-style'
 import Style from './style'
 
@@ -34,6 +37,59 @@ const getPostHref = post => post?.href || (post?.slug ? `/${post.slug}` : '#')
 const parseQuestion = raw => {
   const [question = '', note = ''] = raw.split('|').map(part => part.trim())
   return { question, note }
+}
+
+const parseNowItem = raw => {
+  const [title = '', stage = '进行中', detail = ''] = raw
+    .split('|')
+    .map(part => part.trim())
+  return { title, stage, detail }
+}
+
+const CopyEmailButton = ({ email }) => {
+  const [copied, setCopied] = useState(false)
+  const timerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current)
+    }
+  }, [])
+
+  if (!email) return null
+
+  const onCopy = async () => {
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(email)
+      } else {
+        const input = document.createElement('input')
+        input.value = email
+        document.body.appendChild(input)
+        input.select()
+        document.execCommand('copy')
+        document.body.removeChild(input)
+      }
+      setCopied(true)
+      if (timerRef.current) window.clearTimeout(timerRef.current)
+      timerRef.current = window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      window.location.href = `mailto:${email}`
+    }
+  }
+
+  return (
+    <button
+      type='button'
+      onClick={() => {
+        void onCopy()
+      }}
+      aria-live='polite'
+      className={`tangly-connect-pill ${copied ? 'is-copied' : ''}`}
+    >
+      <span>{copied ? '已复制邮箱 ✓' : `复制邮箱 · ${email}`}</span>
+    </button>
+  )
 }
 
 const parseRssDate = raw => {
@@ -96,35 +152,40 @@ const parseRssItems = (xmlText, blogBaseUrl) => {
 }
 
 const FALLBACK_GRADIENTS = [
-  'radial-gradient(circle at 20% 25%, rgba(255,90,31,0.38), transparent 60%), linear-gradient(135deg, #161217 0%, #0b0b10 100%)',
-  'radial-gradient(circle at 80% 30%, rgba(15,181,166,0.34), transparent 60%), linear-gradient(135deg, #0d1619 0%, #090a0f 100%)',
-  'radial-gradient(circle at 30% 75%, rgba(255,179,71,0.30), transparent 60%), linear-gradient(135deg, #19140e 0%, #0a0a0e 100%)',
-  'radial-gradient(circle at 75% 70%, rgba(29,58,138,0.45), transparent 60%), linear-gradient(135deg, #0e1324 0%, #08080c 100%)',
-  'radial-gradient(circle at 50% 25%, rgba(255,90,31,0.28), transparent 62%), linear-gradient(135deg, #151218 0%, #09090d 100%)',
-  'radial-gradient(circle at 25% 60%, rgba(15,181,166,0.28), transparent 60%), linear-gradient(135deg, #10161a 0%, #08090c 100%)'
+  'linear-gradient(135deg, var(--p-accent-soft) 0%, var(--p-band-bg) 100%)',
+  'linear-gradient(135deg, var(--p-band-bg) 0%, var(--p-accent-soft) 100%)',
+  'linear-gradient(160deg, var(--p-surface-elevated) 0%, var(--p-band-bg) 100%)',
+  'linear-gradient(125deg, var(--p-band-bg) 0%, var(--p-surface-elevated) 100%)'
 ]
 
 /* ------------------------------------------------------------------ *
  * 顶栏与基础件
  * ------------------------------------------------------------------ */
 
-const SiteHeader = () => {
+const SiteHeader = ({ palette, onSelectPalette }) => {
   const router = useRouter()
   const isHome = router.pathname === '/'
   const prefix = isHome ? '' : '/'
   const [scrolled, setScrolled] = useState(false)
+  const scrolledRef = useRef(false)
+  const showSwitcher = Boolean(c('TANGLY_SHOW_PALETTE_SWITCHER'))
 
   useEffect(() => {
     if (!isHome || typeof window === 'undefined') {
+      scrolledRef.current = false
       setScrolled(false)
       return
     }
-    const onScroll = () => {
-      setScrolled(window.scrollY > 40)
+    const update = () => {
+      const next = window.scrollY > 40
+      if (next !== scrolledRef.current) {
+        scrolledRef.current = next
+        setScrolled(next)
+      }
     }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
   }, [isHome])
 
   return (
@@ -145,6 +206,7 @@ const SiteHeader = () => {
             className='hidden items-center gap-5 text-sm md:flex'
           >
             {[
+              [`${prefix}#paradigm`, '理念'],
               [`${prefix}#questions`, '问题'],
               [`${prefix}#lab`, '实验'],
               [`${prefix}#writing`, '思考'],
@@ -182,6 +244,28 @@ const SiteHeader = () => {
               归档
             </SmartLink>
           </nav>
+          {showSwitcher && (
+            <div
+              className='tangly-palette-dots'
+              role='group'
+              aria-label='切换配色预设'
+            >
+              {PALETTE_LIST.map(p => (
+                <button
+                  key={p.id}
+                  type='button'
+                  title={p.label}
+                  aria-label={`配色：${p.label}`}
+                  aria-pressed={palette === p.id}
+                  onClick={() => onSelectPalette?.(p.id)}
+                  style={{
+                    background: `linear-gradient(135deg, ${p.swatch} 52%, ${p.swatchAccent} 52%)`
+                  }}
+                  className={`tangly-palette-dot ${palette === p.id ? 'is-active' : ''}`}
+                />
+              ))}
+            </div>
+          )}
           {c('TANGLY_STATUS_TEXT') && (
             <span className='tangly-status-pill hidden sm:inline-flex'>
               <span className='tangly-status-dot' aria-hidden='true' />
@@ -200,13 +284,45 @@ const EmptyState = ({ title = '暂无内容' }) => (
   </div>
 )
 
+const ExpCoverImage = ({ src, alt }) => {
+  const [failed, setFailed] = useState(false)
+  if (!src || failed || String(src).includes('bg_image')) return null
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading='lazy'
+      decoding='async'
+      onError={() => setFailed(true)}
+      className='h-full w-full object-cover'
+    />
+  )
+}
+
 /* ------------------------------------------------------------------ *
- * 海报首页（5 屏电影感滚动叙事）
+ * 电影级 60fps 首页（8 项合成器动画：惯性滚轮 / 遮罩升起 / 双光场 / 跑马灯 /
+ * 滚动文字点亮 / 3D 卡片立起与聚光微倾 / 长廊推镜与进度 / 数字计数与幕启）
  * ------------------------------------------------------------------ */
+
+const clamp01 = val => Math.max(0, Math.min(1, val))
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3)
 
 const LayoutIndex = props => {
   const posterRef = useRef(null)
+  const heroRef = useRef(null)
+  const heroBgRef = useRef(null)
+  const heroLeftRef = useRef(null)
+  const heroRightRef = useRef(null)
+  const marqueeScrollRef = useRef(null)
+  const progressBarRef = useRef(null)
   const trackRef = useRef(null)
+  const labProgressRef = useRef(null)
+  const outroRef = useRef(null)
+  const outroGlowRef = useRef(null)
+
+  const motionLevel = String(c('TANGLY_MOTION_LEVEL') || 'full').toLowerCase()
+  const isMotionOff = motionLevel === 'off'
+  const isMotionFull = motionLevel === 'full'
 
   const scrollLab = delta => {
     if (!trackRef.current) return
@@ -221,6 +337,214 @@ const LayoutIndex = props => {
   const questions = splitItems('TANGLY_POSTER_QUESTIONS')
     .map(parseQuestion)
     .slice(0, 3)
+  const marqueeItems = splitItems('TANGLY_MARQUEE_ITEMS')
+  const nowItems = splitItems('TANGLY_NOW_ITEMS')
+    .map(parseNowItem)
+    .slice(0, 4)
+  const toolkitItems = splitItems('TANGLY_TOOLKIT_ITEMS')
+  const flagshipTags = splitItems('TANGLY_FLAGSHIP_TAGS')
+  const livePosts = posts.slice(0, 3)
+  const docsUrl = c('TANGLY_DOCS_URL')
+  const rssLink = c('TANGLY_RSS_URL')
+  const githubUrl = c('TANGLY_GITHUB_URL')
+  const contactEmail = siteConfig('CONTACT_EMAIL') || c('TANGLY_EMAIL')
+
+  // 统一超轻 rAF 滚动管线：直接写入 DOM transform/opacity，绝对零 setState
+  useEffect(() => {
+    if (typeof window === 'undefined' || isMotionOff) return
+    const reduced =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || false
+
+    const bentoCards = Array.from(
+      posterRef.current?.querySelectorAll('.tangly-bento-card') || []
+    )
+    const qCards = Array.from(
+      posterRef.current?.querySelectorAll('.tangly-q-card') || []
+    )
+    const expCards = Array.from(
+      posterRef.current?.querySelectorAll('.tangly-exp-card') || []
+    )
+    const scrubEls = Array.from(
+      posterRef.current?.querySelectorAll('.tangly-scrub-text') || []
+    )
+    const writingRows = Array.from(
+      posterRef.current?.querySelectorAll('.tangly-w-row') || []
+    )
+
+    if (reduced) {
+      scrubEls.forEach(el => {
+        el.style.opacity = '1'
+      })
+      if (outroGlowRef.current) {
+        outroGlowRef.current.style.opacity = '1'
+        outroGlowRef.current.style.transform = 'translate3d(-50%, 0, 0) scale(1)'
+      }
+      return
+    }
+
+    let rafId = 0
+
+    const updateFrame = () => {
+      rafId = 0
+      const vh = window.innerHeight || 900
+      const scrollY = window.scrollY
+      const docHeight = document.documentElement.scrollHeight - vh
+
+      // 1. 顶部全局进度条
+      if (progressBarRef.current) {
+        const totalProg = docHeight <= 0 ? 0 : clamp01(scrollY / docHeight)
+        progressBarRef.current.style.transform = `scaleX(${totalProg.toFixed(4)})`
+      }
+
+      // 2. Hero 大尺度分层景深（光场深推 + 左标题左飞上移 + 右活体卡右飞微旋，一滚整屏都在撕开推进）
+      if (heroRef.current) {
+        const heroH = heroRef.current.offsetHeight || vh
+        const p = clamp01(scrollY / heroH)
+        if (heroBgRef.current) {
+          const by = (p * 30).toFixed(2)
+          const bs = (1 + p * 0.24).toFixed(4)
+          heroBgRef.current.style.transform = `translate3d(0, ${by}%, 0) scale(${bs})`
+        }
+        if (heroLeftRef.current) {
+          const lx = (-p * 68).toFixed(1)
+          const ly = (-p * 124).toFixed(1)
+          const ls = (1 - p * 0.08).toFixed(4)
+          const lo = Math.max(0.15, 1 - p * 1.1).toFixed(3)
+          heroLeftRef.current.style.transform = `translate3d(${lx}px, ${ly}px, 0) scale(${ls})`
+          heroLeftRef.current.style.opacity = lo
+        }
+        if (heroRightRef.current) {
+          const rx = (p * 74).toFixed(1)
+          const ry = (-p * 42).toFixed(1)
+          const rr = (p * 2.6).toFixed(2)
+          const rs = (1 - p * 0.05).toFixed(4)
+          const ro = Math.max(0.18, 1 - p * 1.05).toFixed(3)
+          heroRightRef.current.style.transform = `translate3d(${rx}px, ${ry}px, 0) rotate(${rr}deg) scale(${rs})`
+          heroRightRef.current.style.opacity = ro
+        }
+      }
+
+      // 2.5. 跑马灯叠加滚动速度位移
+      if (marqueeScrollRef.current) {
+        const mqShift = -(scrollY * 0.32) % 360
+        marqueeScrollRef.current.style.transform = `translate3d(${mqShift.toFixed(1)}px, 0, 0)`
+      }
+
+      // 3. 滚动文字点亮扫过（Apple 式聚光）
+      scrubEls.forEach((el, idx) => {
+        const rect = el.getBoundingClientRect()
+        const start = vh * 0.92
+        const end = vh * 0.42
+        const raw = clamp01((start - rect.top) / Math.max(1, start - end))
+        const shifted = clamp01((raw - idx * 0.06) / 0.85)
+        el.style.opacity = (0.24 + easedValue(shifted) * 0.76).toFixed(3)
+      })
+
+      // 3.5. Bento 名片墙卡片 3D 透视立起
+      bentoCards.forEach((card, idx) => {
+        const rect = card.getBoundingClientRect()
+        const delayFactor = (idx % 3) * 0.05
+        const p = easeOutCubic(
+          clamp01((vh * 0.98 - rect.top) / (vh * 0.56) - delayFactor)
+        )
+        const y = ((1 - p) * 46).toFixed(2)
+        const s = (0.94 + p * 0.06).toFixed(4)
+        const rx = ((1 - p) * 7).toFixed(2)
+        if (card.dataset.hovered !== 'true') {
+          card.style.transform =
+            p >= 0.999
+              ? ''
+              : `perspective(960px) translate3d(0, ${y}px, 0) rotateX(${rx}deg) scale(${s})`
+        }
+        card.style.opacity = (0.3 + p * 0.7).toFixed(3)
+      })
+
+      // 4. 问题卡片 3D 透视立起落位
+      qCards.forEach(card => {
+        const rect = card.getBoundingClientRect()
+        const p = easeOutCubic(clamp01((vh * 0.98 - rect.top) / (vh * 0.56)))
+        const y = ((1 - p) * 54).toFixed(2)
+        const s = (0.93 + p * 0.07).toFixed(4)
+        const rx = ((1 - p) * 9).toFixed(2)
+        if (card.dataset.hovered !== 'true') {
+          card.style.transform =
+            p >= 0.999
+              ? ''
+              : `perspective(960px) translate3d(0, ${y}px, 0) rotateX(${rx}deg) scale(${s})`
+        }
+        card.style.opacity = (0.28 + p * 0.72).toFixed(3)
+      })
+
+      // 5. 实验长廊卡片交错纵深浮入
+      expCards.forEach((card, idx) => {
+        const rect = card.getBoundingClientRect()
+        const delayFactor = (idx % 3) * 0.08
+        const raw = clamp01((vh * 0.98 - rect.top) / (vh * 0.58) - delayFactor)
+        const p = easeOutCubic(raw)
+        const offset = idx % 2 === 0 ? 52 : 76
+        const y = ((1 - p) * offset).toFixed(2)
+        const s = (0.92 + p * 0.08).toFixed(4)
+        card.style.transform =
+          p >= 0.999 ? '' : `translate3d(0, ${y}px, 0) scale(${s})`
+        card.style.opacity = (0.22 + p * 0.78).toFixed(3)
+      })
+
+      // 6. 文章行随滚轮轻盈浮入
+      writingRows.forEach(row => {
+        const rect = row.getBoundingClientRect()
+        const p = easeOutCubic(clamp01((vh * 0.98 - rect.top) / (vh * 0.42)))
+        const y = ((1 - p) * 28).toFixed(2)
+        row.style.transform = p >= 0.999 ? '' : `translate3d(0, ${y}px, 0)`
+        row.style.opacity = (0.25 + p * 0.75).toFixed(3)
+      })
+
+      // 7. 收尾舞台聚光幕启绽放
+      if (outroRef.current && outroGlowRef.current) {
+        const rect = outroRef.current.getBoundingClientRect()
+        const p = easeOutCubic(clamp01((vh * 0.98 - rect.top) / (vh * 0.65)))
+        const s = (0.68 + p * 0.42).toFixed(4)
+        const ty = ((1 - p) * 22).toFixed(2)
+        outroGlowRef.current.style.transform = `translate3d(-50%, ${ty}%, 0) scale(${s})`
+        outroGlowRef.current.style.opacity = (0.28 + p * 0.72).toFixed(3)
+      }
+    }
+
+    const easedValue = v => easeOutCubic(v)
+
+    const schedule = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateFrame)
+    }
+
+    updateFrame()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule, { passive: true })
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  }, [isMotionOff, posts.length, blogPosts?.length])
+
+  // 横向实验长廊底部进度细线
+  useEffect(() => {
+    const track = trackRef.current
+    const bar = labProgressRef.current
+    if (!track || !bar || typeof window === 'undefined') return
+
+    const syncTrack = () => {
+      const max = track.scrollWidth - track.clientWidth
+      const ratio = max <= 0 ? 1 : Math.max(0.18, Math.min(1, track.scrollLeft / max))
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`
+    }
+
+    syncTrack()
+    track.addEventListener('scroll', syncTrack, { passive: true })
+    window.addEventListener('resize', syncTrack, { passive: true })
+    return () => {
+      track.removeEventListener('scroll', syncTrack)
+      window.removeEventListener('resize', syncTrack)
+    }
+  }, [labPosts.length])
 
   useEffect(() => {
     if (typeof window === 'undefined' || !rssUrl) {
@@ -262,208 +586,386 @@ const LayoutIndex = props => {
       : `mailto:${rawEmail}`
     : '/about'
 
-  useGsap(
-    posterRef,
-    ({ gsap, ScrollTrigger, reduced, isMobile }) => {
-      if (reduced) return
-
-      // 1. 首屏入场时间线
-      const heroTl = gsap.timeline({ defaults: { ease: 'power4.out' } })
-      heroTl
-        .from('.tangly-p-hero .tangly-char', {
-          yPercent: 110,
-          opacity: 0,
-          stagger: 0.025,
-          duration: 0.9
-        })
-        .from(
-          '.tangly-p-hero-fade',
-          {
-            y: 18,
-            opacity: 0,
-            stagger: 0.08,
-            duration: 0.7
-          },
-          '-=0.45'
-        )
-
-      // 桌面端：强幅度自然滚动驱动（取消整屏 Pin，绝不卡住滚轮）
-      if (!isMobile && ScrollTrigger) {
-        // 全局顶部实时滚动进度条
-        gsap.to('.tangly-scroll-progress-bar', {
-          scaleX: 1,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: posterRef.current,
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 0.12
-          }
-        })
-
-        // 第 1 屏 Hero：随滚动明显缩放退场 + 背景纵深放大
-        gsap.to('.tangly-p-hero-inner', {
-          yPercent: -18,
-          scale: 0.92,
-          opacity: 0.15,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.tangly-p-hero',
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true
-          }
-        })
-        gsap.to('.tangly-poster-bg', {
-          scale: 1.15,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.tangly-p-hero',
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true
-          }
-        })
-
-        // 第 2 屏：问题卡片随滚动放大、上移并点亮左边框
-        gsap.utils.toArray('.tangly-q-card').forEach(card => {
-          gsap.fromTo(
-            card,
-            { y: 52, scale: 0.93, opacity: 0.35 },
-            {
-              y: 0,
-              scale: 1,
-              opacity: 1,
-              ease: 'power2.out',
-              scrollTrigger: {
-                trigger: card,
-                start: 'top 88%',
-                end: 'top 42%',
-                scrub: 0.4
-              }
-            }
-          )
-        })
-
-        // 第 3 屏：实验长廊卡片大幅错位视差与入场（不劫持垂直滚轮）
-        gsap.utils.toArray('.tangly-exp-card').forEach((card, idx) => {
-          gsap.fromTo(
-            card,
-            { y: idx % 2 === 0 ? 70 : 110, scale: 0.92, opacity: 0.25 },
-            {
-              y: idx % 2 === 0 ? -12 : 12,
-              scale: 1,
-              opacity: 1,
-              ease: 'power2.out',
-              scrollTrigger: {
-                trigger: '#lab',
-                start: 'top 85%',
-                end: 'center 45%',
-                scrub: 0.5
-              }
-            }
-          )
-        })
-      }
-
-      // 第 5 屏：收尾大字揭示（仅桌面端）
-      if (!isMobile && ScrollTrigger) {
-        const outroChars = gsap.utils.toArray('.tangly-p-outro .tangly-char')
-        if (outroChars.length > 0) {
-          gsap.from(outroChars, {
-            yPercent: 110,
-            opacity: 0,
-            stagger: 0.025,
-            duration: 0.85,
-            ease: 'power4.out',
-            scrollTrigger: {
-              trigger: '.tangly-p-outro',
-              start: 'top 80%',
-              once: true
-            }
-          })
-        }
-      }
-    },
-    [posts.length]
-  )
-
   return (
-    <main ref={posterRef} className='tangly-poster'>
+    <main
+      ref={posterRef}
+      data-motion={motionLevel}
+      className='tangly-poster'
+    >
       <PosterStyle />
-      <CursorGlow />
+      <SmoothScroll enabled={isMotionFull} />
       <div className='tangly-scroll-progress-wrap' aria-hidden='true'>
-        <div className='tangly-scroll-progress-bar' />
+        <div ref={progressBarRef} className='tangly-scroll-progress-bar' />
       </div>
 
-      {/* 第 1 屏：全屏暗色电影感海报首屏 */}
-      <section className='tangly-p-hero'>
-        <PosterCanvas />
-        <div className='tangly-p-hero-inner tangly-p-container flex w-full flex-col justify-between gap-10'>
-          <div className='max-w-5xl'>
-            <div className='tangly-p-kicker tangly-p-hero-fade'>
+      {/* 第 1 屏：左主标题 + 右活体实验室名片卡 */}
+      <section ref={heroRef} className='tangly-p-hero'>
+        <div ref={heroBgRef} className='tangly-poster-bg' aria-hidden='true'>
+          <PosterCanvas />
+        </div>
+        <div className='tangly-p-hero-inner tangly-p-container grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12'>
+          <div ref={heroLeftRef} className='lg:col-span-7'>
+            <div className='tangly-p-kicker tangly-p-hero-kicker-anim'>
               <span className='tangly-p-kicker-dot' aria-hidden='true' />
               <span>{c('TANGLY_POSTER_KICKER')}</span>
             </div>
 
-            <h1 className='tangly-p-hero-title mt-6'>
+            <h1 className='tangly-p-hero-title mt-5'>
               <SplitReveal text={c('TANGLY_POSTER_TITLE')} />
             </h1>
 
-            <div className='mt-8 flex flex-col justify-between gap-8 lg:flex-row lg:items-end'>
-              <div>
-                <p className='tangly-p-hero-intro tangly-p-hero-fade'>
-                  {c('TANGLY_POSTER_INTRO')}
-                </p>
+            <p className='tangly-p-hero-intro mt-5'>
+              {c('TANGLY_POSTER_INTRO')}
+            </p>
 
-                <div className='tangly-p-hero-fade mt-7 flex flex-wrap items-center gap-3.5'>
-                  <MagneticButton href={c('TANGLY_POSTER_PRIMARY_URL')} primary>
-                    {c('TANGLY_POSTER_PRIMARY_TEXT')}
-                  </MagneticButton>
-                  <MagneticButton href={c('TANGLY_POSTER_SECONDARY_URL')}>
-                    {c('TANGLY_POSTER_SECONDARY_TEXT')}
-                  </MagneticButton>
-                </div>
-              </div>
-
-              <div className='tangly-p-hero-fade hidden shrink-0 lg:block'>
-                <div className='tangly-scroll-cue' aria-hidden='true'>
-                  <span>SCROLL</span>
-                  <span className='tangly-scroll-line' />
-                </div>
-              </div>
+            <div className='tangly-p-hero-actions mt-7 flex flex-wrap items-center gap-3.5'>
+              <MagneticButton href={c('TANGLY_POSTER_PRIMARY_URL')} primary>
+                {c('TANGLY_POSTER_PRIMARY_TEXT')}
+              </MagneticButton>
+              <MagneticButton href={c('TANGLY_POSTER_SECONDARY_URL')}>
+                {c('TANGLY_POSTER_SECONDARY_TEXT')}
+              </MagneticButton>
             </div>
+
+            {c('TANGLY_HERO_PROOF_LINE') && (
+              <p className='tangly-hero-proof tangly-mono mt-7 max-w-lg pt-4 text-xs tracking-wide'>
+                {c('TANGLY_HERO_PROOF_LINE')}
+              </p>
+            )}
+          </div>
+
+          <div ref={heroRightRef} className='lg:col-span-5'>
+            <SpotlightTiltCard maxTilt={3} className='tangly-live-card'>
+              <div className='tangly-live-card-head'>
+                <div className='flex min-w-0 items-center gap-3'>
+                  <span className='tangly-live-avatar shrink-0' aria-hidden='true'>
+                    T
+                  </span>
+                  <div className='min-w-0'>
+                    <div className='tangly-live-name truncate text-sm font-bold'>
+                      {siteName()}
+                    </div>
+                    <div className='tangly-p-muted truncate text-xs'>
+                      {c('TANGLY_IDENTITY_ROLE')}
+                    </div>
+                  </div>
+                </div>
+                <span className='tangly-live-status'>
+                  <span className='tangly-p-kicker-dot' aria-hidden='true' />
+                  <span>{c('TANGLY_STATUS_TEXT')}</span>
+                </span>
+              </div>
+
+              <div className='mt-3'>
+                <div className='tangly-mono tangly-p-muted mb-1 flex items-center justify-between text-[11px] tracking-wider uppercase'>
+                  <span>最新实验动态</span>
+                  <span>更新于 {c('TANGLY_NOW_UPDATED')}</span>
+                </div>
+                {livePosts.length > 0 ? (
+                  livePosts.map((post, idx) => (
+                    <SmartLink
+                      key={post.id || post.slug || idx}
+                      href={getPostHref(post)}
+                      className='tangly-live-item'
+                    >
+                      <span className='tangly-live-item-title truncate'>
+                        {post.title}
+                      </span>
+                      <span className='tangly-mono tangly-p-muted shrink-0 text-[11px]'>
+                        {post.publishDay || post.lastEditedDay || '近期'} ↗
+                      </span>
+                    </SmartLink>
+                  ))
+                ) : (
+                  <div className='tangly-p-muted py-4 text-xs'>
+                    实验室持续公开构建中，下滑查看代表作与文章。
+                  </div>
+                )}
+              </div>
+
+              <div className='tangly-live-foot mt-4 flex items-center justify-between pt-3.5 text-xs'>
+                <SmartLink
+                  href={c('TANGLY_FLAGSHIP_SITE_URL') || c('TANGLY_FLAGSHIP_URL')}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='tangly-mono tangly-p-accent-text transition hover:opacity-80'
+                >
+                  代表作：{c('TANGLY_FLAGSHIP_TITLE')} ↗
+                </SmartLink>
+                <a
+                  href='#bento'
+                  className='tangly-mono tangly-p-muted transition hover:opacity-80'
+                >
+                  个人档案 ↓
+                </a>
+              </div>
+            </SpotlightTiltCard>
           </div>
         </div>
       </section>
 
-      {/* 第 2 屏：我在想的问题（左粘性标题 + 右侧放大高亮卡片） */}
-      <section id='questions' className='tangly-p-questions'>
-        <div className='tangly-p-container grid w-full grid-cols-1 gap-10 lg:grid-cols-12'>
-          <div className='lg:col-span-4 lg:sticky lg:top-28 lg:self-start'>
-            <div className='tangly-p-kicker'>
-              <span className='tangly-p-kicker-dot' aria-hidden='true' />
-              <span>{c('TANGLY_POSTER_QUESTIONS_LABEL')}</span>
+      {/* 无限丝滑关键词跑马灯（叠加滚动驱动加速位移） */}
+      {marqueeItems.length > 0 && (
+        <div className='tangly-kinetic-band' aria-hidden='true'>
+          <div ref={marqueeScrollRef} className='tangly-kinetic-scroll-layer'>
+            <div className='tangly-kinetic-track'>
+              {[0, 1].map(dup => (
+                <div
+                  key={`mq-${dup}`}
+                  className={`flex items-center gap-10 ${dup === 1 ? 'tangly-kinetic-dup' : ''}`}
+                >
+                  {marqueeItems.map(item => (
+                    <span key={`${dup}-${item}`} className='tangly-kinetic-item'>
+                      <span>{item}</span>
+                      <span className='tangly-kinetic-sep' />
+                    </span>
+                  ))}
+                </div>
+              ))}
             </div>
-            <h2 className='tangly-serif mt-4 text-3xl font-bold tracking-tight sm:text-4xl'>
-              先搞清楚真问题，再动手做产品。
-            </h2>
-            <p className='tangly-p-muted mt-3 text-sm leading-6'>
+          </div>
+        </div>
+      )}
+
+      {/* 整屏滚动分镜：AI 时代独有的「AI 为中心」理念 */}
+      <AiCenterStage
+        kicker={c('TANGLY_PARADIGM_KICKER')}
+        nodesConfig={c('TANGLY_PARADIGM_NODES')}
+        motionOff={isMotionOff}
+      />
+
+      {/* 第 3 屏：非对称 Bento 个人品牌名片墙（代表作 + 此刻在做 + 工具栈 + 真实快照 + 矩阵入口） */}
+      <section id='bento' className='tangly-p-bento'>
+        <div className='tangly-p-container'>
+          <div className='mb-8 flex flex-wrap items-end justify-between gap-4'>
+            <div>
+              <div className='tangly-p-kicker'>
+                <span className='tangly-p-kicker-dot' aria-hidden='true' />
+                <span>02 / PROFILE & NOW · 正在做的事与代表作</span>
+              </div>
+              <h2 className='tangly-serif mt-3 text-3xl font-bold tracking-tight sm:text-4xl'>
+                用真实产物说话的公开名片。
+              </h2>
+            </div>
+            <span className='tangly-mono tangly-p-muted text-xs'>
+              更新于 {c('TANGLY_NOW_UPDATED')}
+            </span>
+          </div>
+
+          <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4'>
+            {/* A. 代表作主卡 (2x1) */}
+            <SpotlightTiltCard
+              maxTilt={3}
+              className='tangly-bento-card justify-between md:col-span-2'
+            >
+              <div>
+                <div className='flex items-center justify-between gap-3'>
+                  <span className='tangly-bento-label'>代表开源项目</span>
+                  <span className='tangly-now-stage'>长期维护</span>
+                </div>
+                <h3 className='tangly-bento-title tangly-serif mt-3 text-2xl font-bold sm:text-3xl'>
+                  {c('TANGLY_FLAGSHIP_TITLE')}
+                </h3>
+                <p className='tangly-p-muted mt-2.5 max-w-xl text-sm leading-6'>
+                  {c('TANGLY_FLAGSHIP_DESC')}
+                </p>
+                <div className='mt-4 flex flex-wrap gap-2'>
+                  {flagshipTags.map(tag => (
+                    <span key={tag} className='tangly-bento-tag'>
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className='mt-6 flex flex-wrap gap-3'>
+                <SmartLink
+                  href={c('TANGLY_FLAGSHIP_SITE_URL')}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='tangly-connect-pill'
+                >
+                  访问官网 ↗
+                </SmartLink>
+                <SmartLink
+                  href={c('TANGLY_FLAGSHIP_URL')}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='tangly-connect-pill'
+                >
+                  GitHub 源码 ↗
+                </SmartLink>
+              </div>
+            </SpotlightTiltCard>
+
+            {/* B. 此刻在做 /now 竖卡 (1x2) */}
+            <SpotlightTiltCard
+              maxTilt={3}
+              className='tangly-bento-card md:row-span-2 lg:col-span-1'
+            >
+              <div className='flex items-center justify-between gap-2'>
+                <span className='tangly-bento-label'>NOW · 此刻聚焦</span>
+              </div>
+              <div className='mt-3 flex flex-1 flex-col justify-between'>
+                <div>
+                  {nowItems.map(item => (
+                    <div key={item.title} className='tangly-now-row'>
+                      <div className='flex items-center justify-between gap-2'>
+                        <span className='tangly-bento-title text-sm font-semibold'>
+                          {item.title}
+                        </span>
+                        <span className='tangly-now-stage'>{item.stage}</span>
+                      </div>
+                      {item.detail && (
+                        <p className='tangly-p-muted mt-1.5 text-xs leading-5'>
+                          {item.detail}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <p className='tangly-bento-divider tangly-mono tangly-p-muted mt-4 pt-3 text-[11px]'>
+                  持续公开更新 · {c('TANGLY_NOW_UPDATED')}
+                </p>
+              </div>
+            </SpotlightTiltCard>
+
+            {/* C. 真实站点快照 (1x1) */}
+            <SpotlightTiltCard maxTilt={3.5} className='tangly-bento-card justify-between'>
+              <span className='tangly-bento-label'>真实内容快照</span>
+              <div className='mt-5 grid grid-cols-2 gap-4'>
+                <div>
+                  <div className='tangly-bento-title tangly-serif text-3xl font-bold'>
+                    <CountUp value={posts.length} />
+                  </div>
+                  <div className='tangly-p-muted mt-1 text-xs'>公开实验</div>
+                </div>
+                <div>
+                  <div className='tangly-bento-title tangly-serif text-3xl font-bold'>
+                    <CountUp value={questions.length} />
+                  </div>
+                  <div className='tangly-p-muted mt-1 text-xs'>长期问题</div>
+                </div>
+                <div className='tangly-bento-divider col-span-2 pt-3'>
+                  <div className='tangly-p-accent-text tangly-serif text-2xl font-bold'>
+                    <CountUp value={blogPosts?.length || 0} />
+                    <span className='tangly-mono tangly-p-muted ml-2 text-xs font-normal'>
+                      篇近期博客动态
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </SpotlightTiltCard>
+
+            {/* D. 内容与知识矩阵双入口 (2x1，严丝合缝填满第 2 行左 2 列) */}
+            <SpotlightTiltCard
+              maxTilt={2.5}
+              className='tangly-bento-card justify-between md:col-span-2'
+            >
+              <div>
+                <span className='tangly-bento-label'>内容与知识矩阵</span>
+                <p className='tangly-p-muted mt-2 text-sm leading-6'>
+                  实验过程留在实验室，长文观点沉淀到博客，使用文档集中在文档站。
+                </p>
+              </div>
+              <div className='mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                <SmartLink
+                  href={blogUrl}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='tangly-matrix-link'
+                >
+                  <div>
+                    <div className='tangly-bento-title text-sm font-bold'>
+                      独立博客 · 长文与复盘
+                    </div>
+                    <div className='tangly-mono tangly-p-muted mt-1 text-xs'>
+                      blog.tangly1024.com
+                    </div>
+                  </div>
+                  <span className='tangly-p-muted text-base'>↗</span>
+                </SmartLink>
+                <SmartLink
+                  href={docsUrl}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='tangly-matrix-link'
+                >
+                  <div>
+                    <div className='tangly-bento-title text-sm font-bold'>
+                      文档中心 · 教程与手册
+                    </div>
+                    <div className='tangly-mono tangly-p-muted mt-1 text-xs'>
+                      docs.tangly1024.com
+                    </div>
+                  </div>
+                  <span className='tangly-p-muted text-base'>↗</span>
+                </SmartLink>
+              </div>
+            </SpotlightTiltCard>
+
+            {/* E. 常用工具与工作流 (1x1，严丝合缝填满第 2 行第 4 列) */}
+            <SpotlightTiltCard maxTilt={3.5} className='tangly-bento-card justify-between'>
+              <span className='tangly-bento-label'>日常工具栈</span>
+              <div className='mt-4 flex flex-wrap gap-2'>
+                {toolkitItems.map(tool => (
+                  <span key={tool} className='tangly-bento-tag'>
+                    {tool}
+                  </span>
+                ))}
+              </div>
+              <p className='tangly-p-muted mt-4 text-xs leading-5'>
+                先复用成熟方案，再用 AI 串起交付流水线。
+              </p>
+            </SpotlightTiltCard>
+          </div>
+        </div>
+      </section>
+
+      {/* 第 3 屏：我在想的问题（紧凑 3 列 + 滚动文字点亮 + 3D 立起） */}
+      <section id='questions' className='tangly-p-questions'>
+        <div className='tangly-p-container'>
+          <div className='mb-10 flex flex-wrap items-end justify-between gap-4'>
+            <div className='max-w-2xl'>
+              <div className='tangly-p-kicker'>
+                <span className='tangly-p-kicker-dot' aria-hidden='true' />
+                <span>03 / QUESTIONS · 我在想的问题</span>
+              </div>
+              <h2 className='tangly-serif mt-3 text-balance text-3xl font-bold tracking-tight sm:text-4xl'>
+                <span className='tangly-scrub-text'>
+                  先搞清楚真问题，再动手做产品。
+                </span>
+              </h2>
+            </div>
+            <p className='tangly-scrub-text tangly-p-muted max-w-sm text-sm leading-6'>
               不追每周刷屏的新名词，只盯这三件能沉淀下来的事。
             </p>
           </div>
 
-          <div className='flex flex-col gap-5 lg:col-span-8'>
+          <div className='grid grid-cols-1 gap-5 md:grid-cols-3'>
             {questions.map((item, idx) => (
-              <div key={item.question} className='tangly-q-card'>
-                <div className='tangly-q-num'>0{idx + 1}</div>
-                <h3 className='tangly-q-title mt-3'>{item.question}</h3>
-                {item.note && (
-                  <p className='tangly-mono tangly-p-muted mt-3 text-xs sm:text-sm'>
-                    {item.note}
-                  </p>
-                )}
-              </div>
+              <SpotlightTiltCard
+                key={item.question}
+                className='tangly-q-card flex flex-col justify-between'
+              >
+                <div>
+                  <div className='tangly-q-num'>0{idx + 1}</div>
+                  <h3 className='tangly-q-title mt-3 !text-xl sm:!text-[1.45rem]'>
+                    {item.question}
+                  </h3>
+                  {item.note && (
+                    <p className='tangly-q-note tangly-p-muted mt-3 text-sm leading-6'>
+                      {item.note}
+                    </p>
+                  )}
+                </div>
+                <a
+                  href='#lab'
+                  className='tangly-q-note tangly-p-accent-text tangly-mono mt-6 inline-flex items-center gap-1.5 text-xs transition hover:opacity-80'
+                >
+                  <span>看相关实验</span>
+                  <span aria-hidden='true'>↓</span>
+                </a>
+              </SpotlightTiltCard>
             ))}
           </div>
         </div>
@@ -475,7 +977,7 @@ const LayoutIndex = props => {
           <div>
             <div className='tangly-p-kicker'>
               <span className='tangly-p-kicker-dot' aria-hidden='true' />
-              <span>02 / LAB EXPERIMENTS</span>
+              <span>04 / LAB EXPERIMENTS</span>
             </div>
             <h2 className='tangly-serif mt-3 text-3xl font-bold tracking-tight sm:text-5xl'>
               {c('TANGLY_POSTER_LAB_TITLE')}
@@ -506,13 +1008,14 @@ const LayoutIndex = props => {
           </div>
         </div>
 
-        <div className='px-5 md:px-10'>
+        <div className='tangly-lab-rail-wrap'>
           <div ref={trackRef} className='tangly-lab-track'>
             {labPosts.length > 0 ? (
               labPosts.map((post, idx) => {
                 const cover = post?.pageCoverThumbnail || post?.pageCover
                 const tag = post?.category || post?.tags?.[0] || '实验日志'
-                const expId = `EXP-${String(idx + 1).padStart(2, '0')}`
+                const num = String(idx + 1).padStart(2, '0')
+                const expId = `EXP-${num}`
                 const bg = FALLBACK_GRADIENTS[idx % FALLBACK_GRADIENTS.length]
 
                 return (
@@ -525,34 +1028,45 @@ const LayoutIndex = props => {
                       className='tangly-exp-media'
                       style={{ background: bg }}
                     >
-                      {cover && !String(cover).includes('bg_image') && (
-                        <LazyImage
-                          src={cover}
-                          alt={post?.title || expId}
-                          className='h-full w-full object-cover'
-                        />
-                      )}
-                    </div>
-                    <div className='tangly-exp-scrim' aria-hidden='true' />
-
-                    <div className='tangly-exp-badge'>
-                      <span className='text-[#ff5a1f]'>{expId}</span>
-                      <span aria-hidden='true'>·</span>
-                      <span>{tag}</span>
+                      <span
+                        className='tangly-exp-watermark tangly-serif'
+                        aria-hidden='true'
+                      >
+                        {num}
+                      </span>
+                      <ExpCoverImage src={cover} alt={post?.title || expId} />
+                      <div className='tangly-exp-badge'>{expId}</div>
                     </div>
 
                     <div className='tangly-exp-content'>
-                      <div className='tangly-mono tangly-p-muted text-xs'>
-                        {post?.publishDay || post?.lastEditedDay || '最近更新'}
+                      <div>
+                        <div className='flex items-center justify-between gap-2'>
+                          <span className='tangly-now-stage'>{tag}</span>
+                          <span className='tangly-exp-meta tangly-mono text-[11px]'>
+                            {post?.publishDay || post?.lastEditedDay || '最近更新'}
+                          </span>
+                        </div>
+                        <h3 className='tangly-exp-title tangly-serif mt-3 line-clamp-2 text-lg leading-snug font-bold sm:text-[1.22rem]'>
+                          {post?.title}
+                        </h3>
+                        {post?.summary && (
+                          <p className='tangly-exp-summary mt-2 line-clamp-2 text-sm leading-6'>
+                            {post.summary}
+                          </p>
+                        )}
                       </div>
-                      <h3 className='tangly-serif mt-2 line-clamp-2 text-xl leading-snug font-bold text-[#f2f0eb] sm:text-2xl'>
-                        {post?.title}
-                      </h3>
-                      {post?.summary && (
-                        <p className='tangly-p-muted mt-2.5 line-clamp-2 text-sm leading-6'>
-                          {post.summary}
-                        </p>
-                      )}
+
+                      <div className='tangly-exp-foot mt-4 flex items-center justify-between pt-3 text-xs'>
+                        <span className='tangly-mono tangly-p-muted'>
+                          查看实验记录
+                        </span>
+                        <span
+                          className='tangly-exp-arrow tangly-p-accent-text text-sm'
+                          aria-hidden='true'
+                        >
+                          →
+                        </span>
+                      </div>
                     </div>
                   </SmartLink>
                 )
@@ -563,7 +1077,17 @@ const LayoutIndex = props => {
               </div>
             )}
           </div>
+          {labPosts.length > 0 && (
+            <div className='tangly-lab-fade-right' aria-hidden='true' />
+          )}
         </div>
+        {labPosts.length > 0 && (
+          <div className='tangly-p-container'>
+            <div className='tangly-lab-progress' aria-hidden='true'>
+              <div ref={labProgressRef} className='tangly-lab-progress-bar' />
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 第 4 屏：最近的思考（实时读取博客 RSS） */}
@@ -583,7 +1107,7 @@ const LayoutIndex = props => {
               href={blogUrl}
               target='_blank'
               rel='noreferrer'
-              className='tangly-mono text-xs tracking-wider text-[#9a968d] transition hover:text-[#ff5a1f]'
+              className='tangly-mono tangly-p-muted text-xs tracking-wider transition hover:opacity-80'
             >
               去博客看全部 ↗
             </SmartLink>
@@ -600,17 +1124,16 @@ const LayoutIndex = props => {
                 </div>
               ))
             ) : blogPosts.length > 0 ? (
-              blogPosts.map((post, idx) => (
+              blogPosts.map(post => (
                 <SmartLink
                   key={post.id}
                   href={post.link}
                   target='_blank'
                   rel='noreferrer'
-                  style={{ animationDelay: `${idx * 70}ms` }}
-                  className='tangly-w-row tangly-w-row-in group'
+                  className='tangly-w-row group'
                 >
                   <div className='flex items-baseline justify-between gap-6'>
-                    <div className='min-w-0 flex-1'>
+                    <div className='tangly-w-body min-w-0 flex-1'>
                       <div className='flex flex-col gap-2 md:flex-row md:items-baseline md:gap-8'>
                         <span className='tangly-mono tangly-p-muted w-28 shrink-0 text-xs'>
                           {post.pubDate}
@@ -658,13 +1181,17 @@ const LayoutIndex = props => {
         </div>
       </section>
 
-      {/* 第 5 屏：收尾邀请 + NotionNext 过往一行 */}
-      <section id='contact' className='tangly-p-outro'>
-        <div className='tangly-p-outro-glow' aria-hidden='true' />
+      {/* 第 5 屏：收尾邀请 + 舞台光幕绽放 */}
+      <section ref={outroRef} id='contact' className='tangly-p-outro'>
+        <div
+          ref={outroGlowRef}
+          className='tangly-p-outro-glow'
+          aria-hidden='true'
+        />
         <div className='tangly-p-container relative z-10'>
           <div className='tangly-p-kicker'>
             <span className='tangly-p-kicker-dot' aria-hidden='true' />
-            <span>04 / OPEN LAB</span>
+            <span>06 / CONNECT & OPEN LAB</span>
           </div>
 
           <h2 className='tangly-p-outro-title mt-6 max-w-4xl'>
@@ -683,6 +1210,40 @@ const LayoutIndex = props => {
               去博客 ↗
             </MagneticButton>
             <MagneticButton href={contactHref}>联系我</MagneticButton>
+          </div>
+
+          <div className='tangly-bento-divider mt-8 flex flex-wrap items-center gap-2.5 pt-6'>
+            <CopyEmailButton email={contactEmail} />
+            {githubUrl && (
+              <SmartLink
+                href={githubUrl}
+                target='_blank'
+                rel='noreferrer'
+                className='tangly-connect-pill'
+              >
+                GitHub ↗
+              </SmartLink>
+            )}
+            {docsUrl && (
+              <SmartLink
+                href={docsUrl}
+                target='_blank'
+                rel='noreferrer'
+                className='tangly-connect-pill'
+              >
+                文档站 ↗
+              </SmartLink>
+            )}
+            {rssLink && (
+              <SmartLink
+                href={rssLink}
+                target='_blank'
+                rel='noreferrer'
+                className='tangly-connect-pill'
+              >
+                RSS 订阅 ↗
+              </SmartLink>
+            )}
           </div>
         </div>
       </section>
@@ -763,14 +1324,37 @@ const PostRow = ({ post }) => (
 
 const LayoutBase = ({ children }) => {
   const accentOverride = c('TANGLY_COLOR_ACCENT')
+  const defaultPalette = resolvePaletteId(c('TANGLY_PALETTE'))
+  const [palette, setPalette] = useState(defaultPalette)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const saved = window.localStorage.getItem('tangly-palette')
+      if (saved) setPalette(resolvePaletteId(saved))
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
+
+  const handleSelectPalette = nextId => {
+    const resolved = resolvePaletteId(nextId)
+    setPalette(resolved)
+    try {
+      window.localStorage.setItem('tangly-palette', resolved)
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   return (
     <div
       id='theme-tangly'
+      data-palette={palette}
       className={`${siteConfig('FONT_STYLE')} flex min-h-screen flex-col`}
     >
       <Style accentOverride={accentOverride} />
-      <SiteHeader />
+      <SiteHeader palette={palette} onSelectPalette={handleSelectPalette} />
       <div className='flex-1'>{children}</div>
       <TanglyFooter />
     </div>
