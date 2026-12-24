@@ -1,6 +1,7 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
-import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { cleanPostSummaries, fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { DynamicLayout } from '@/themes/theme'
 
 const Tag = props => {
@@ -24,9 +25,11 @@ export async function getStaticProps({ params: { tag, page }, locale }) {
     POSTS_PER_PAGE * page
   )
 
+  props.posts = cleanPostSummaries(props.posts)
   props.tag = tag
   props.page = page
   delete props.allPages
+  prunePagePropsForRoute(props, { route: 'tag' })
   return {
     props,
     revalidate: process.env.EXPORT

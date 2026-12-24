@@ -121,7 +121,7 @@ export function CopilotWorkspace() {
     setIsOpen,
     viewMode,
     setViewMode,
-    messages,
+    messages = [],
     sendMessage,
     stopStreaming,
     clearMessages,
