@@ -227,7 +227,7 @@ const SEO = props => {
       )}
 
       {/* 基础SEO元数据 */}
-      <link rel='canonical' href={canonicalUrl} />
+      {router.route !== '/404' && <link rel='canonical' href={canonicalUrl} />}
       {/* RSS 自动发现：浏览器地址栏与阅读器依赖此声明 */}
       {ENABLE_RSS && rssUrl && (
         <link
@@ -255,7 +255,7 @@ const SEO = props => {
       <meta property='og:image:width' content='1200' />
       <meta property='og:image:height' content='630' />
       <meta property='og:image:alt' content={title} />
-      <meta property='og:site_name' content={siteConfig('TITLE')} />
+      <meta property='og:site_name' content={TITLE} />
       <meta property='og:type' content={type} />
 
       {/* Twitter Card 元数据 */}

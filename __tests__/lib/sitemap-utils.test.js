@@ -100,8 +100,13 @@ describe('sitemap-utils', () => {
       )
     })
 
-    it('returns the normalized site URL when slug is empty', () => {
+    it('returns the normalized site URL when slug is empty or root slash', () => {
       expect(createSiteUrl(`${baseUrl}/`, '')).toBe('https://example.com')
+      expect(createSiteUrl(baseUrl, '/')).toBe('https://example.com')
+      expect(createSiteUrl(baseUrl, '///')).toBe('https://example.com')
+      expect(
+        buildSitemapLoc({ baseUrl, locale: 'zh', slug: '/' })
+      ).toBe('https://example.com/zh')
     })
 
     it('returns null for anchor-only slugs', () => {

@@ -409,7 +409,6 @@ export function runMatrixExportPostProcess({
     removeSitemapShards(outDir)
     const sitemapUrls = [
       { loc: `${link}/`, lastmod: today, changefreq: 'daily', priority: '1.0' },
-      { loc: `${link}/orders/lookup`, lastmod: today, changefreq: 'weekly', priority: '0.8' },
       { loc: `${link}/terms/`, lastmod: today, changefreq: 'monthly', priority: '0.5' },
       { loc: `${link}/privacy/`, lastmod: today, changefreq: 'monthly', priority: '0.5' },
       { loc: `${link}/refunds/`, lastmod: today, changefreq: 'monthly', priority: '0.5' }

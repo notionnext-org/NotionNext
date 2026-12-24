@@ -377,6 +377,10 @@ describe('SEO standalone commercial modes', () => {
     expect(container.querySelector('title')?.textContent).not.toContain(
       'NotionNext BLOG'
     )
+    expect(
+      container.querySelector('meta[property="og:site_name"]')
+    ).toHaveAttribute('content', brandTitle)
+    expect(container.querySelector('link[rel="canonical"]')).not.toBeInTheDocument()
     expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
       'content',
       'noindex, nofollow'

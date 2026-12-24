@@ -149,10 +149,11 @@ test('starter mode emits legacy 301 redirects and trailing-slash sitemap entries
     })
     assert.equal(res.skipped, false)
     const sitemap = fs.readFileSync(path.join(outDir, 'sitemap.xml'), 'utf8')
+    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/<\/loc>/)
     assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/terms\/<\/loc>/)
     assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/privacy\/<\/loc>/)
     assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/refunds\/<\/loc>/)
-    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/orders\/lookup<\/loc>/)
+    assert.doesNotMatch(sitemap, /\/orders\/lookup/)
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
   }

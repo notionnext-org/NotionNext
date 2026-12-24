@@ -11,6 +11,7 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const giscusEnabled = process.env.VITE_GISCUS_ENABLED !== 'false'
 const giscusRepoId = process.env.VITE_GISCUS_REPO_ID || ''
 const giscusCategoryId = process.env.VITE_GISCUS_CATEGORY_ID || ''
+const docsSiteUrl = (process.env.DOCS_SITE_URL || 'https://notionnext.tangly1024.com').replace(/\/+$/, '')
 
 /**
  * 在线站发布用户教程、开发文档与社区文档。
@@ -107,7 +108,7 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   sitemap: {
-    hostname: 'https://notionnext.tangly1024.com'
+    hostname: docsSiteUrl
   },
   vite: {
     css: {
@@ -126,14 +127,14 @@ export default defineConfig({
     const head: Array<[string, Record<string, string>]> = [
       ['link', { rel: 'alternate', type: 'text/markdown', title: 'Markdown source', href: `/${pageData.relativePath}` }]
     ]
-    if (pageData.relativePath !== '404.md') {
+    if (!pageData.isNotFound && pageData.relativePath !== '404.md') {
       let routePath = `/${pageData.relativePath.replace(/\.md$/, '')}`
       if (routePath === '/index') {
         routePath = '/'
       } else if (routePath.endsWith('/index')) {
         routePath = routePath.slice(0, -'index'.length)
       }
-      head.push(['link', { rel: 'canonical', href: `https://notionnext.tangly1024.com${routePath}` }])
+      head.push(['link', { rel: 'canonical', href: `${docsSiteUrl}${routePath}` }])
     }
     return head
   },
@@ -168,7 +169,7 @@ export default defineConfig({
       `# NotionNext 使用说明\n\n> NotionNext 部署、配置、主题、开发与社区文档。链接指向本次构建的 Markdown 源文件。\n\n使用说明：先读取 [AI 配置指南](/user-guide/ai-configuration.md)，确认用户站点、版本、部署方式与授权，再查阅对应功能教程并实际验证。手册不提供账户访问权限；不要公开令牌。\n\n${sections.join('\n\n')}\n`)
     writeFileSync(
       join(siteConfig.outDir, 'robots.txt'),
-      'User-agent: *\nAllow: /\n\nSitemap: https://notionnext.tangly1024.com/sitemap.xml\n',
+      `User-agent: *\nAllow: /\n\nSitemap: ${docsSiteUrl}/sitemap.xml\n`,
       'utf8'
     )
   },
