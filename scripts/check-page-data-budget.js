@@ -173,12 +173,12 @@ function runRegistryCheck() {
 }
 
 function loadManifestModuleNames() {
-  const manifestPath = path.join(
-    projectRoot,
-    '.next',
-    'react-loadable-manifest.json'
-  )
-  if (!fs.existsSync(manifestPath)) return new Map()
+  const candidates = [
+    path.resolve(htmlDir, '..', '..', 'react-loadable-manifest.json'),
+    path.join(projectRoot, '.next', 'react-loadable-manifest.json')
+  ]
+  const manifestPath = candidates.find(candidate => fs.existsSync(candidate))
+  if (!manifestPath) return new Map()
   try {
     const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
     const byId = new Map()
@@ -198,13 +198,48 @@ function loadManifestModuleNames() {
   }
 }
 
+function extractThemeFromRegistryKey(moduleKey) {
+  const marker = 'themeRegistry.js -> @/themes/'
+  const idx = moduleKey.indexOf(marker)
+  if (idx < 0) return null
+  const rest = moduleKey.slice(idx + marker.length)
+  const slashIdx = rest.indexOf('/')
+  return slashIdx >= 0 ? rest.slice(0, slashIdx) : rest
+}
+
+// 使用纯字符扫描剔除 script/style 与 HTML 标签，避免 html-filtering 正则触发 CodeQL 告警
 function stripHtmlText(html) {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const lower = html.toLowerCase()
+  let out = ''
+  let i = 0
+  while (i < html.length) {
+    if (lower.startsWith('<script', i)) {
+      const endTag = lower.indexOf('</script', i + 7)
+      if (endTag < 0) break
+      const closeBracket = html.indexOf('>', endTag + 8)
+      i = closeBracket < 0 ? html.length : closeBracket + 1
+      out += ' '
+      continue
+    }
+    if (lower.startsWith('<style', i)) {
+      const endTag = lower.indexOf('</style', i + 6)
+      if (endTag < 0) break
+      const closeBracket = html.indexOf('>', endTag + 7)
+      i = closeBracket < 0 ? html.length : closeBracket + 1
+      out += ' '
+      continue
+    }
+    if (html[i] === '<') {
+      const closeBracket = html.indexOf('>', i + 1)
+      if (closeBracket < 0) break
+      i = closeBracket + 1
+      out += ' '
+      continue
+    }
+    out += html[i]
+    i++
+  }
+  return out.replace(/\s+/g, ' ').trim()
 }
 
 function runSsrCheck() {
@@ -277,30 +312,25 @@ function runSsrCheck() {
           issues.push('__NEXT_DATA__.dynamicIds is empty')
         }
         if (expectTheme) {
-          // 仅匹配 themeRegistry.js -> @/themes/<name>，避免共享组件（如 GoogleAdsense）因多处 import 被误判
-          const registryModuleNames = dynamicIds.flatMap(id => {
+          // 仅提取 themeRegistry.js -> @/themes/<name> 并做字面字符串比对，避免动态正则注入及共享组件误报
+          const normalizedExpectTheme = String(expectTheme).trim().toLowerCase()
+          const matchedThemes = dynamicIds.flatMap(id => {
             const list = manifestMap.get(String(id)) || [String(id)]
-            return list.filter(name =>
-              /themeRegistry\.js\s*->\s*@\/themes\//.test(name)
-            )
+            return list
+              .map(extractThemeFromRegistryKey)
+              .filter(Boolean)
           })
+          const uniqueThemes = [...new Set(matchedThemes)]
           const resolvedFallback = dynamicIds.map(
             id => (manifestMap.get(String(id)) || [String(id)]).join('|')
           )
-          const themeHits = registryModuleNames.filter(name =>
-            new RegExp(`@/themes/${expectTheme}(?:/|$)`).test(name)
-          )
-          if (themeHits.length === 0) {
+          if (!uniqueThemes.includes(normalizedExpectTheme)) {
             issues.push(
               `dynamicIds missing theme "${expectTheme}" (got: ${resolvedFallback.join(', ')})`
             )
           }
-          const wrongThemes = allThemes.filter(
-            other =>
-              other !== expectTheme &&
-              registryModuleNames.some(name =>
-                new RegExp(`@/themes/${other}(?:/|$)`).test(name)
-              )
+          const wrongThemes = uniqueThemes.filter(
+            name => name !== normalizedExpectTheme && allThemes.includes(name)
           )
           if (wrongThemes.length > 0) {
             issues.push(
@@ -410,7 +440,7 @@ function main() {
   if (checkSsr) {
     allFailures.push(...runSsrCheck())
   }
-  if (!onlyAuxiliaryChecks || fs.existsSync(pagesDir)) {
+  if (!onlyAuxiliaryChecks) {
     const budget = runPageDataBudget()
     if (budget.failures.length) allFailures.push(...budget.failures)
   }

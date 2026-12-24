@@ -98,10 +98,18 @@ describe('themeRegistry & SSR direct render contracts', () => {
     expect(
       resolveActiveTheme({
         asPath: '/?theme=nonexistent-theme',
-        notionConfig: { THEME: 'tangly,magzine', THEME_SWITCH: true },
+        notionConfig: { THEME: 'TANGLY,magzine', THEME_SWITCH: true },
         fallbackTheme: 'simple'
       })
     ).toBe('tangly')
+
+    expect(
+      resolveActiveTheme({
+        asPath: '/?theme=HEO',
+        notionConfig: { THEME: 'editorial', THEME_SWITCH: true },
+        fallbackTheme: 'simple'
+      })
+    ).toBe('heo')
 
     process.env.NEXT_PUBLIC_THEME_SWITCH = 'false'
     delete process.env.NEXT_PUBLIC_SITE_MODE

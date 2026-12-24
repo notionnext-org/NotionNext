@@ -74,11 +74,10 @@ export async function getStaticProps({ locale }) {
   })
 
   props.archivePosts = archivePosts
-  // 仅 claude / typography 主题的 LayoutArchive 读取 props.posts；其余主题只消费 archivePosts
+  // claude / typography / starter / proxio 的 LayoutArchive 读取 props.posts；其余主题只消费 archivePosts
   if (
     themeSwitchEnabled ||
-    activeTheme === 'claude' ||
-    activeTheme === 'typography'
+    ['claude', 'typography', 'starter', 'proxio'].includes(activeTheme)
   ) {
     props.posts = cleanPostSummaries(allPublishedPosts)
   } else {

@@ -204,6 +204,15 @@ describe('payload slimming contracts', () => {
         ]
       }
     ])
+
+    const withNestedChildren = cleanCustomMenus([
+      {
+        title: 'Root',
+        href: '/root',
+        children: [{ password: 'secret', pageCover: 'huge' }]
+      }
+    ])
+    expect(withNestedChildren[0]).not.toHaveProperty('children')
   })
 
   it('prunes editorial index across 280 posts cleanly and removes nav from inner pages', () => {
@@ -243,7 +252,7 @@ describe('payload slimming contracts', () => {
     prunePagePropsForRoute(indexProps, { route: 'index' })
     expect(indexProps).toEqual(snapshot)
 
-    // 文章页（关闭右键随机跳转）删除 allNavPages，保留 allLinkPages
+    // 文章页（关闭右键随机跳转）将 allNavPages 置空数组保持类型契约，保留 allLinkPages
     const slugProps = {
       NOTION_CONFIG: {
         THEME: 'editorial',
@@ -255,8 +264,22 @@ describe('payload slimming contracts', () => {
       allLinkPages: [{ short_id: 'a', href: '/a' }]
     }
     prunePagePropsForRoute(slugProps, { route: 'slug' })
-    expect(slugProps).not.toHaveProperty('allNavPages')
+    expect(slugProps.allNavPages).toEqual([])
     expect(slugProps.allLinkPages).toEqual([{ short_id: 'a', href: '/a' }])
+
+    // POST_LIST_PREVIEW=true 且无公告块时，若 posts 含 blockMap 仍必须保留 allLinkPages
+    const previewListProps = {
+      NOTION_CONFIG: {
+        THEME: 'editorial',
+        THEME_SWITCH: false,
+        CUSTOM_RIGHT_CLICK_CONTEXT_MENU: false
+      },
+      posts: [{ slug: 'p1', blockMap: { block: {} } }],
+      allNavPages: [],
+      allLinkPages: [{ short_id: 'a', href: '/a' }]
+    }
+    prunePagePropsForRoute(previewListProps, { route: 'index' })
+    expect(previewListProps.allLinkPages).toEqual([{ short_id: 'a', href: '/a' }])
   })
 
   it('preserves magzine head 8 slots so slice(8) category grouping stays exact', () => {
@@ -280,6 +303,33 @@ describe('payload slimming contracts', () => {
     expect(props.allNavPages[0]).toEqual({ slug: 'post-0' })
     expect(props.allNavPages.slice(8).filter(i => i.category === '科技').length).toBe(4)
     expect(props.allNavPages.slice(8).filter(i => i.category === '生活').length).toBe(4)
+
+    // 显式空串 MAGZINE_HOME_HIDDEN_CATEGORY='' 不得回退成隐藏「分享杂文」
+    const showAllProps = {
+      NOTION_CONFIG: {
+        THEME: 'magzine',
+        THEME_SWITCH: false,
+        MAGZINE_HOME_HIDDEN_CATEGORY: ''
+      },
+      categoryOptions: [{ name: '分享杂文' }],
+      allNavPages: Array.from({ length: 12 }, (_, idx) =>
+        makeNavPost(idx, { category: '分享杂文', tags: [] })
+      )
+    }
+    prunePagePropsForRoute(showAllProps, { route: 'index' })
+    expect(showAllProps.allNavPages.slice(8)).toHaveLength(4)
+
+    // magzine 404 无推荐文章时必须保持 [] 数组而非 undefined
+    const magzine404 = {
+      NOTION_CONFIG: {
+        THEME: 'magzine',
+        THEME_SWITCH: false,
+        CUSTOM_RIGHT_CLICK_CONTEXT_MENU: false
+      },
+      allNavPages: [makeNavPost(0, { tags: ['其他'] })]
+    }
+    prunePagePropsForRoute(magzine404, { route: '404' })
+    expect(magzine404.allNavPages).toEqual([])
   })
 
   it('covers gitbook, nav, game, heo, starter, proxio, commerce, photo, endspace, tangly, THEME_SWITCH and context menu', () => {
@@ -347,14 +397,14 @@ describe('payload slimming contracts', () => {
       allNavPages: baseNav
     }
     prunePagePropsForRoute(endspaceIndex, { route: 'index' })
-    expect(endspaceIndex).not.toHaveProperty('allNavPages')
+    expect(endspaceIndex.allNavPages).toEqual([])
 
     const tangly = {
       NOTION_CONFIG: { THEME: 'tangly', CUSTOM_RIGHT_CLICK_CONTEXT_MENU: false },
       allNavPages: baseNav
     }
     prunePagePropsForRoute(tangly, { route: 'index' })
-    expect(tangly).not.toHaveProperty('allNavPages')
+    expect(tangly.allNavPages).toEqual([])
 
     delete process.env.NEXT_PUBLIC_SITE_MODE
     const switcherOn = {
@@ -374,7 +424,7 @@ describe('payload slimming contracts', () => {
       allNavPages: baseNav
     }
     prunePagePropsForRoute(envOverridesNotionSwitch, { route: 'index' })
-    expect(envOverridesNotionSwitch).not.toHaveProperty('allNavPages')
+    expect(envOverridesNotionSwitch.allNavPages).toEqual([])
     delete process.env.NEXT_PUBLIC_THEME_SWITCH
 
     const contextMenu = {
@@ -393,6 +443,6 @@ describe('payload slimming contracts', () => {
       allNavPages: baseNav
     }
     prunePagePropsForRoute(contextMenuNoRandom, { route: 'index' })
-    expect(contextMenuNoRandom).not.toHaveProperty('allNavPages')
+    expect(contextMenuNoRandom.allNavPages).toEqual([])
   })
 })

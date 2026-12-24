@@ -48,7 +48,7 @@
 
 - **唯一主入口**：`node scripts/check-page-data-budget.js`（npm/yarn 快捷命令：`yarn perf:page-data`）
 - **常用参数**：
-  - `--dir=<path>`：指定扫描的 page-data JSON 目录（默认 `.next/server/pages`），生成 `.perf/page-data-budget.json` 并输出最大页面顶层字段字节分布
+  - `--dir=<path>`：指定扫描的 page-data JSON 目录（默认 `.next/server/pages`），生成 `.perf/page-data-budget.json` 并输出最大页面顶层字段字节分布（仅跑 `--check-registry`/`--check-ssr` 时不覆写旧报告，如需同时出报告加 `--budget`）
   - `--fail`（或 `PERF_PAGE_DATA_FAIL=true`）：任一页面超过 `PERF_PAGE_DATA_WARN_KB`（默认 `128`）时以退出码 `1` 拦截
   - `--check-registry`：校验 `themes/` 目录与 `themes/themeRegistry.js` 全部 4 组静态注册表 1:1 对齐，且拦截动态模板 `import(\`@/themes/` 与 `themes/theme.js` 运行期 `next/dynamic()`
   - `--check-ssr [--html-dir=<path>] [--expect-theme=<name>] [--require-home-h1]`：校验构建产物 HTML（兼容根 `/` 与 `i18n` 默认语言首页如 `/zh-CN`、`/en`）不含 `data-loading-theme=` 骨架屏、首页含 `<h1`/`<h2`（传 `--require-home-h1` 时强制要求 `<h1>`）、正文非空、`__NEXT_DATA__.dynamicIds` 非空；传 `--expect-theme` 时仅匹配 `themeRegistry.js -> @/themes/<name>` 防止共享组件（如 `GoogleAdsense`）误报，断言仅含预期激活主题

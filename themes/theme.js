@@ -27,7 +27,7 @@ let domFixTimer = null
 
 const resolveValidThemeName = themeValue => {
   if (!themeValue || typeof themeValue !== 'string') return null
-  const firstTheme = themeValue.split(',')[0].trim()
+  const firstTheme = themeValue.split(',')[0].trim().toLowerCase()
   if (!firstTheme) return null
   if (THEMES.includes(firstTheme) && THEME_BASE_LOADERS[firstTheme]) {
     return firstTheme
@@ -36,7 +36,10 @@ const resolveValidThemeName = themeValue => {
 }
 
 const normalizeThemeName = themeValue => {
-  const defaultTheme = String(BLOG.THEME || '').split(',')[0].trim()
+  const defaultTheme = String(BLOG.THEME || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
   const safeDefault = THEME_BASE_LOADERS[defaultTheme]
     ? defaultTheme
     : THEME_BASE_LOADERS.example

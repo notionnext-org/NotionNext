@@ -287,8 +287,8 @@ function getTopPosts({ latestPosts, allNavPages }) {
     )
   ) {
     sortPosts = Object.create(allNavPages).sort((a, b) => {
-      const dateA = new Date(a?.lastEditedDate)
-      const dateB = new Date(b?.lastEditedDate)
+      const dateA = new Date(a?.lastEditedDate || 0)
+      const dateB = new Date(b?.lastEditedDate || 0)
       return dateB - dateA
     })
   } else {
