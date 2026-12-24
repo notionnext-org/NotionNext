@@ -118,27 +118,96 @@ const LayoutBase = props => {
   )
 }
 
+function parseListConfig(raw, fallback) {
+  if (Array.isArray(raw)) return raw
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) return parsed
+    } catch {
+      return raw
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+    }
+  }
+  return fallback
+}
+
+function getAgedPostYearMonth(post, agedMonths = 24) {
+  if (!post) return null
+  const isArchivedTech =
+    post.category === '技术归档' ||
+    post.category === '技术工具' ||
+    (Array.isArray(post.tags) &&
+      post.tags.includes('技术工具') &&
+      post.category === '技术归档')
+  if (!isArchivedTech) return null
+
+  const rawDate =
+    post?.date?.start_date || post?.publishDay || post?.lastEditedDay || ''
+  const ts = Date.parse(rawDate)
+  if (Number.isNaN(ts)) return null
+
+  const d = new Date(ts)
+  const now = new Date()
+  const monthsDiff =
+    (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth())
+  if (monthsDiff < Number(agedMonths || 24)) return null
+
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  return `${yyyy}-${mm}`
+}
+
 /**
- * 杂志风首页：等高双栏 Hero -> 最新文章条 -> 分类分组陈列 -> 编辑推荐 -> 公告 CTA
+ * 杂志风首页：等高双栏 Hero -> 深石墨 Copilot 腰带 -> 01/LATEST 4列 -> 02/COLUMNS 2×2 Bento -> 归档条
  */
 const LayoutIndex = props => {
   const posts = Array.isArray(props?.posts) ? props.posts : []
+  const allNavPages = Array.isArray(props?.allNavPages) ? props.allNavPages : posts
 
   if (posts.length === 0) {
     return <IndexSkeleton />
   }
 
+  const hiddenCategories = new Set(
+    parseListConfig(
+      edConfig('EDITORIAL_HOME_HIDDEN_CATEGORIES', null),
+      ['技术归档', '技术工具']
+    )
+  )
+  const visiblePosts = posts.filter(p => p && !hiddenCategories.has(p.category))
+  const feedPosts = visiblePosts.length >= 3 ? visiblePosts : posts
+
+  const pillarCounts = {}
+  if (Array.isArray(props?.categoryOptions)) {
+    for (const opt of props.categoryOptions) {
+      if (opt?.name) pillarCounts[opt.name] = Number(opt.count || 0)
+    }
+  } else {
+    for (const p of allNavPages) {
+      if (p?.category) pillarCounts[p.category] = (pillarCounts[p.category] || 0) + 1
+    }
+  }
+  const totalPostsCount = Number(props?.postCount || 0) || allNavPages.length || posts.length
+
   const subCount = Number(edConfig('EDITORIAL_HERO_SUB_POST_COUNT', 2)) || 2
   const latestCount = Number(edConfig('EDITORIAL_LATEST_POST_COUNT', 4)) || 4
 
-  const heroTopPosts = posts.slice(0, 1)
-  const heroSubPosts = posts.slice(1, 1 + subCount)
-  const remainingPosts = posts.slice(1 + heroSubPosts.length)
+  const heroTopPosts = feedPosts.slice(0, 1)
+  const heroSubPosts = feedPosts.slice(1, 1 + subCount)
+  const remainingPosts = feedPosts.slice(1 + heroSubPosts.length)
   const newPosts = remainingPosts.slice(0, latestCount)
 
   return (
     <div>
-      <Hero topPosts={heroTopPosts} subPosts={heroSubPosts} />
+      <Hero
+        topPosts={heroTopPosts}
+        subPosts={heroSubPosts}
+        pillarCounts={pillarCounts}
+        totalPosts={totalPostsCount}
+      />
 
       <div className='ed-container pt-4'>
         <CopilotHeroCommandBar />
@@ -146,14 +215,12 @@ const LayoutIndex = props => {
 
       <PostListSimpleHorizontal
         kicker='01 / LATEST'
-        title='最新文章'
+        title='最新思考'
         href='/archive'
         posts={newPosts}
       />
 
       <PostBannerGroupByCategory {...props} />
-
-      <PostListRecommend {...props} />
 
       <CTA {...props} />
     </div>
@@ -239,6 +306,27 @@ const LayoutSlug = props => {
           {/* 中栏：正文 + 标签 + 分享 + 上下篇 + 评论 */}
           <article className='min-w-0 lg:col-span-6 xl:col-span-7'>
             <div className='mx-auto max-w-3xl'>
+              {(() => {
+                const agedYm = getAgedPostYearMonth(
+                  post,
+                  edConfig('EDITORIAL_AGED_POST_MONTHS', 24)
+                )
+                if (!agedYm) return null
+                return (
+                  <div
+                    data-testid='aged-post-notice'
+                    className='mb-6 rounded-xl border border-amber-500/30 bg-amber-50/80 px-4 py-3 text-sm leading-relaxed text-amber-950 dark:bg-amber-950/30 dark:text-amber-100'>
+                    ⏳ <strong>时效提示</strong>：本文记录于早期技术实践（{agedYm}），部分工具版本或生态可能已演进。最新工作流与思考请翻阅{' '}
+                    <SmartLink
+                      href='/category/AI%20协作与工程'
+                      className='font-semibold underline underline-offset-4 hover:text-emerald-700 dark:hover:text-emerald-300'>
+                      AI 协作与工程
+                    </SmartLink>{' '}
+                    专栏。
+                  </div>
+                )
+              })()}
+
               <WWAds orientation='horizontal' className='!mt-0 mb-8 w-full' />
 
               <div id='article-wrapper'>

@@ -1111,7 +1111,13 @@ async function bindCloudflarePagesKvAndEnv({ accountId, projectName, kvId }) {
     `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}`,
     {
       method: 'PATCH',
-      body: JSON.stringify({ deployment_configs: patchConfigs })
+      body: JSON.stringify({
+        build_config: {
+          ...(before?.build_config || {}),
+          build_caching: true
+        },
+        deployment_configs: patchConfigs
+      })
     }
   )
 
@@ -1230,6 +1236,57 @@ async function runModeDeploy(args) {
   )
 }
 
+async function runModeBuildCache(args) {
+  const token = readCloudflareAuthToken()
+  if (!token) {
+    throw new Error('Missing Cloudflare OAuth/API token; run `npx --yes wrangler login` first')
+  }
+  const projectName = String(args.project || process.env.CF_PAGES_PROJECT || 'notionnext-org-blog').trim()
+  const explicitAccountId = args['account-id'] || process.env.CLOUDFLARE_ACCOUNT_ID || ''
+  const resolvedAccountId = await resolveCloudflareAccountId(token, explicitAccountId)
+  const before = await cfApiRequest(
+    token,
+    `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}`
+  )
+  const prevCaching = Boolean(before?.build_config?.build_caching)
+  let nextCaching = prevCaching
+  if (args.authorized === 'yes' && !prevCaching) {
+    await cfApiRequest(
+      token,
+      `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          build_config: {
+            ...(before?.build_config || {}),
+            build_caching: true
+          }
+        })
+      }
+    )
+    const after = await cfApiRequest(
+      token,
+      `/accounts/${resolvedAccountId}/pages/projects/${encodeURIComponent(projectName)}`
+    )
+    nextCaching = Boolean(after?.build_config?.build_caching)
+  }
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        mode: 'build-cache',
+        project: projectName,
+        accountId: resolvedAccountId,
+        previousBuildCaching: prevCaching,
+        currentBuildCaching: nextCaching,
+        buildCommand: before?.build_config?.build_command || null
+      },
+      null,
+      2
+    )
+  )
+}
+
 async function runModeStatus(args) {
   const token = readCloudflareAuthToken()
   if (!token) {
@@ -1338,6 +1395,8 @@ async function main() {
       return runModeDeploy(args)
     case 'status':
       return runModeStatus(args)
+    case 'build-cache':
+      return runModeBuildCache(args)
     case 'rollback':
       return runModeRollback(args)
     default:

@@ -8,14 +8,19 @@
  *   node scripts/matrix/manage.mjs clean-starter --authorized=yes
  *   node scripts/matrix/manage.mjs package-product01 --authorized=yes [--upload-kv=yes]
  *   node scripts/matrix/manage.mjs setup-webhook --authorized=yes
- *   node scripts/matrix/manage.mjs deploy --authorized=yes [--skip-build]
+ *   node scripts/matrix/manage.mjs deploy --authorized=yes [--skip-build] [--trigger-deploy=false] [--skip-cf-config] [--trigger-projects=blog,seo,starter] [--allow-unsynced-deploy=yes]
+ *   node scripts/matrix/manage.mjs deploy-status [--projects=blog,seo,starter] [--expect-seo-sha=<sha>] [--expect-starter-sha=<sha>] [--logs]
+ *   node scripts/matrix/manage.mjs cancel-queued (--dry-run | --authorized=yes) [--keep-projects=notionnext-seo-lesson,tangly-sites-starter]
  *   node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]
+ *   node scripts/matrix/manage.mjs verify-local-ui --seo-dir=.tmp-out-seo --starter-dir=.tmp-out-starter --authorized=yes
  *   node scripts/matrix/manage.mjs rollback --authorized=yes
  */
 
 import fs from 'node:fs'
+import http from 'node:http'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 import { bootstrapNodeRuntime, parseDotEnv } from '../../lib/copilot/node/proxy.js'
 import { ensureNodeStorageBridge } from '../../lib/copilot/node/localBridge.js'
@@ -128,6 +133,7 @@ function upsertEnvFile(updates) {
 function redactSecrets(val) {
   if (typeof val === 'string') {
     return val
+      .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
       .replace(/(AIzaSy[0-9A-Za-z_-]{15,})/g, '[REDACTED_GEMINI_KEY]')
       .replace(/(secret_[0-9A-Za-z]{20,}|ntn_[0-9A-Za-z]{20,})/g, '[REDACTED_NOTION_TOKEN]')
       .replace(/(lsq_[0-9A-Za-z_-]{15,})/g, '[REDACTED_LS_KEY]')
@@ -576,7 +582,7 @@ async function runCleanStarter(args) {
         .replace("role: 'AI 创业与海外创业者的一站式服务',", "role: 'Tangly Launchpad · 一人公司商业工场',")
         .replace(
           "summary: '进去先看清单、样例和工具，把想法变成一次能测试、能预览、能收费的页面或服务。',",
-          "summary: '3 分钟一人公司 MVP 商业闭环推演沙盒 + 3 款严选标准化数字商品收银台（Tangly OS 商业套件 / SEO&GEO 体检包 / 1v1 架构诊断）。',"
+          "summary: '3 分钟一人公司 MVP 商业闭环推演沙盒 + 6 款严选标准化数字商品收银台（Tangly OS 商业套件 / 全家桶 / SEO&GEO 体检与月订 / 1v1 架构诊断）。',"
         )
         .replace("labHref: 'https://starter.tangly1024.com/#ai-tools',", "labHref: 'https://starter.tangly1024.com/#sandbox',")
         .replace("labCta: '看 AI 工具实验室',", "labCta: '3 分钟 MVP 沙盒',")
@@ -641,17 +647,19 @@ async function runCleanStarter(args) {
   console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
 }
 
-function copyFilteredDir(srcDir, dstDir, excludeSet, stats) {
+function copyFilteredDir(srcDir, dstDir, excludeSet, stats, { excludeTests = false } = {}) {
   fs.mkdirSync(dstDir, { recursive: true })
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     const name = entry.name
     if (excludeSet.has(name)) continue
     if (/^\.env/i.test(name) && name !== '.env.example') continue
+    if (/^\.dev\.vars/i.test(name) && name !== '.dev.vars.example') continue
     if (/^\.tmp/i.test(name)) continue
+    if (excludeTests && /\.(test|spec)\.[cm]?[jt]sx?$/i.test(name)) continue
     const srcPath = path.join(srcDir, name)
     const dstPath = path.join(dstDir, name)
     if (entry.isDirectory()) {
-      copyFilteredDir(srcPath, dstPath, excludeSet, stats)
+      copyFilteredDir(srcPath, dstPath, excludeSet, stats, { excludeTests })
     } else if (entry.isFile()) {
       // Skip oversized non-essential binaries or local debug caches
       const st = fs.statSync(srcPath)
@@ -662,7 +670,7 @@ function copyFilteredDir(srcDir, dstDir, excludeSet, stats) {
   }
 }
 
-function scanStagingForSecrets(stagingDir) {
+export function scanStagingForSecrets(stagingDir) {
   const findings = []
   const knownSecrets = [
     process.env.NOTION_TOKEN,
@@ -670,6 +678,8 @@ function scanStagingForSecrets(stagingDir) {
     process.env.GEMINI_FALLBACK_FREE_KEY,
     process.env.COPILOT_ADMIN_SECRET,
     process.env.COPILOT_SYNC_SECRET,
+    process.env.CREEM_API_KEY,
+    process.env.CREEM_WEBHOOK_SECRET,
     process.env.LEMONSQUEEZY_WEBHOOK_SECRET,
     process.env.LEMONSQUEEZY_API_KEY
   ].filter(s => s && s.length >= 12)
@@ -678,6 +688,8 @@ function scanStagingForSecrets(stagingDir) {
     { name: 'GoogleApiKey', re: new RegExp('AIza' + 'Sy[0-9A-Za-z_-]{20,}') },
     { name: 'NotionLegacyToken', re: new RegExp('\\bsec' + 'ret_[0-9A-Za-z]{25,}') },
     { name: 'NotionNewToken', re: new RegExp('\\bn' + 'tn_[0-9A-Za-z]{25,}') },
+    { name: 'CreemLiveKey', re: new RegExp('\\bcre' + 'em_live_[0-9A-Za-z_-]{12,}') },
+    { name: 'CreemWebhookSecret', re: new RegExp('\\bwh' + 'sec_[0-9A-Za-z_-]{16,}') },
     { name: 'LemonSqueezyKey', re: new RegExp('\\bls' + 'q_[0-9A-Za-z_-]{20,}') }
   ]
 
@@ -705,10 +717,71 @@ function scanStagingForSecrets(stagingDir) {
   return findings
 }
 
-async function runPackageProduct01(args) {
-  requireAuthorization(args, 'package-product01')
-  fs.mkdirSync(DIST_PRODUCTS_DIR, { recursive: true })
-  const stagingDir = path.join(RESULTS_DIR, '.tmp-product01-staging')
+export function buildCommercialEnvExample() {
+  return [
+    '# Tangly OS · 一人公司高转化官网商业套件（Creem MoR 现役环境模板）',
+    'NOTION_PAGE_ID=replace_with_your_notion_database_id',
+    'NOTION_TOKEN=replace_with_your_notion_integration_token',
+    'NEXT_PUBLIC_SITE_MODE=starter',
+    'NEXT_PUBLIC_LINK=https://yourdomain.com',
+    'NEXT_PUBLIC_THEME=editorial',
+    'NEXT_PUBLIC_THEME_SWITCH=false',
+    'NEXT_PUBLIC_TANGLY_MATRIX_BAR=true',
+    'NEXT_PUBLIC_COPILOT_ENABLE=true',
+    'NEXT_PUBLIC_BILLING_API_BASE=https://yourdomain.com',
+    'GEMINI_API_KEY=replace_with_your_gemini_api_key',
+    'COPILOT_ADMIN_SECRET=replace_with_32char_random_secret',
+    'COPILOT_SYNC_SECRET=replace_with_32char_random_secret',
+    'COPILOT_DAILY_BUDGET_USD=1.50',
+    'CREEM_API_KEY=replace_with_your_creem_api_key',
+    'CREEM_WEBHOOK_SECRET=replace_with_your_creem_webhook_secret',
+    'CREEM_PRODUCT_TANGLY_OS_PRO=replace_with_creem_product_id_59',
+    'CREEM_PRODUCT_TANGLY_OS_PRO_ALLIN=replace_with_creem_product_id_149',
+    'CREEM_PRODUCT_SEO_AUDIT_SINGLE=replace_with_creem_product_id_9_9',
+    'CREEM_PRODUCT_SEO_AUDIT_PASS=replace_with_creem_product_id_29',
+    'CREEM_PRODUCT_SEO_GEO_MONITOR_MONTHLY=replace_with_creem_product_id_19_monthly',
+    'CREEM_PRODUCT_ARCHITECTURE_DIAGNOSIS=replace_with_creem_product_id_199',
+    ''
+  ].join('\n')
+}
+
+export function buildCommercialQuickstartMd({ sku = 'tangly-os-pro' } = {}) {
+  const isAllIn = sku === 'tangly-os-pro-allin'
+  return [
+    isAllIn
+      ? '# Tangly OS · 商业全栈全家桶 All-In (v1.1)'
+      : '# Tangly OS · 一人公司高转化官网商业套件 Pro Boilerplate (v1.1)',
+    '',
+    '感谢购买 Tangly OS 商业套件！本源码包已移除全部个人密钥与测试快照，全面对接 Creem MoR 收银，开箱即用。',
+    '',
+    '## 核心特性',
+    '- 三模式一体化底座：`NEXT_PUBLIC_SITE_MODE=blog | seo | starter` 一库多站隔离导出',
+    '- 内置双模态 `Tangly Copilot` AI 主理人（L0 语义缓存 + 日预算硬熔断 + Notion CRM 写入）',
+    '- 内置 SEO & GEO 实时体检引擎、12 讲实战手册与合规 `/llms.txt` + `robots.txt` 生成器',
+    '- 内置 **Creem (Merchant of Record)** 动态结账、HMAC-SHA256 `creem-signature` Webhook 自动发货、月度订阅续期与 `/orders/lookup` 自助提取台',
+    ...(isAllIn
+      ? [
+          '',
+          '## All-In 全家桶扩展目录（`tangly-sites-allin/`）',
+          '- `tangly-sites-allin/apps/starter/`：独立收银边缘后端、`Creem` 客户端、Webhook 与合规法律页生成器',
+          '- `tangly-sites-allin/apps/home/` & `apps/seo/`：品牌总门户与 SEO 专题前端源码',
+          '- `tangly-sites-allin/scripts/`：Cloudflare 矩阵环境变量治理、KV 二进制分发验收、BP 事实自检与线上巡检 SOP 脚本'
+        ]
+      : []),
+    '',
+    '## 5 分钟上线步骤',
+    '1. `yarn install`（安装依赖；若部署 `tangly-sites-allin` 请在对应目录运行 `npm install`）',
+    '2. 复制 `.env.example` 为 `.env.local` 并填入您的 Notion、Gemini 与 Creem 凭据',
+    '3. `node scripts/copilot/manage.mjs init --authorized=yes` 一键初始化您的 Notion CRM 与监控日报表',
+    '4. `NEXT_PUBLIC_SITE_MODE=starter yarn dev` 本地预览，或配置 Cloudflare Pages `yarn export` 部署上线',
+    ''
+  ].join('\n')
+}
+
+function buildSingleProductArchive({ sku, tanglySitesDir }) {
+  const isAllIn = sku === 'tangly-os-pro-allin'
+  const slugSuffix = isAllIn ? '-allin' : ''
+  const stagingDir = path.join(RESULTS_DIR, `.tmp-product01${slugSuffix}-staging`)
   fs.rmSync(stagingDir, { recursive: true, force: true })
   fs.mkdirSync(stagingDir, { recursive: true })
 
@@ -719,7 +792,9 @@ async function runPackageProduct01(args) {
     'out',
     '.backup',
     'results',
+    'dist',
     'dist-products',
+    'prebuilt',
     '.paseo',
     '.vscode',
     '.idea',
@@ -752,7 +827,7 @@ async function runPackageProduct01(args) {
     if (!fs.existsSync(src)) continue
     const st = fs.statSync(src)
     if (st.isDirectory()) {
-      copyFilteredDir(src, path.join(stagingDir, item), excludeTop, stats)
+      copyFilteredDir(src, path.join(stagingDir, item), excludeTop, stats, { excludeTests: true })
     } else {
       fs.copyFileSync(src, path.join(stagingDir, item))
       stats.fileCount += 1
@@ -767,83 +842,82 @@ async function runPackageProduct01(args) {
     const sp = path.join(srcPublic, fname)
     if (!fs.existsSync(sp)) continue
     if (fs.statSync(sp).isDirectory()) {
-      copyFilteredDir(sp, path.join(dstPublic, fname), excludeTop, stats)
+      copyFilteredDir(sp, path.join(dstPublic, fname), excludeTop, stats, { excludeTests: true })
     } else {
       fs.copyFileSync(sp, path.join(dstPublic, fname))
       stats.fileCount += 1
     }
   }
 
-  // Sanitized .env.example & Quickstart guide
-  fs.writeFileSync(
-    path.join(stagingDir, '.env.example'),
-    [
-      '# Tangly OS · 一人公司商业官网套件（Pro Boilerplate）环境模板',
-      'NOTION_PAGE_ID=replace_with_your_notion_database_id',
-      'NOTION_TOKEN=replace_with_your_notion_integration_token',
-      'NEXT_PUBLIC_SITE_MODE=starter',
-      'NEXT_PUBLIC_LINK=https://yourdomain.com',
-      'NEXT_PUBLIC_THEME=editorial',
-      'NEXT_PUBLIC_THEME_SWITCH=false',
-      'NEXT_PUBLIC_TANGLY_MATRIX_BAR=true',
-      'NEXT_PUBLIC_COPILOT_ENABLE=true',
-      'GEMINI_API_KEY=replace_with_your_gemini_api_key',
-      'COPILOT_ADMIN_SECRET=replace_with_32char_random_secret',
-      'COPILOT_SYNC_SECRET=replace_with_32char_random_secret',
-      'COPILOT_DAILY_BUDGET_USD=1.50',
-      'LEMONSQUEEZY_API_KEY=replace_with_your_lemonsqueezy_api_key',
-      'LEMONSQUEEZY_STORE_ID=replace_with_your_store_id',
-      'LEMONSQUEEZY_WEBHOOK_SECRET=replace_with_64char_hmac_secret',
-      ''
-    ].join('\n'),
-    'utf8'
-  )
+  if (isAllIn) {
+    const sitesSrcRoot = path.resolve(String(tanglySitesDir || ''))
+    if (!sitesSrcRoot || !fs.existsSync(sitesSrcRoot)) {
+      throw new Error(`All-In packaging requires valid --tangly-sites-dir; not found: ${sitesSrcRoot}`)
+    }
+    const sitesDstRoot = path.join(stagingDir, 'tangly-sites-allin')
+    const allInCopyItems = [
+      'package.json',
+      'apps/starter',
+      'apps/home',
+      'apps/seo/src',
+      'apps/seo/index.html',
+      'apps/seo/package.json',
+      'apps/seo/vite.config.js',
+      'shared',
+      'scripts'
+    ]
+    for (const relItem of allInCopyItems) {
+      const sp = path.join(sitesSrcRoot, relItem)
+      const dp = path.join(sitesDstRoot, relItem)
+      if (!fs.existsSync(sp)) continue
+      const st = fs.statSync(sp)
+      if (st.isDirectory()) {
+        copyFilteredDir(sp, dp, excludeTop, stats, { excludeTests: true })
+      } else {
+        fs.mkdirSync(path.dirname(dp), { recursive: true })
+        fs.copyFileSync(sp, dp)
+        stats.fileCount += 1
+      }
+    }
+    fs.writeFileSync(
+      path.join(sitesDstRoot, 'README-ALLIN-QUICKSTART.md'),
+      buildCommercialQuickstartMd({ sku: 'tangly-os-pro-allin' }),
+      'utf8'
+    )
+    stats.fileCount += 1
+  }
 
+  fs.writeFileSync(path.join(stagingDir, '.env.example'), buildCommercialEnvExample(), 'utf8')
   fs.writeFileSync(
     path.join(stagingDir, 'README-COMMERCIAL-QUICKSTART.md'),
-    [
-      '# Tangly OS · 一人公司高转化官网商业套件 (v1.0)',
-      '',
-      '感谢购买 Tangly OS 商业官网套件！本源码包已移除全部个人秘钥与测试快照，开箱即用。',
-      '',
-      '## 核心特性',
-      '- 三模式一体化底座：`NEXT_PUBLIC_SITE_MODE=blog | seo | starter` 一库多站隔离导出',
-      '- 内置双模态 `Tangly Copilot` AI 主理人（L0 语义缓存 + 日预算硬熔断 + Notion CRM 写入）',
-      '- 内置 SEO & GEO 实时体检引擎、12 讲实战手册骨架与合规 `/llms.txt` + `robots.txt` 生成器',
-      '- 内置 Lemon Squeezy 页内弹窗收银、HMAC-SHA256 Webhook 自动发货与 `/orders/lookup` 自助提取台',
-      '',
-      '## 5 分钟上线步骤',
-      '1. `yarn install`',
-      '2. 复制 `.env.example` 为 `.env.local` 并填入您的 Notion、Gemini 与 Lemon Squeezy 凭据',
-      '3. `node scripts/copilot/manage.mjs init --authorized=yes` 一键初始化您的 Notion CRM 与监控日报表',
-      '4. `NEXT_PUBLIC_SITE_MODE=starter yarn dev` 本地预览，或配置 Cloudflare Pages `yarn export` 部署上线',
-      ''
-    ].join('\n'),
+    buildCommercialQuickstartMd({ sku }),
     'utf8'
   )
 
   const leakFindings = scanStagingForSecrets(stagingDir)
   if (leakFindings.length > 0) {
-    throw new Error(`Secret scan blocked packaging! Findings: ${JSON.stringify(leakFindings)}`)
+    throw new Error(`Secret scan blocked packaging (${sku})! Findings: ${JSON.stringify(leakFindings)}`)
   }
 
-  const zipPath = path.join(DIST_PRODUCTS_DIR, 'tangly-os-pro-v1.0.zip')
+  const archiveName = isAllIn ? 'tangly-os-pro-allin-v1.1.zip' : 'tangly-os-pro-v1.1.zip'
+  const manifestName = isAllIn ? 'PRODUCT01-ALLIN-MANIFEST.json' : 'PRODUCT01-MANIFEST.json'
+  const zipPath = path.join(DIST_PRODUCTS_DIR, archiveName)
   fs.rmSync(zipPath, { force: true })
 
   // Create standards-compliant zip using PowerShell .NET ZipFile (no extra deps)
   const psScript = `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${stagingDir.replace(/'/g, "''")}', '${zipPath.replace(/'/g, "''")}', [System.IO.Compression.CompressionLevel]::Optimal, $false)`
   const rZip = spawnSync('powershell', ['-NoProfile', '-Command', psScript], { encoding: 'utf8' })
   if (rZip.status !== 0 || !fs.existsSync(zipPath)) {
-    throw new Error(`Zip packaging failed: ${rZip.stderr || rZip.stdout}`)
+    throw new Error(`Zip packaging failed (${sku}): ${rZip.stderr || rZip.stdout}`)
   }
 
   const zipBuf = fs.readFileSync(zipPath)
   const sha256 = crypto.createHash('sha256').update(zipBuf).digest('hex')
   const manifest = {
     ok: true,
-    productSku: 'tangly-os-pro',
-    version: '1.0.0',
-    archiveFile: 'dist-products/tangly-os-pro-v1.0.zip',
+    productSku: sku,
+    version: '1.1.0',
+    archiveFile: `dist-products/${archiveName}`,
     sizeBytes: zipBuf.length,
     sizeMb: Number((zipBuf.length / (1024 * 1024)).toFixed(2)),
     sha256,
@@ -852,35 +926,72 @@ async function runPackageProduct01(args) {
     unauthenticatedPublicExposure: false,
     builtAt: new Date().toISOString()
   }
-  fs.writeFileSync(path.join(DIST_PRODUCTS_DIR, 'PRODUCT01-MANIFEST.json'), JSON.stringify(manifest, null, 2), 'utf8')
+  fs.writeFileSync(path.join(DIST_PRODUCTS_DIR, manifestName), JSON.stringify(manifest, null, 2), 'utf8')
+  fs.rmSync(stagingDir, { recursive: true, force: true })
+  return { manifest, zipPath, archiveName, zipBuf, sha256 }
+}
 
-  let kvUploaded = false
-  if (args['upload-kv'] === 'yes' && zipBuf.length <= 15 * 1024 * 1024) {
-    const kvId = process.env.COPILOT_KV_NAMESPACE_ID || DEFAULT_KV_ID
-    const b64JsonPath = path.join(RESULTS_DIR, '.tmp-product01-kv.json')
-    fs.writeFileSync(
-      b64JsonPath,
-      JSON.stringify({ filename: 'tangly-os-pro-v1.0.zip', sha256, base64: zipBuf.toString('base64') })
-    )
-    const rKv = spawnSync(
-      'npx',
-      ['--yes', 'wrangler', 'kv', 'key', 'put', '--remote', '--namespace-id', kvId, 'billing:asset:product01-zip-b64', '--path', b64JsonPath],
-      { encoding: 'utf8', shell: true }
-    )
-    const metaJsonPath = path.join(RESULTS_DIR, '.tmp-product01-meta-kv.json')
-    fs.writeFileSync(metaJsonPath, JSON.stringify({ available: true, sizeBytes: zipBuf.length, sha256 }))
-    const rMeta = spawnSync(
-      'npx',
-      ['--yes', 'wrangler', 'kv', 'key', 'put', '--remote', '--namespace-id', kvId, 'billing:asset:product01-zip-meta', '--path', metaJsonPath],
-      { encoding: 'utf8', shell: true }
-    )
-    fs.rmSync(b64JsonPath, { force: true })
-    fs.rmSync(metaJsonPath, { force: true })
-    if (rKv.status === 0 && rMeta.status === 0) kvUploaded = true
+async function runPackageProduct01(args) {
+  requireAuthorization(args, 'package-product01')
+  fs.mkdirSync(DIST_PRODUCTS_DIR, { recursive: true })
+  const requestedSku = String(args.sku || 'tangly-os-pro').trim().toLowerCase()
+  const skus =
+    requestedSku === 'both'
+      ? ['tangly-os-pro', 'tangly-os-pro-allin']
+      : ['tangly-os-pro', 'tangly-os-pro-allin'].includes(requestedSku)
+        ? [requestedSku]
+        : (() => {
+            throw new Error(`Unsupported --sku=${requestedSku}. Expected: tangly-os-pro | tangly-os-pro-allin | both`)
+          })()
+
+  const candidateSitesDirs = [
+    args['tangly-sites-dir'],
+    'E:/Workspace/wt-starter-creem',
+    DEFAULT_WT_STARTER_DIR
+  ].filter(Boolean)
+  const tanglySitesDir = candidateSitesDirs.find(d => fs.existsSync(path.resolve(String(d)))) || candidateSitesDirs[0]
+
+  const builds = []
+  for (const sku of skus) {
+    const built = buildSingleProductArchive({ sku, tanglySitesDir })
+    let kvUploaded = false
+    if (args['upload-kv'] === 'yes' && built.zipBuf.length <= 24 * 1024 * 1024) {
+      const kvId = process.env.COPILOT_KV_NAMESPACE_ID || DEFAULT_KV_ID
+      const isAllIn = sku === 'tangly-os-pro-allin'
+      const binKey = isAllIn ? 'billing:asset:product01-allin-zip-bin' : 'billing:asset:product01-zip-bin'
+      const metaKey = isAllIn ? 'billing:asset:product01-allin-zip-meta' : 'billing:asset:product01-zip-meta'
+      const rKv = spawnSync(
+        'npx',
+        ['--yes', 'wrangler', 'kv', 'key', 'put', '--remote', '--namespace-id', kvId, binKey, '--path', built.zipPath],
+        { encoding: 'utf8', shell: true }
+      )
+      const metaJsonPath = path.join(RESULTS_DIR, `.tmp-product01-${sku}-meta-kv.json`)
+      fs.writeFileSync(
+        metaJsonPath,
+        JSON.stringify({
+          available: true,
+          format: 'bin',
+          filename: built.archiveName,
+          sizeBytes: built.zipBuf.length,
+          sha256: built.sha256,
+          updatedAt: built.manifest.builtAt
+        })
+      )
+      const rMeta = spawnSync(
+        'npx',
+        ['--yes', 'wrangler', 'kv', 'key', 'put', '--remote', '--namespace-id', kvId, metaKey, '--path', metaJsonPath],
+        { encoding: 'utf8', shell: true }
+      )
+      fs.rmSync(metaJsonPath, { force: true })
+      if (rKv.status === 0 && rMeta.status === 0) kvUploaded = true
+    }
+    builds.push({ ...built.manifest, kvUploaded })
   }
 
-  fs.rmSync(stagingDir, { recursive: true, force: true })
-  const out = { ...manifest, kvUploaded }
+  const out =
+    builds.length === 1
+      ? builds[0]
+      : { ok: true, mode: 'package-product01', packages: builds }
   const ev = writeEvidence('package-product01-latest.json', out)
   console.log(JSON.stringify({ ...out, evidenceFile: ev }, null, 2))
 }
@@ -1079,12 +1190,20 @@ async function configureCfProject({ token, accountId, projectName, kvId, plainEn
   }
 }
 
-async function triggerCfDeployment(token, accountId, projectName) {
-  return cfApiRequest(
-    token,
-    `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments`,
-    { method: 'POST' }
-  )
+export async function triggerCfDeployment(token, accountId, projectName, requestFn = cfApiRequest) {
+  try {
+    const res = await requestFn(
+      token,
+      `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments`,
+      { method: 'POST' }
+    )
+    return { id: res?.id || null, triggered: true, skipped304: false }
+  } catch (err) {
+    if (err?.status === 304) {
+      return { id: null, triggered: false, skipped304: true }
+    }
+    throw err
+  }
 }
 
 function syncStarterPrebuiltToTanglySites(wtDir) {
@@ -1154,8 +1273,179 @@ function syncStarterPrebuiltToTanglySites(wtDir) {
   }
 }
 
+function runGitCapture(repoDir, gitArgs) {
+  return spawnSync('git', ['-C', repoDir, ...gitArgs], { encoding: 'utf8' })
+}
+
+export function collectRepoGitState(repoDir, { fetchOriginMain = false } = {}) {
+  const absDir = path.resolve(String(repoDir || ''))
+  if (!absDir || !fs.existsSync(absDir)) {
+    return {
+      exists: false,
+      repoDir: absDir,
+      dirtyFiles: [],
+      headSha: '',
+      originMainSha: '',
+      headTreeSha: '',
+      originMainTreeSha: '',
+      fetchOk: false,
+      fetchError: 'directory missing'
+    }
+  }
+
+  let fetchOk = !fetchOriginMain
+  let fetchError = ''
+  if (fetchOriginMain) {
+    const rFetch = runGitCapture(absDir, ['fetch', 'origin', 'main', '--quiet'])
+    fetchOk = rFetch.status === 0
+    if (!fetchOk) {
+      fetchError = String(rFetch.stderr || rFetch.stdout || 'git fetch origin main failed').trim()
+    }
+  }
+
+  const rStatus = runGitCapture(absDir, ['status', '--porcelain'])
+  const dirtyFiles =
+    rStatus.status === 0
+      ? String(rStatus.stdout || '')
+          .split(/\r?\n/)
+          .filter(line => line.trim().length > 0)
+      : []
+
+  const readRev = ref => {
+    const r = runGitCapture(absDir, ['rev-parse', ref])
+    return r.status === 0 ? String(r.stdout || '').trim() : ''
+  }
+
+  return {
+    exists: true,
+    repoDir: absDir,
+    dirtyFiles,
+    headSha: readRev('HEAD'),
+    originMainSha: readRev('origin/main'),
+    headTreeSha: readRev('HEAD^{tree}'),
+    originMainTreeSha: readRev('origin/main^{tree}'),
+    fetchOk,
+    ...(fetchError ? { fetchError } : {})
+  }
+}
+
+function isRepoSyncedWithOriginMain(repo) {
+  if (!repo || repo.exists === false || !repo.headSha || !repo.originMainSha) return false
+  if (repo.headSha === repo.originMainSha) return true
+  return Boolean(repo.headTreeSha && repo.originMainTreeSha && repo.headTreeSha === repo.originMainTreeSha)
+}
+
+function validateRepoSyncForDeploy(repo, repoLabel, errors) {
+  if (!repo || repo.exists === false) {
+    errors.push(`${repoLabel} 工作目录不存在，无法核验 origin/main 同步状态`)
+    return
+  }
+  if (Array.isArray(repo.dirtyFiles) && repo.dirtyFiles.length > 0) {
+    errors.push(
+      `本地 ${repoLabel} 工作树存在 ${repo.dirtyFiles.length} 项未提交改动（${repo.dirtyFiles.slice(0, 3).join(', ')}），禁止直接触发绑定 origin/main 的 Cloudflare Pages 构建`
+    )
+  }
+  if (!isRepoSyncedWithOriginMain(repo)) {
+    const headShort = (repo.headSha || 'none').slice(0, 8)
+    const mainShort = (repo.originMainSha || 'none').slice(0, 8)
+    errors.push(
+      `本地 ${repoLabel} HEAD (${headShort}) 与 origin/main (${mainShort}) 存在差异，请先提交、建 PR 并合入 main，或传 --trigger-deploy=false 仅做配置/预构建同步`
+    )
+  }
+}
+
+export function evaluateDeployGitGuard({
+  rootRepo,
+  starterRepo = null,
+  triggerDeploy = true,
+  triggerStarterCf = false,
+  skipGitGuard = false
+} = {}) {
+  if (!triggerDeploy && !triggerStarterCf) {
+    return {
+      allowed: true,
+      enforced: false,
+      bypassed: false,
+      mode: 'sync-only',
+      errors: [],
+      warnings: []
+    }
+  }
+
+  const errors = []
+  if (triggerDeploy) {
+    validateRepoSyncForDeploy(rootRepo, 'NotionNext', errors)
+  }
+  if (triggerStarterCf && starterRepo) {
+    validateRepoSyncForDeploy(starterRepo, 'tangly-sites', errors)
+  }
+
+  if (errors.length > 0 && skipGitGuard) {
+    return {
+      allowed: true,
+      enforced: true,
+      bypassed: true,
+      mode: 'bypassed',
+      errors: [],
+      warnings: errors
+    }
+  }
+
+  return {
+    allowed: errors.length === 0,
+    enforced: true,
+    bypassed: false,
+    mode: 'strict',
+    errors,
+    warnings: []
+  }
+}
+
 async function runDeploy(args) {
   requireAuthorization(args, 'deploy')
+  const triggerDeploy = args['trigger-deploy'] !== 'false'
+  const triggerStarterCf = args['trigger-starter-cf'] === 'yes'
+  const skipGitGuard = args['allow-unsynced-deploy'] === 'yes'
+  const skipCfConfig = Boolean(args['skip-cf-config'])
+  const rawTriggerProjects = args['trigger-projects']
+  const triggerProjectKeys =
+    typeof rawTriggerProjects === 'string' && rawTriggerProjects.trim() !== ''
+      ? rawTriggerProjects
+          .split(',')
+          .map(s => s.trim().toLowerCase())
+          .filter(Boolean)
+      : ['blog', 'seo', ...(triggerStarterCf ? ['starter'] : [])]
+
+  if (triggerDeploy && triggerProjectKeys.length === 0) {
+    throw new Error('Missing valid --trigger-projects list (supported: blog, seo, starter)')
+  }
+  for (const key of triggerProjectKeys) {
+    if (!CF_PROJECTS[key]) {
+      throw new Error(`Unknown project key "${key}" in --trigger-projects (supported: ${Object.keys(CF_PROJECTS).join(', ')})`)
+    }
+  }
+
+  const wtDir = path.resolve(String(args['tangly-sites-dir'] || DEFAULT_WT_STARTER_DIR))
+  const shouldCheckStarterRepo = triggerStarterCf || (triggerDeploy && triggerProjectKeys.includes('starter'))
+
+  const rootRepoState = collectRepoGitState(ROOT_DIR, { fetchOriginMain: triggerDeploy && !skipGitGuard })
+  const starterRepoState = shouldCheckStarterRepo
+    ? collectRepoGitState(wtDir, { fetchOriginMain: !skipGitGuard })
+    : null
+  const gitGuard = evaluateDeployGitGuard({
+    rootRepo: rootRepoState,
+    starterRepo: starterRepoState,
+    triggerDeploy,
+    triggerStarterCf: shouldCheckStarterRepo,
+    skipGitGuard
+  })
+  if (!gitGuard.allowed) {
+    throw new Error(`[git-guard] ${gitGuard.errors.join(' | ')}`)
+  }
+  if (gitGuard.warnings.length > 0) {
+    console.warn(`[git-guard:warning] ${gitGuard.warnings.join(' | ')}`)
+  }
+
   const token = readCloudflareAuthToken()
   if (!token) throw new Error('Missing Cloudflare auth token')
   const accountId = await resolveCfAccountId(token)
@@ -1184,68 +1474,81 @@ async function runDeploy(args) {
     PRODUCT01_DOWNLOAD_URL: process.env.PRODUCT01_DOWNLOAD_URL || ''
   }
 
-  const blogCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'notionnext-org-blog',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NEXT_PUBLIC_SITE_MODE: 'blog',
-      NEXT_PUBLIC_LINK: 'https://blog.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'magzine',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets
+  const makeSkippedCfg = key => ({
+    projectName: CF_PROJECTS[key].name,
+    kvBoundVerified: true,
+    skippedConfig: true,
+    repo: key === 'starter' ? 'tangly-sites' : 'NotionNext'
   })
 
-  const seoCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'notionnext-seo-lesson',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NOTION_PAGE_ID: seoDbId,
-      NEXT_PUBLIC_SITE_MODE: 'seo',
-      NEXT_PUBLIC_LINK: 'https://seo.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'editorial',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_POST_URL_PREFIX: 'playbook',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets,
-    buildConfigPatch: {
-      build_command: 'yarn export',
-      destination_dir: 'out',
-      root_dir: ''
-    }
-  })
+  const blogCfg = skipCfConfig
+    ? makeSkippedCfg('blog')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'notionnext-org-blog',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NEXT_PUBLIC_SITE_MODE: 'blog',
+          NEXT_PUBLIC_LINK: 'https://blog.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'magzine',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets
+      })
+
+  const seoCfg = skipCfConfig
+    ? makeSkippedCfg('seo')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'notionnext-seo-lesson',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NOTION_PAGE_ID: seoDbId,
+          NEXT_PUBLIC_SITE_MODE: 'seo',
+          NEXT_PUBLIC_LINK: 'https://seo.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'editorial',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_POST_URL_PREFIX: 'playbook',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets,
+        buildConfigPatch: {
+          build_command: 'yarn export',
+          destination_dir: 'out',
+          root_dir: ''
+        }
+      })
 
   // Configure tangly-sites-starter & prepare starter build
   let starterSyncMode = 'tangly_sites_prebuilt'
-  const starterCfg = await configureCfProject({
-    token,
-    accountId,
-    projectName: 'tangly-sites-starter',
-    kvId,
-    plainEnvVars: {
-      NODE_VERSION: '22',
-      YARN_VERSION: '1.22.22',
-      NEXT_PUBLIC_SITE_MODE: 'starter',
-      NEXT_PUBLIC_LINK: 'https://starter.tangly1024.com',
-      NEXT_PUBLIC_THEME: 'editorial',
-      NEXT_PUBLIC_THEME_SWITCH: 'false',
-      NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
-      NEXT_PUBLIC_COPILOT_ENABLE: 'true'
-    },
-    secretVars: sharedSecrets
-  })
+  const starterCfg = skipCfConfig
+    ? makeSkippedCfg('starter')
+    : await configureCfProject({
+        token,
+        accountId,
+        projectName: 'tangly-sites-starter',
+        kvId,
+        plainEnvVars: {
+          NODE_VERSION: '22',
+          YARN_VERSION: '1.22.22',
+          NEXT_PUBLIC_SITE_MODE: 'starter',
+          NEXT_PUBLIC_LINK: 'https://starter.tangly1024.com',
+          NEXT_PUBLIC_THEME: 'editorial',
+          NEXT_PUBLIC_THEME_SWITCH: 'false',
+          NEXT_PUBLIC_TANGLY_MATRIX_BAR: 'true',
+          NEXT_PUBLIC_COPILOT_ENABLE: 'true'
+        },
+        secretVars: sharedSecrets
+      })
 
   let starterSyncResult = null
   if (starterCfg.repo === 'tangly-sites' && !args['skip-starter-export']) {
@@ -1276,16 +1579,13 @@ async function runDeploy(args) {
     } else {
       console.log('[matrix:deploy] Reusing verified local starter out/ build')
     }
-    const wtDir = path.resolve(String(args['tangly-sites-dir'] || DEFAULT_WT_STARTER_DIR))
     starterSyncResult = syncStarterPrebuiltToTanglySites(wtDir)
   }
 
   let deploymentsTriggered = {}
-  if (args['trigger-deploy'] !== 'false') {
-    deploymentsTriggered.blog = (await triggerCfDeployment(token, accountId, 'notionnext-org-blog'))?.id
-    deploymentsTriggered.seo = (await triggerCfDeployment(token, accountId, 'notionnext-seo-lesson'))?.id
-    if (args['trigger-starter-cf'] === 'yes') {
-      deploymentsTriggered.starter = (await triggerCfDeployment(token, accountId, 'tangly-sites-starter'))?.id
+  if (triggerDeploy) {
+    for (const key of triggerProjectKeys) {
+      deploymentsTriggered[key] = await triggerCfDeployment(token, accountId, CF_PROJECTS[key].name)
     }
   }
 
@@ -1294,6 +1594,12 @@ async function runDeploy(args) {
     mode: 'deploy',
     accountId,
     kvId,
+    gitGuard: {
+      ...gitGuard,
+      rootHead: rootRepoState.headSha.slice(0, 8),
+      rootOriginMain: rootRepoState.originMainSha.slice(0, 8),
+      rootDirtyCount: rootRepoState.dirtyFiles.length
+    },
     projects: { blog: blogCfg, seo: seoCfg, starter: starterCfg },
     starterSyncMode,
     starterSyncResult,
@@ -1315,12 +1621,14 @@ function findChromiumBinary() {
   return ''
 }
 
-async function captureMatrixScreenshots(urls = []) {
+async function captureMatrixScreenshots(urls = [], options = {}) {
   const chromeExe = findChromiumBinary()
   if (!chromeExe) {
     return { pass: false, skipped: true, reason: 'Chromium not found in ms-playwright' }
   }
-  const shotDir = path.join(RESULTS_DIR, 'screenshots')
+  const shotDir = path.resolve(options.shotDir || path.join(RESULTS_DIR, 'screenshots'))
+  const shotRelDir = path.relative(ROOT_DIR, shotDir).replace(/\\/g, '/')
+  const enforceDensity = options.enforceDensity !== false
   fs.mkdirSync(shotDir, { recursive: true })
   const userDataDir = path.join(RESULTS_DIR, `.tmp-chrome-${Date.now()}`)
   fs.mkdirSync(userDataDir, { recursive: true })
@@ -1330,6 +1638,83 @@ async function captureMatrixScreenshots(urls = []) {
     ['--headless=new', '--disable-gpu', '--no-sandbox', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${userDataDir}`, 'about:blank'],
     { stdio: 'ignore' }
   )
+
+  const DENSITY_HELPER_JS = `
+    function measureH1Metrics() {
+      const h1 = document.querySelector('h1');
+      if (!h1) return { lines: 0, minLineChars: 0, lastLineChars: 0 };
+      const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
+      const charRects = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        const text = node.textContent || '';
+        for (let i = 0; i < text.length; i++) {
+          if (!/\\S/.test(text[i])) continue;
+          const range = document.createRange();
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const rect = range.getClientRects()[0];
+          if (rect && rect.width > 0 && rect.height > 0) {
+            charRects.push(rect);
+          }
+        }
+      }
+      if (charRects.length === 0) return { lines: 0, minLineChars: 0, lastLineChars: 0 };
+      const lines = [];
+      for (const rect of charRects) {
+        const existing = lines.find(l => Math.abs(l.top - rect.top) <= 6);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          lines.push({ top: rect.top, count: 1 });
+        }
+      }
+      const counts = lines.map(l => l.count);
+      return {
+        lines: lines.length,
+        minLineChars: Math.min(...counts),
+        lastLineChars: counts[counts.length - 1] || 0
+      };
+    }
+    function measureDensity(siteKey, isMobile) {
+      const h1Metrics = measureH1Metrics();
+      const visibleInputs = Array.from(document.querySelectorAll('input[type="text"]')).filter(el => el.offsetParent !== null);
+      const truncatedInputs = visibleInputs
+        .filter(el => el.value && el.scrollWidth > el.clientWidth + 2)
+        .map(el => ({ placeholder: el.placeholder, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+      const coreButtons = Array.from(
+        document.querySelectorAll('[data-testid="seo-audit-submit"], [data-testid="mvp-sandbox-submit"], [data-testid="starter-shelf-card"] button')
+      ).filter(el => el.offsetParent !== null);
+      const longButtons = coreButtons
+        .map(el => el.innerText.replace(/\\s+/g, ' ').trim())
+        .filter(txt => txt.length > 18);
+
+      const extra = {};
+      if (siteKey === 'seo-home') {
+        const visibleCards = Array.from(document.querySelectorAll('[data-testid="seo-playbook-card"]')).filter(el => el.offsetParent !== null);
+        const cardLengths = visibleCards.map(el => el.innerText.replace(/\\s+/g, ' ').trim().length);
+        extra.visibleCardCount = visibleCards.length;
+        extra.maxCardChars = cardLengths.length ? Math.max(...cardLengths) : 0;
+        extra.totalPlaybookLinks = document.querySelectorAll('a[href*="/playbook/"]').length;
+      } else if (siteKey === 'starter-home') {
+        const shelfCards = Array.from(document.querySelectorAll('[data-testid="starter-shelf-card"]'));
+        const shelfLengths = shelfCards.map(el => el.innerText.replace(/\\s+/g, ' ').trim().length);
+        const presets = Array.from(document.querySelectorAll('[data-testid^="preset-"]')).filter(el => el.offsetParent !== null);
+        const tops = presets.map(el => el.getBoundingClientRect().top);
+        extra.shelfCardCount = shelfCards.length;
+        extra.maxShelfChars = shelfLengths.length ? Math.max(...shelfLengths) : 0;
+        extra.presetTopSpan = tops.length ? Math.round(Math.max(...tops) - Math.min(...tops)) : 0;
+      } else if (siteKey === 'seo-playbook') {
+        const widget = document.querySelector('[data-testid="micro-audit-widget"]');
+        const bg = widget ? getComputedStyle(widget).backgroundColor : '';
+        const m = bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/i);
+        const rgb = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [255, 255, 255];
+        extra.widgetBg = bg;
+        extra.widgetIsDark = rgb[0] < 60 && rgb[1] < 60 && rgb[2] < 60;
+      }
+      return { h1Metrics, truncatedInputs, longButtons, isMobile, ...extra };
+    }
+  `
 
   const results = []
   try {
@@ -1384,21 +1769,38 @@ async function captureMatrixScreenshots(urls = []) {
       await send('Page.navigate', { url: target.url })
       await new Promise(r => setTimeout(r, 1800))
       const desktopInspect = await evalJs(`
+        ${DENSITY_HELPER_JS}
         const bar = document.querySelector('[data-testid="tangly-matrix-bar"]');
         return {
           title: document.title,
           hasMatrixBar: Boolean(bar),
           barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
-          overflowDesktop: document.documentElement.scrollWidth > window.innerWidth + 2
+          overflowDesktop: document.documentElement.scrollWidth > window.innerWidth + 2,
+          density: measureDensity(${JSON.stringify(target.key)}, false)
         };
       `)
       const desktopShot = await send('Page.captureScreenshot', { format: 'png' })
       const dPath = path.join(shotDir, `${target.key}-desktop.png`)
       fs.writeFileSync(dPath, Buffer.from(desktopShot.data, 'base64'))
 
+      let lowerDesktopScreenshot = ''
+      if (target.lowerSelector) {
+        await evalJs(`
+          const el = document.querySelector(${JSON.stringify(target.lowerSelector)});
+          if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' });
+        `)
+        await new Promise(r => setTimeout(r, 350))
+        const lowerShot = await send('Page.captureScreenshot', { format: 'png' })
+        const lPath = path.join(shotDir, `${target.key}-lower-desktop.png`)
+        fs.writeFileSync(lPath, Buffer.from(lowerShot.data, 'base64'))
+        lowerDesktopScreenshot = `${shotRelDir}/${target.key}-lower-desktop.png`
+        await evalJs(`window.scrollTo(0, 0);`)
+      }
+
       await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
       await new Promise(r => setTimeout(r, 700))
       const mobileInspect = await evalJs(`
+        ${DENSITY_HELPER_JS}
         const bar = document.querySelector('[data-testid="tangly-matrix-bar"]');
         const barRect = bar ? bar.getBoundingClientRect() : null;
         const links = bar ? Array.from(bar.querySelectorAll('nav a')) : [];
@@ -1413,20 +1815,58 @@ async function captureMatrixScreenshots(urls = []) {
         return {
           overflowMobile: document.documentElement.scrollWidth > window.innerWidth + 2,
           mobileBarHeight: barRect ? Math.round(barRect.height) : 0,
-          mobileNavSingleLine
+          mobileNavSingleLine,
+          density: measureDensity(${JSON.stringify(target.key)}, true)
         };
       `)
       const mobileShot = await send('Page.captureScreenshot', { format: 'png' })
       const mPath = path.join(shotDir, `${target.key}-mobile.png`)
       fs.writeFileSync(mPath, Buffer.from(mobileShot.data, 'base64'))
 
+      let densityPass = true
+      if (enforceDensity && ['seo-home', 'seo-playbook', 'starter-home'].includes(target.key)) {
+        const dDens = desktopInspect?.density || {}
+        const mDens = mobileInspect?.density || {}
+        const maxH1Lines = target.key === 'seo-playbook' ? 3 : 2
+        const commonOk =
+          (dDens.truncatedInputs || []).length === 0 &&
+          (mDens.truncatedInputs || []).length === 0 &&
+          (dDens.longButtons || []).length === 0 &&
+          (mDens.longButtons || []).length === 0 &&
+          dDens.h1Metrics?.lines >= 1 &&
+          dDens.h1Metrics?.lines <= maxH1Lines &&
+          mDens.h1Metrics?.lines >= 1 &&
+          mDens.h1Metrics?.lines <= maxH1Lines &&
+          dDens.h1Metrics?.lastLineChars >= 2 &&
+          mDens.h1Metrics?.lastLineChars >= 2
+
+        let siteOk = true
+        if (target.key === 'seo-home') {
+          siteOk =
+            dDens.visibleCardCount >= 1 &&
+            dDens.visibleCardCount <= 4 &&
+            dDens.maxCardChars <= 90 &&
+            dDens.totalPlaybookLinks >= 12
+        } else if (target.key === 'starter-home') {
+          siteOk =
+            dDens.shelfCardCount === 3 &&
+            dDens.maxShelfChars <= 150 &&
+            dDens.presetTopSpan <= 4
+        } else if (target.key === 'seo-playbook') {
+          siteOk = dDens.widgetIsDark === true && mDens.widgetIsDark === true
+        }
+        densityPass = commonOk && siteOk
+      }
+
       results.push({
         key: target.key,
         url: target.url,
         desktop: desktopInspect,
         mobile: mobileInspect,
-        desktopScreenshot: `results/matrix/screenshots/${target.key}-desktop.png`,
-        mobileScreenshot: `results/matrix/screenshots/${target.key}-mobile.png`
+        densityPass,
+        desktopScreenshot: `${shotRelDir}/${target.key}-desktop.png`,
+        ...(lowerDesktopScreenshot ? { lowerDesktopScreenshot } : {}),
+        mobileScreenshot: `${shotRelDir}/${target.key}-mobile.png`
       })
     }
     ws.close()
@@ -1438,14 +1878,19 @@ async function captureMatrixScreenshots(urls = []) {
           !r.desktop?.overflowDesktop &&
           !r.mobile?.overflowMobile &&
           r.mobile?.mobileBarHeight === 28 &&
-          r.mobile?.mobileNavSingleLine === true
+          r.mobile?.mobileNavSingleLine === true &&
+          r.densityPass === true
       ) && logs.length === 0
     return { pass, results, exceptionCount: logs.length }
   } finally {
     try {
       proc.kill()
     } catch {}
-    setTimeout(() => fs.rmSync(userDataDir, { recursive: true, force: true }), 800)
+    setTimeout(() => {
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+      } catch {}
+    }, 800)
   }
 }
 
@@ -1725,9 +2170,9 @@ async function runVerify(args) {
   if (args.screenshots) {
     uiScreenshots = await captureMatrixScreenshots([
       { key: 'blog-home', url: `${blogBase}/` },
-      { key: 'seo-home', url: `${seoBase}/` },
+      { key: 'seo-home', url: `${seoBase}/`, lowerSelector: '#playbook' },
       { key: 'seo-playbook', url: `${seoBase}/playbook/llms-txt-and-machine-readable-authority` },
-      { key: 'starter-home', url: `${starterBase}/` }
+      { key: 'starter-home', url: `${starterBase}/`, lowerSelector: '#shelf' }
     ])
   }
 
@@ -1743,6 +2188,452 @@ async function runVerify(args) {
   const ev = writeEvidence('verify-live-latest.json', report)
   console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
   if (!report.ok) process.exitCode = 1
+}
+
+const STATIC_MIME_MAP = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8'
+}
+
+async function startStaticExportServer(rootDir) {
+  const absRoot = path.resolve(rootDir)
+  const server = http.createServer((req, res) => {
+    const rawPath = String(req.url || '/').split('?')[0]
+    let decoded = '/'
+    try {
+      decoded = decodeURIComponent(rawPath)
+    } catch {
+      res.writeHead(400)
+      res.end('Bad request')
+      return
+    }
+    const cleanRel = path.posix.normalize(decoded).replace(/^\/+/, '')
+    const candidates = []
+    if (!cleanRel) {
+      candidates.push(path.join(absRoot, 'index.html'))
+    } else {
+      candidates.push(path.join(absRoot, cleanRel))
+      if (!path.extname(cleanRel)) {
+        candidates.push(path.join(absRoot, `${cleanRel}.html`))
+        candidates.push(path.join(absRoot, cleanRel, 'index.html'))
+      }
+    }
+    let chosen = ''
+    for (const cand of candidates) {
+      const resolved = path.resolve(cand)
+      if (!resolved.startsWith(absRoot)) continue
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        chosen = resolved
+        break
+      }
+    }
+    if (!chosen) {
+      const notFoundPage = path.join(absRoot, '404.html')
+      res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(fs.existsSync(notFoundPage) ? fs.readFileSync(notFoundPage) : 'Not Found')
+      return
+    }
+    const ext = path.extname(chosen).toLowerCase()
+    res.writeHead(200, { 'content-type': STATIC_MIME_MAP[ext] || 'application/octet-stream' })
+    fs.createReadStream(chosen).pipe(res)
+  })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const addr = server.address()
+  return { server, baseUrl: `http://127.0.0.1:${addr.port}` }
+}
+
+async function runVerifyLocalUi(args) {
+  requireAuthorization(args, 'verify-local-ui')
+  const hasSeoArg = Boolean(args['seo-dir'])
+  const hasStarterArg = Boolean(args['starter-dir'])
+  const checkSeo = hasSeoArg || !hasStarterArg
+  const checkStarter = hasStarterArg || !hasSeoArg
+
+  const seoDir = checkSeo ? path.resolve(String(args['seo-dir'] || '.tmp-out-seo')) : ''
+  const starterDir = checkStarter ? path.resolve(String(args['starter-dir'] || '.tmp-out-starter')) : ''
+  if (checkSeo && !fs.existsSync(path.join(seoDir, 'index.html'))) {
+    throw new Error(`Missing index.html in --seo-dir: ${seoDir}`)
+  }
+  if (checkStarter && !fs.existsSync(path.join(starterDir, 'index.html'))) {
+    throw new Error(`Missing index.html in --starter-dir: ${starterDir}`)
+  }
+
+  let seoExportOk = true
+  if (checkSeo) {
+    const seoHtml = fs.readFileSync(path.join(seoDir, 'index.html'), 'utf8')
+    const seoSitemap = fs.existsSync(path.join(seoDir, 'sitemap.xml'))
+      ? fs.readFileSync(path.join(seoDir, 'sitemap.xml'), 'utf8')
+      : ''
+    const playbookSamplePath = path.join(seoDir, 'playbook', 'llms-txt-and-machine-readable-authority.html')
+    const playbookAltPath = path.join(seoDir, 'playbook', 'llms-txt-and-machine-readable-authority', 'index.html')
+    const playbookHtml = fs.existsSync(playbookSamplePath)
+      ? fs.readFileSync(playbookSamplePath, 'utf8')
+      : fs.existsSync(playbookAltPath)
+        ? fs.readFileSync(playbookAltPath, 'utf8')
+        : ''
+    seoExportOk =
+      seoHtml.includes('Tangly SEO') &&
+      (seoSitemap.match(/\/playbook\//g) || []).length >= 12 &&
+      fs.existsSync(path.join(seoDir, 'llms.txt')) &&
+      playbookHtml.includes('llms.txt') &&
+      !playbookHtml.includes('上一篇')
+  }
+
+  let starterExportOk = true
+  if (checkStarter) {
+    const starterHtml = fs.readFileSync(path.join(starterDir, 'index.html'), 'utf8')
+    starterExportOk =
+      starterHtml.includes('Tangly Launchpad') &&
+      !/LP-001|LP-020|LP-100/.test(starterHtml) &&
+      fs.existsSync(path.join(starterDir, 'llms.txt'))
+  }
+
+  const seoServer = checkSeo ? await startStaticExportServer(seoDir) : null
+  const starterServer = checkStarter ? await startStaticExportServer(starterDir) : null
+  const targets = []
+  if (seoServer) {
+    targets.push(
+      { key: 'seo-home', url: `${seoServer.baseUrl}/`, lowerSelector: '#playbook' },
+      { key: 'seo-playbook', url: `${seoServer.baseUrl}/playbook/llms-txt-and-machine-readable-authority` }
+    )
+  }
+  if (starterServer) {
+    targets.push({ key: 'starter-home', url: `${starterServer.baseUrl}/`, lowerSelector: '#shelf' })
+  }
+
+  let uiScreenshots
+  try {
+    uiScreenshots = await captureMatrixScreenshots(targets, {
+      shotDir: path.join(RESULTS_DIR, 'screenshots', 'local-preview'),
+      enforceDensity: true
+    })
+  } finally {
+    if (seoServer) {
+      seoServer.server.closeAllConnections?.()
+      await new Promise(r => seoServer.server.close(r))
+    }
+    if (starterServer) {
+      starterServer.server.closeAllConnections?.()
+      await new Promise(r => starterServer.server.close(r))
+    }
+  }
+
+  const report = {
+    ok: seoExportOk && starterExportOk && Boolean(uiScreenshots?.pass),
+    mode: 'verify-local-ui',
+    verifiedAt: new Date().toISOString(),
+    scope: { seo: checkSeo, starter: checkStarter },
+    exportChecks: {
+      ...(checkSeo ? { seoExportOk } : {}),
+      ...(checkStarter ? { starterExportOk } : {})
+    },
+    uiScreenshots
+  }
+  const ev = writeEvidence('verify-local-ui-latest.json', report)
+  console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
+  if (!report.ok) process.exitCode = 1
+}
+
+export function isCommitShaMatched(commitHash, expectedSha) {
+  const expected = String(expectedSha || '').trim().toLowerCase()
+  if (!expected) return true
+  const actual = String(commitHash || '').trim().toLowerCase()
+  if (!actual) return false
+  return actual.startsWith(expected)
+}
+
+export function evaluateDeployStatusSnapshot(entries) {
+  const list = Array.isArray(entries) ? entries : []
+  const allReady = list.length > 0 && list.every(e => Boolean(e?.ready))
+  const anyFailed = list.some(e => Boolean(e?.failed))
+  const pendingProjects = list.filter(e => !e?.ready && !e?.failed).map(e => e.projectKey || e.projectName)
+  const failedProjects = list.filter(e => Boolean(e?.failed)).map(e => e.projectKey || e.projectName)
+  const exitCode = allReady ? 0 : anyFailed ? 1 : 2
+  return {
+    allReady,
+    anyFailed,
+    pendingProjects,
+    failedProjects,
+    exitCode,
+    projects: list
+  }
+}
+
+export function selectEffectiveProductionDeployment({ canonicalDeployment = null, deployments = [], expectedSha = '' } = {}) {
+  const list = Array.isArray(deployments) ? deployments : []
+  const prodDeps = list.filter(d => d?.environment === 'production')
+  const expected = String(expectedSha || '').trim()
+
+  if (expected) {
+    if (
+      canonicalDeployment &&
+      isCommitShaMatched(canonicalDeployment?.deployment_trigger?.metadata?.commit_hash, expected) &&
+      canonicalDeployment?.latest_stage?.status === 'success'
+    ) {
+      return canonicalDeployment
+    }
+    const matchedProd = prodDeps.find(d => isCommitShaMatched(d?.deployment_trigger?.metadata?.commit_hash, expected))
+    if (matchedProd) return matchedProd
+    return canonicalDeployment || prodDeps[0] || list[0] || null
+  }
+
+  const activeProd = prodDeps.find(d => d?.latest_stage?.status === 'active')
+  if (activeProd) return activeProd
+  return canonicalDeployment || prodDeps[0] || list[0] || null
+}
+
+export function selectQueuedDeploymentsToCancel({
+  projectName,
+  deployments = [],
+  keepProjects = [],
+  includeActivePreview = true
+} = {}) {
+  const keepSet = new Set((keepProjects || []).map(s => String(s || '').trim()).filter(Boolean))
+  if (keepSet.has(String(projectName || '').trim())) return []
+
+  const list = Array.isArray(deployments) ? deployments : []
+  return list.filter(d => {
+    const stageName = String(d?.latest_stage?.name || '')
+    const stageStatus = String(d?.latest_stage?.status || '')
+    const envName = String(d?.environment || '')
+    if (['success', 'failure', 'canceled'].includes(stageStatus)) return false
+    if (envName === 'production' && stageName !== 'queued') return false
+    if (stageName === 'queued' && stageStatus === 'active') return true
+    return Boolean(includeActivePreview && envName === 'preview' && stageStatus === 'active')
+  })
+}
+
+async function runDeployStatus(args) {
+  const rawProjects = String(args.projects || 'blog,seo,starter')
+  const projectKeys = rawProjects
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean)
+  if (projectKeys.length === 0) {
+    throw new Error('Missing valid --projects list (supported: blog, seo, starter)')
+  }
+  for (const key of projectKeys) {
+    if (!CF_PROJECTS[key]) {
+      throw new Error(`Unknown project key "${key}" in --projects (supported: ${Object.keys(CF_PROJECTS).join(', ')})`)
+    }
+  }
+
+  const token = readCloudflareAuthToken()
+  if (!token) throw new Error('Missing Cloudflare auth token')
+  const accountId = await resolveCfAccountId(token)
+
+  const entries = await Promise.all(
+    projectKeys.map(async key => {
+      const proj = CF_PROJECTS[key]
+      const [projectMeta, list] = await Promise.all([
+        cfApiRequest(token, `/accounts/${accountId}/pages/projects/${encodeURIComponent(proj.name)}`).catch(() => null),
+        cfApiRequest(
+          token,
+          `/accounts/${accountId}/pages/projects/${encodeURIComponent(proj.name)}/deployments?per_page=8`
+        )
+      ])
+      const expectedSha = String(args[`expect-${key}-sha`] || '').trim()
+      const canonicalDeployment = projectMeta?.canonical_deployment || null
+      const dep = selectEffectiveProductionDeployment({
+        canonicalDeployment,
+        deployments: list,
+        expectedSha
+      })
+      const deploymentId = dep?.id || ''
+      const canonicalDeploymentId = canonicalDeployment?.id || ''
+      const commitHash = String(dep?.deployment_trigger?.metadata?.commit_hash || '')
+      const stageName = String(dep?.latest_stage?.name || '')
+      const stageStatus = String(dep?.latest_stage?.status || '')
+      const shaMatched = isCommitShaMatched(commitHash, expectedSha)
+      const failed = stageStatus === 'failure' || stageStatus === 'canceled'
+      const ready = stageStatus === 'success' && shaMatched
+
+      let tailLogs
+      if ((args.logs || failed) && deploymentId) {
+        const logRes = await cfApiRequest(
+          token,
+          `/accounts/${accountId}/pages/projects/${encodeURIComponent(proj.name)}/deployments/${encodeURIComponent(deploymentId)}/history/logs`
+        ).catch(() => null)
+        const logData = Array.isArray(logRes?.data) ? logRes.data : []
+        tailLogs = logData
+          .map(item => String(item?.line || '').trimEnd())
+          .filter(Boolean)
+          .slice(-30)
+          .map(line => redactSecrets(line))
+      }
+
+      return {
+        projectKey: key,
+        projectName: proj.name,
+        siteUrl: proj.url,
+        deploymentId,
+        canonicalDeploymentId,
+        isCanonical: Boolean(canonicalDeploymentId && deploymentId && canonicalDeploymentId === deploymentId),
+        deployUrl: dep?.url || '',
+        createdOn: dep?.created_on || '',
+        branch: dep?.deployment_trigger?.metadata?.branch || '',
+        commitHash,
+        commitShort: commitHash ? commitHash.slice(0, 8) : '',
+        commitMessage: String(dep?.deployment_trigger?.metadata?.commit_message || '').split(/\r?\n/)[0],
+        stageName,
+        stageStatus,
+        expectedSha,
+        shaMatched,
+        ready,
+        failed,
+        ...(tailLogs ? { tailLogs } : {})
+      }
+    })
+  )
+
+  const summary = evaluateDeployStatusSnapshot(entries)
+  const report = {
+    ok: summary.allReady,
+    mode: 'deploy-status',
+    checkedAt: new Date().toISOString(),
+    accountId,
+    ...summary
+  }
+  const ev = writeEvidence('deploy-status-latest.json', report)
+  console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
+  process.exitCode = summary.exitCode
+}
+
+async function runCancelQueued(args) {
+  const dryRun = Boolean(args['dry-run'])
+  if (!dryRun) {
+    requireAuthorization(args, 'cancel-queued')
+  }
+  const rawKeep = String(args['keep-projects'] || 'notionnext-seo-lesson,tangly-sites-starter')
+  const keepProjects = rawKeep
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+  const includeActivePreview = args['include-active-preview'] !== 'false'
+
+  const token = readCloudflareAuthToken()
+  if (!token) throw new Error('Missing Cloudflare auth token')
+  const accountId = await resolveCfAccountId(token)
+
+  const allProjects = []
+  const seenProjectNames = new Set()
+  for (let page = 1; page <= 10; page++) {
+    const batch = await cfApiRequest(token, `/accounts/${accountId}/pages/projects?page=${page}`)
+    if (!Array.isArray(batch) || batch.length === 0) break
+    let added = 0
+    for (const proj of batch) {
+      const name = String(proj?.name || '').trim()
+      if (!name || seenProjectNames.has(name)) continue
+      seenProjectNames.add(name)
+      allProjects.push(proj)
+      added += 1
+    }
+    if (added === 0) break
+  }
+
+  const activeBuilding = []
+  const candidates = []
+
+  await Promise.all(
+    allProjects.map(async proj => {
+      const projectName = String(proj?.name || '')
+      if (!projectName) return
+      const list = await cfApiRequest(
+        token,
+        `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments?per_page=8`
+      ).catch(() => [])
+      const deps = Array.isArray(list) ? list : []
+
+      for (const d of deps) {
+        const stageName = String(d?.latest_stage?.name || '')
+        const stageStatus = String(d?.latest_stage?.status || '')
+        if (stageStatus === 'active' && ['initialize', 'clone_repo', 'build', 'deploy'].includes(stageName)) {
+          activeBuilding.push({
+            projectName,
+            deploymentId: d?.id || '',
+            environment: d?.environment || '',
+            branch: d?.deployment_trigger?.metadata?.branch || '',
+            commitShort: String(d?.deployment_trigger?.metadata?.commit_hash || '').slice(0, 8),
+            stageName,
+            stageStatus,
+            createdOn: d?.created_on || ''
+          })
+        }
+      }
+
+      const selected = selectQueuedDeploymentsToCancel({
+        projectName,
+        deployments: deps,
+        keepProjects,
+        includeActivePreview
+      })
+      for (const d of selected) {
+        candidates.push({
+          projectName,
+          deploymentId: d?.id || '',
+          environment: d?.environment || '',
+          branch: d?.deployment_trigger?.metadata?.branch || '',
+          commitShort: String(d?.deployment_trigger?.metadata?.commit_hash || '').slice(0, 8),
+          stageName: d?.latest_stage?.name || '',
+          stageStatus: d?.latest_stage?.status || '',
+          createdOn: d?.created_on || ''
+        })
+      }
+    })
+  )
+
+  const canceled = []
+  const errors = []
+  if (!dryRun) {
+    for (const item of candidates) {
+      try {
+        await cfApiRequest(
+          token,
+          `/accounts/${accountId}/pages/projects/${encodeURIComponent(item.projectName)}/deployments/${encodeURIComponent(item.deploymentId)}`,
+          { method: 'DELETE' }
+        )
+        canceled.push(item)
+      } catch (err) {
+        errors.push({ ...item, error: err.message })
+      }
+    }
+  }
+
+  const report = {
+    ok: errors.length === 0 || canceled.length > 0,
+    mode: 'cancel-queued',
+    dryRun,
+    checkedAt: new Date().toISOString(),
+    accountId,
+    keepProjects,
+    scannedProjects: allProjects.length,
+    activeBuilding,
+    candidateCount: candidates.length,
+    candidates,
+    canceledCount: canceled.length,
+    canceled,
+    errorCount: errors.length,
+    errors
+  }
+  const ev = writeEvidence('cancel-queued-latest.json', report)
+  console.log(JSON.stringify({ ...report, evidenceFile: ev }, null, 2))
+  if (!dryRun && errors.length > 0 && canceled.length === 0) {
+    process.exitCode = 1
+  }
 }
 
 async function runRollback(args) {
@@ -1794,16 +2685,24 @@ export async function main() {
       return runSetupWebhook(args)
     case 'deploy':
       return runDeploy(args)
+    case 'deploy-status':
+      return runDeployStatus(args)
+    case 'cancel-queued':
+      return runCancelQueued(args)
     case 'verify':
       return runVerify(args)
+    case 'verify-local-ui':
+      return runVerifyLocalUi(args)
     case 'rollback':
       return runRollback(args)
     default:
-      throw new Error(`Unknown command "${args.mode}". Supported: plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | verify | rollback`)
+      throw new Error(`Unknown command "${args.mode}". Supported: plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | cancel-queued | verify | verify-local-ui | rollback`)
   }
 }
 
-main().catch(err => {
-  console.error('[matrix:manage]', err.message)
-  process.exit(1)
-})
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(err => {
+    console.error('[matrix:manage]', err.message)
+    process.exit(1)
+  })
+}

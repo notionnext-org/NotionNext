@@ -359,7 +359,8 @@ export default defineConfig({
           items: [
             { text: 'SEO', link: '/user-guide/operations/seo' },
             { text: '搜索引擎收录', link: '/user-guide/operations/search-engine-index' },
-            { text: '微信公众号', link: '/user-guide/operations/wechat-offical-account' }
+            { text: '微信公众号', link: '/user-guide/operations/wechat-offical-account' },
+            { text: '商业化与 SEO/GEO 实践', link: '/user-guide/operations/commercialization-and-seo' }
           ]
         },
         {

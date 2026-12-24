@@ -88,6 +88,11 @@ const SEO = props => {
           }
         : siteInfo
   const canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\/+$/, '') || LINK
+  const hasThemeQueryParam =
+    Boolean(router?.query?.theme) || /[?&]theme=/i.test(String(router?.asPath || ''))
+  const robotsContent = hasThemeQueryParam
+    ? 'noindex, follow'
+    : meta?.robots || 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
   const TITLE = resolvedSiteInfo?.title || siteConfig('TITLE')
   const title = meta?.title || TITLE
   const description = meta?.description || `${resolvedSiteInfo?.description || ''}`
@@ -182,7 +187,7 @@ const SEO = props => {
         name='viewport'
         content='width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, viewport-fit=cover'
       />
-      <meta name='robots' content={meta?.robots || 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'} />
+      <meta name='robots' content={robotsContent} />
       <meta charSet='UTF-8' />
       <meta name='format-detection' content='telephone=no' />
       <meta name='mobile-web-app-capable' content='yes' />

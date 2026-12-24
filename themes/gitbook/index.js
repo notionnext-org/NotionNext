@@ -7,6 +7,7 @@ import LoadingCover from '@/components/LoadingCover'
 import NotionIcon from '@/components/NotionIcon'
 import NotionPage from '@/components/NotionPage'
 import ShareBar from '@/components/ShareBar'
+import TanglyDocsBridge from '@/components/TanglyDocsBridge'
 import DashboardBody from '@/components/ui/dashboard/DashboardBody'
 import DashboardHeader from '@/components/ui/dashboard/DashboardHeader'
 import { siteConfig } from '@/lib/config'
@@ -173,6 +174,7 @@ const LayoutBase = props => {
               id='container-inner'
               className={`w-full ${fullWidth ? 'px-5' : 'max-w-3xl px-3 lg:px-0'} justify-center mx-auto`}>
               {slotTop}
+              <TanglyDocsBridge variant='banner' />
               <WWAds className='w-full' orientation='horizontal' />
 
               {children}
@@ -201,6 +203,7 @@ const LayoutBase = props => {
                   {/* 桌面端目录 */}
                   <Catalog {...props} />
                   {slotRight}
+                  <TanglyDocsBridge variant='sidebar' />
                   {router.route === '/' && (
                     <>
                       <InfoCard {...props} />
@@ -357,6 +360,8 @@ const LayoutSlug = props => {
               <div id='article-wrapper'>
                 <NotionPage post={post} />
               </div>
+
+              <TanglyDocsBridge variant='footer' />
 
               {/* 分享 */}
               <ShareBar post={post} />

@@ -53,11 +53,18 @@ export default function LazyImage({
   const [imageLoaded, setImageLoaded] = useState(Boolean(priority && src))
 
   /**
-   * 占位图加载成功
+   * 真实图片加载完成回调（仅在已进入真实加载态后透传真实宽高，避免占位图尺寸误判）
    */
-  const handleThumbnailLoaded = () => {
-    if (typeof onLoad === 'function') {
-      // onLoad() // 触发传递的onLoad回调函数
+  const handleThumbnailLoaded = event => {
+    if (typeof onLoad === 'function' && imageLoaded) {
+      const target = event?.currentTarget
+      if (target && target.naturalWidth > 0 && target.naturalHeight > 0) {
+        onLoad({
+          src: target.currentSrc || target.src,
+          naturalWidth: target.naturalWidth,
+          naturalHeight: target.naturalHeight
+        })
+      }
     }
   }
 
@@ -80,9 +87,13 @@ export default function LazyImage({
     const adjustedImageSrc =
       adjustImgSize(src, targetImageWidth) || defaultPlaceholderSrc
     const imageElement = imageRef.current
-    const handleImageLoaded = () => {
+    const handleImageLoaded = loadedImg => {
       if (typeof onLoad === 'function') {
-        onLoad()
+        onLoad({
+          src: adjustedImageSrc,
+          naturalWidth: loadedImg?.naturalWidth || 0,
+          naturalHeight: loadedImg?.naturalHeight || 0
+        })
       }
       setImageLoaded(true)
       if (imageRef.current) {
@@ -96,7 +107,7 @@ export default function LazyImage({
       img.src = adjustedImageSrc
       img.onload = () => {
         setCurrentSrc(adjustedImageSrc)
-        handleImageLoaded(adjustedImageSrc)
+        handleImageLoaded(img)
       }
       img.onerror = handleImageError
       return
@@ -109,7 +120,7 @@ export default function LazyImage({
       img.src = adjustedImageSrc
       img.onload = () => {
         setCurrentSrc(adjustedImageSrc)
-        handleImageLoaded(adjustedImageSrc)
+        handleImageLoaded(img)
       }
       img.onerror = handleImageError
       return
@@ -128,7 +139,7 @@ export default function LazyImage({
             img.src = adjustedImageSrc
             img.onload = () => {
               setCurrentSrc(adjustedImageSrc)
-              handleImageLoaded(adjustedImageSrc)
+              handleImageLoaded(img)
             }
             img.onerror = handleImageError
 

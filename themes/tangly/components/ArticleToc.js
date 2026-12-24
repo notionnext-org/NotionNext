@@ -22,7 +22,7 @@ export default function ArticleToc({ toc = [] }) {
 
     if (headings.length === 0) return
 
-    const onScroll = () => {
+    const syncActive = () => {
       let current = headings[0].id
       for (const h of headings) {
         const top = h.el.getBoundingClientRect().top
@@ -32,9 +32,21 @@ export default function ArticleToc({ toc = [] }) {
       setActiveId(current)
     }
 
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    syncActive()
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      const io = new IntersectionObserver(syncActive, {
+        rootMargin: '-96px 0px -65% 0px',
+        threshold: 0
+      })
+      for (const h of headings) {
+        io.observe(h.el)
+      }
+      return () => io.disconnect()
+    }
+
+    window.addEventListener('scroll', syncActive, { passive: true })
+    return () => window.removeEventListener('scroll', syncActive)
   }, [toc])
 
   if (!Array.isArray(toc) || toc.length === 0) return null

@@ -112,7 +112,13 @@ const ExternalPlugin = props => {
     NOTION_CONFIG
   )
   const TIANLI_KEY = siteConfig('TianliGPT_KEY', null, NOTION_CONFIG)
-  const GLOBAL_JS = siteConfig('GLOBAL_JS', '', NOTION_CONFIG)
+  const DISABLE_GLOBAL_JS =
+    String(process.env.NEXT_PUBLIC_DISABLE_GLOBAL_JS || '')
+      .trim()
+      .toLowerCase() === 'true'
+  const GLOBAL_JS = DISABLE_GLOBAL_JS
+    ? ''
+    : siteConfig('GLOBAL_JS', '', NOTION_CONFIG)
   const CLARITY_ID = siteConfig('CLARITY_ID', null, NOTION_CONFIG)
   const IMG_SHADOW = siteConfig('IMG_SHADOW', null, NOTION_CONFIG)
   const ANIMATE_CSS_URL = siteConfig('ANIMATE_CSS_URL', null, NOTION_CONFIG)
@@ -172,26 +178,30 @@ const ExternalPlugin = props => {
       return () => window.clearTimeout(timeoutId)
     }
 
+    const safeLoad = (url, type) => {
+      Promise.resolve(loadExternalResource(url, type)).catch(() => {})
+    }
+
     const cancelTasks = []
     cancelTasks.push(
       scheduleTask(() => {
-        loadExternalResource('/css/custom.css', 'css')
-        loadExternalResource('/js/custom.js', 'js')
+        safeLoad('/css/custom.css', 'css')
+        safeLoad('/js/custom.js', 'js')
 
         if (IMG_SHADOW) {
-          loadExternalResource('/css/img-shadow.css', 'css')
+          safeLoad('/css/img-shadow.css', 'css')
         }
 
         if (ANIMATE_CSS_URL) {
-          loadExternalResource(ANIMATE_CSS_URL, 'css')
+          safeLoad(ANIMATE_CSS_URL, 'css')
         }
 
         for (const url of externalJsList) {
-          loadExternalResource(url, 'js')
+          safeLoad(url, 'js')
         }
 
         for (const url of externalCssList) {
-          loadExternalResource(url, 'css')
+          safeLoad(url, 'css')
         }
       })
     )
@@ -202,15 +212,19 @@ const ExternalPlugin = props => {
   }, [ANIMATE_CSS_URL, IMG_SHADOW, externalCssList, externalJsList])
 
   const router = useRouter()
+  const routePath = router?.asPath
   useEffect(() => {
+    if (typeof window === 'undefined' || routePath === undefined) return
+    let adsTimer = null
+
     // 异步渲染谷歌广告
     if (ADSENSE_GOOGLE_ID) {
-      setTimeout(() => {
+      adsTimer = window.setTimeout(() => {
         initGoogleAdsense(ADSENSE_GOOGLE_ID)
       }, 3000)
     }
 
-    setTimeout(() => {
+    const innerUrlTimer = window.setTimeout(() => {
       // 映射url
       convertInnerUrl({
         allPages: innerLinkPages,
@@ -218,8 +232,13 @@ const ExternalPlugin = props => {
         innerPageUrlParentPath: INNER_PAGE_URL_PARENT_PATH
       })
     }, 500)
+
+    return () => {
+      if (adsTimer) window.clearTimeout(adsTimer)
+      window.clearTimeout(innerUrlTimer)
+    }
   }, [
-    router,
+    routePath,
     ADSENSE_GOOGLE_ID,
     INNER_PAGE_URL_PARENT_PATH,
     innerLinkPages,

@@ -1,10 +1,10 @@
-import LazyImage from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import NotionPage from '@/components/NotionPage'
 import SmartLink from '@/components/SmartLink'
 import { useGlobal } from '@/lib/global'
 import { edConfig, getPostHref } from '../lib/configHelper'
 import CategoryItem from './CategoryItem'
+import SmartCoverImage from './SmartCoverImage'
 
 /**
  * 首屏头条主文章（无重外框杂志风，垂直弹性撑满保证底边齐平）
@@ -23,20 +23,19 @@ const PostItemCardTop = ({ post, showSummary }) => {
     <article className='group flex h-full flex-col justify-between'>
       <div>
         {showCover && (
-          <SmartLink
-            href={href}
-            className='relative block overflow-hidden rounded-xl'
-            style={{ border: '1px solid var(--ed-line)' }}>
-            <div className='aspect-[16/10] w-full overflow-hidden'>
-              <LazyImage
-                priority
-                alt={post?.title}
-                src={post?.pageCoverThumbnail}
-                width={960}
-                height={600}
-                className='ed-media-img h-full w-full object-cover'
-              />
-            </div>
+          <SmartLink href={href} className='relative block overflow-hidden rounded-xl'>
+            <SmartCoverImage
+              mode='card'
+              priority
+              alt={post?.title}
+              src={post?.pageCoverThumbnail}
+              aspectClass='aspect-[16/9]'
+              targetRatio={16 / 9}
+              width={960}
+              containerClassName='rounded-xl'
+              imgClassName='ed-media-img'
+              style={{ border: '1px solid var(--ed-line)' }}
+            />
           </SmartLink>
         )}
 
