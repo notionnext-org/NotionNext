@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * 三站/多站静态导出（yarn export）后处理脚本：
- * 根据 NEXT_PUBLIC_SITE_MODE=blog|seo|starter|docs 为 out/ 生成站点隔离的
- * robots.txt、llms.txt、sitemap.xml 与 _redirects。
+ * 仅在显式配置 NEXT_PUBLIC_SITE_MODE=home|blog|seo|starter|docs 或
+ * EXPORT_SECURITY_HEADERS / EXPORT_CUSTOM_REDIRECTS / EXPORT_ADS_TXT 时执行，
+ * 避免开源用户默认运行 `yarn export` 时被写入个人站点配置。
  */
 
 import fs from 'node:fs'
@@ -12,6 +13,34 @@ import { fileURLToPath } from 'node:url'
 const ROOT_DIR = process.cwd()
 const OUT_DIR = path.join(ROOT_DIR, 'out')
 const ALLOWED_REDIRECT_STATUS = new Set(['301', '302', '307', '308'])
+const KNOWN_SITE_MODES = new Set(['blog', 'seo', 'starter', 'docs', 'home'])
+
+/**
+ * 仅在显式配置站点模式或导出增强环境变量时运行后处理，
+ * 避免开源用户默认运行 `yarn export` 时被写入个人站点 robots.txt / llms.txt。
+ */
+export function shouldRunMatrixPostProcess(env = process.env) {
+  const mode = String(env?.NEXT_PUBLIC_SITE_MODE || '')
+    .trim()
+    .toLowerCase()
+  if (KNOWN_SITE_MODES.has(mode)) return true
+  if (String(env?.EXPORT_SECURITY_HEADERS || '').trim().toLowerCase() === 'true') {
+    return true
+  }
+  if (String(env?.EXPORT_CUSTOM_REDIRECTS || '').trim().length > 0) return true
+  if (String(env?.EXPORT_ADS_TXT || '').trim().length > 0) return true
+  return false
+}
+
+export function buildAdsTxt(env = process.env) {
+  const raw = String(env?.EXPORT_ADS_TXT || '').trim()
+  if (!raw) return ''
+  const lines = raw
+    .split(/[;\r\n]+/)
+    .map(line => line.trim())
+    .filter(Boolean)
+  return lines.length > 0 ? lines.join('\n') + '\n' : ''
+}
 
 function sanitizeHeaderValue(value) {
   return String(value || '').replace(/[\r\n]+/g, ' ').trim()
@@ -103,25 +132,25 @@ export function mergeCustomRedirectsText(customEntries = [], baseText = '') {
   return combined.length > 0 ? combined.join('\n') + '\n' : ''
 }
 
-function loadEnvModeAndLink() {
-  const mode = String(process.env.NEXT_PUBLIC_SITE_MODE || 'blog')
+export function loadEnvModeAndLink(env = process.env) {
+  const rawMode = String(env?.NEXT_PUBLIC_SITE_MODE || '')
     .trim()
     .toLowerCase()
+  const mode = KNOWN_SITE_MODES.has(rawMode) ? rawMode : ''
   const defaultLinks = {
+    home: 'https://www.tangly1024.com',
     blog: 'https://blog.tangly1024.com',
     docs: 'https://docs.tangly1024.com',
     seo: 'https://seo.tangly1024.com',
     starter: 'https://starter.tangly1024.com'
   }
-  const link = String(
-    process.env.NEXT_PUBLIC_LINK || defaultLinks[mode] || defaultLinks.blog
-  )
+  const link = String(env?.NEXT_PUBLIC_LINK || defaultLinks[mode] || '')
     .trim()
     .replace(/\/+$/, '')
   return { mode, link }
 }
 
-function buildRobotsTxt(link) {
+export function buildRobotsTxt(link) {
   return [
     '# *',
     'User-agent: *',
@@ -203,6 +232,25 @@ export function buildLlmsTxt(mode, link, lessons = []) {
     ].join('\n')
   }
 
+  if (mode === 'home') {
+    return [
+      '# Tangly1024 · AI 实践与独立站矩阵',
+      '',
+      '> Tangly 的个人品牌总入口与 AI 实践门户，聚焦 AI 工具、Agent 工作流、产品实验与跨站导航。',
+      '',
+      '## Primary Portal',
+      `- [Tangly1024 主站](${link}/): 个人理念、公开实验与 AI 实践动态`,
+      '',
+      '## Matrix Ecosystem',
+      '- [Tangly 随笔与交易研究](https://blog.tangly1024.com): 深度随笔、思维认知、交易策略与工程长文',
+      '- [NotionNext 使用说明](https://notionnext.tangly1024.com): 开源免费 Notion 建站工具官方文档',
+      '- [Tangly SEO & GEO Lab](https://seo.tangly1024.com): 30 秒独立站实时体检舱与《2026 SEO & GEO 实战 12 讲》',
+      '- [Tangly Launchpad · 一人公司商业工场](https://starter.tangly1024.com): 3 分钟 MVP 沙盒与 Tangly OS 商业官网套件',
+      '- [Tangly Risk Lab](https://trader.tangly1024.com): 创业与投资风险互动教育实验室',
+      ''
+    ].join('\n')
+  }
+
   return [
     '# Tangly 1024 Blog Matrix',
     '',
@@ -269,7 +317,7 @@ function buildCloudflareRedirectsForSeo() {
   return lines.join('\n') + '\n'
 }
 
-function buildCloudflareRedirectsForStarter() {
+export function buildCloudflareRedirectsForStarter() {
   return [
     '# Cloudflare Pages 301 Redirects for starter.tangly1024.com (Clean legacy project-center drafts)',
     '/project-center / 301',
@@ -277,44 +325,74 @@ function buildCloudflareRedirectsForStarter() {
     '/offers/* /#pricing 301',
     '/startup-assistant / 301',
     '/startup-assistant/* / 301',
+    '/diagnosis /#diagnosis 301',
+    '/diagnosis/* /#diagnosis 301',
+    '/ai-tools /#shelf 301',
+    '/ai-tools/* /#shelf 301',
     ''
   ].join('\n')
 }
 
-function removeSitemapShards() {
-  if (!fs.existsSync(OUT_DIR)) return
-  for (const name of fs.readdirSync(OUT_DIR)) {
+function removeSitemapShards(outDir = OUT_DIR) {
+  if (!fs.existsSync(outDir)) return
+  for (const name of fs.readdirSync(outDir)) {
     if (/^sitemap-\d+\.xml$/i.test(name)) {
-      fs.rmSync(path.join(OUT_DIR, name), { force: true })
+      fs.rmSync(path.join(outDir, name), { force: true })
     }
   }
 }
 
-function main() {
-  if (!fs.existsSync(OUT_DIR)) {
-    console.log('[prepare-site-export] out/ directory does not exist yet; skipping post-process.')
-    return
+export function runMatrixExportPostProcess({
+  rootDir = ROOT_DIR,
+  outDir = path.join(rootDir, 'out'),
+  env = process.env
+} = {}) {
+  if (!shouldRunMatrixPostProcess(env)) {
+    return {
+      ok: true,
+      skipped: true,
+      reason: 'opt-in env not set',
+      script: 'prepare-site-export',
+      outDir
+    }
   }
 
-  const { mode, link } = loadEnvModeAndLink()
-  const playbookPath = path.join(ROOT_DIR, 'data', 'seo-playbook-12.json')
+  if (!fs.existsSync(outDir)) {
+    return {
+      ok: true,
+      skipped: true,
+      reason: 'out directory does not exist',
+      script: 'prepare-site-export',
+      outDir
+    }
+  }
+
+  const { mode, link } = loadEnvModeAndLink(env)
+  const playbookPath = path.join(rootDir, 'data', 'seo-playbook-12.json')
   const lessons = fs.existsSync(playbookPath)
     ? JSON.parse(fs.readFileSync(playbookPath, 'utf8'))?.lessons || []
     : []
   const today = new Date().toISOString().slice(0, 10)
 
-  fs.writeFileSync(path.join(OUT_DIR, 'robots.txt'), buildRobotsTxt(link), 'utf8')
-  fs.writeFileSync(path.join(OUT_DIR, 'llms.txt'), buildLlmsTxt(mode, link, lessons), 'utf8')
-
-  const securityHeadersTxt = buildSecurityHeaders(process.env)
-  if (securityHeadersTxt) {
-    fs.writeFileSync(path.join(OUT_DIR, '_headers'), securityHeadersTxt, 'utf8')
+  if (mode && link) {
+    fs.writeFileSync(path.join(outDir, 'robots.txt'), buildRobotsTxt(link), 'utf8')
+    fs.writeFileSync(path.join(outDir, 'llms.txt'), buildLlmsTxt(mode, link, lessons), 'utf8')
   }
 
-  const customRedirects = parseCustomRedirects(process.env.EXPORT_CUSTOM_REDIRECTS)
+  const adsTxt = buildAdsTxt(env)
+  if (adsTxt) {
+    fs.writeFileSync(path.join(outDir, 'ads.txt'), adsTxt, 'utf8')
+  }
+
+  const securityHeadersTxt = buildSecurityHeaders(env)
+  if (securityHeadersTxt) {
+    fs.writeFileSync(path.join(outDir, '_headers'), securityHeadersTxt, 'utf8')
+  }
+
+  const customRedirects = parseCustomRedirects(env?.EXPORT_CUSTOM_REDIRECTS)
 
   if (mode === 'seo') {
-    removeSitemapShards()
+    removeSitemapShards(outDir)
     const sitemapUrls = [
       { loc: `${link}/`, lastmod: today, changefreq: 'daily', priority: '1.0' },
       ...lessons.map(l => ({
@@ -324,46 +402,58 @@ function main() {
         priority: '0.85'
       }))
     ]
-    fs.writeFileSync(path.join(OUT_DIR, 'sitemap.xml'), buildSitemapXml(sitemapUrls), 'utf8')
+    fs.writeFileSync(path.join(outDir, 'sitemap.xml'), buildSitemapXml(sitemapUrls), 'utf8')
     const redirectsTxt = mergeCustomRedirectsText(customRedirects, buildCloudflareRedirectsForSeo())
-    fs.writeFileSync(path.join(OUT_DIR, '_redirects'), redirectsTxt, 'utf8')
+    fs.writeFileSync(path.join(outDir, '_redirects'), redirectsTxt, 'utf8')
   } else if (mode === 'starter') {
-    removeSitemapShards()
+    removeSitemapShards(outDir)
     const sitemapUrls = [
-      { loc: `${link}/`, lastmod: today, changefreq: 'daily', priority: '1.0' }
+      { loc: `${link}/`, lastmod: today, changefreq: 'daily', priority: '1.0' },
+      { loc: `${link}/orders/lookup`, lastmod: today, changefreq: 'weekly', priority: '0.8' },
+      { loc: `${link}/terms/`, lastmod: today, changefreq: 'monthly', priority: '0.5' },
+      { loc: `${link}/privacy/`, lastmod: today, changefreq: 'monthly', priority: '0.5' },
+      { loc: `${link}/refunds/`, lastmod: today, changefreq: 'monthly', priority: '0.5' }
     ]
-    fs.writeFileSync(path.join(OUT_DIR, 'sitemap.xml'), buildSitemapXml(sitemapUrls), 'utf8')
+    fs.writeFileSync(path.join(outDir, 'sitemap.xml'), buildSitemapXml(sitemapUrls), 'utf8')
     const redirectsTxt = mergeCustomRedirectsText(customRedirects, buildCloudflareRedirectsForStarter())
-    fs.writeFileSync(path.join(OUT_DIR, '_redirects'), redirectsTxt, 'utf8')
+    fs.writeFileSync(path.join(outDir, '_redirects'), redirectsTxt, 'utf8')
   } else if (customRedirects.length > 0) {
     const redirectsTxt = mergeCustomRedirectsText(customRedirects)
-    fs.writeFileSync(path.join(OUT_DIR, '_redirects'), redirectsTxt, 'utf8')
+    fs.writeFileSync(path.join(outDir, '_redirects'), redirectsTxt, 'utf8')
   }
 
   // Ensure legacy static blog routes do not bleed into commercial standalone exports
   if (mode === 'seo' || mode === 'starter') {
     const pruneFiles = ['feed', 'rss', 'category.html', 'tag.html', 'search.html', 'archive.html']
     for (const item of pruneFiles) {
-      const target = path.join(OUT_DIR, item)
+      const target = path.join(outDir, item)
       if (fs.existsSync(target)) {
         fs.rmSync(target, { recursive: true, force: true })
       }
     }
     if (mode === 'starter') {
-      const pbDir = path.join(OUT_DIR, 'playbook')
+      const pbDir = path.join(outDir, 'playbook')
       if (fs.existsSync(pbDir)) fs.rmSync(pbDir, { recursive: true, force: true })
     }
   }
 
-  console.log(
-    JSON.stringify({
-      ok: true,
-      script: 'prepare-site-export',
-      mode,
-      link,
-      outDir: OUT_DIR
-    })
-  )
+  return {
+    ok: true,
+    skipped: false,
+    script: 'prepare-site-export',
+    mode: mode || null,
+    link: link || null,
+    outDir
+  }
+}
+
+function main() {
+  const result = runMatrixExportPostProcess()
+  if (result.skipped) {
+    console.log(`[prepare-site-export] skipped (${result.reason}).`)
+    return
+  }
+  console.log(JSON.stringify(result))
 }
 
 const __filename = fileURLToPath(import.meta.url)

@@ -106,6 +106,18 @@ describe('sitemap-utils', () => {
 
     it('returns null for anchor-only slugs', () => {
       expect(createSiteUrl(baseUrl, '#')).toBeNull()
+      expect(createSiteUrl(baseUrl, '/#home')).toBeNull()
+      expect(createSiteUrl(baseUrl, '#pricing')).toBeNull()
+      expect(createSiteUrl(baseUrl, `${baseUrl}/#team`)).toBeNull()
+    })
+
+    it('strips fragment hash from non-root paths', () => {
+      expect(createSiteUrl(baseUrl, 'article/foo#section')).toBe(
+        'https://example.com/article/foo'
+      )
+      expect(createSiteUrl(baseUrl, `${baseUrl}/about#contact`)).toBe(
+        'https://example.com/about'
+      )
     })
 
     it('keeps same-host absolute URLs', () => {

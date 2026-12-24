@@ -106,6 +106,9 @@ export default defineConfig({
   srcExclude,
   cleanUrls: true,
   lastUpdated: true,
+  sitemap: {
+    hostname: 'https://notionnext.tangly1024.com'
+  },
   vite: {
     css: {
       postcss: {
@@ -120,9 +123,19 @@ export default defineConfig({
     ['link', { rel: 'alternate', type: 'text/plain', title: 'LLM documentation index', href: '/llms.txt' }]
   ],
   transformHead({ pageData }) {
-    return [
+    const head: Array<[string, Record<string, string>]> = [
       ['link', { rel: 'alternate', type: 'text/markdown', title: 'Markdown source', href: `/${pageData.relativePath}` }]
     ]
+    if (pageData.relativePath !== '404.md') {
+      let routePath = `/${pageData.relativePath.replace(/\.md$/, '')}`
+      if (routePath === '/index') {
+        routePath = '/'
+      } else if (routePath.endsWith('/index')) {
+        routePath = routePath.slice(0, -'index'.length)
+      }
+      head.push(['link', { rel: 'canonical', href: `https://notionnext.tangly1024.com${routePath}` }])
+    }
+    return head
   },
   buildEnd(siteConfig) {
     const groups = new Map<string, string[]>()
@@ -153,6 +166,11 @@ export default defineConfig({
     )
     writeFileSync(join(siteConfig.outDir, 'llms.txt'),
       `# NotionNext 使用说明\n\n> NotionNext 部署、配置、主题、开发与社区文档。链接指向本次构建的 Markdown 源文件。\n\n使用说明：先读取 [AI 配置指南](/user-guide/ai-configuration.md)，确认用户站点、版本、部署方式与授权，再查阅对应功能教程并实际验证。手册不提供账户访问权限；不要公开令牌。\n\n${sections.join('\n\n')}\n`)
+    writeFileSync(
+      join(siteConfig.outDir, 'robots.txt'),
+      'User-agent: *\nAllow: /\n\nSitemap: https://notionnext.tangly1024.com/sitemap.xml\n',
+      'utf8'
+    )
   },
   transformHtml(html) {
     return html.replace(/rel="preload stylesheet"/g, 'rel="stylesheet"')
