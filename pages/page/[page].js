@@ -1,7 +1,12 @@
 import { getPublicPostBlockMap } from '@/lib/utils/publicPost'
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
-import { fetchGlobalAllData, getPostBlocks } from '@/lib/db/SiteDataApi'
+import {
+  cleanPostSummaries,
+  fetchGlobalAllData,
+  getPostBlocks
+} from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { formatNotionBlock } from '@/lib/db/notion/getPostBlocks'
 import { adapterNotionBlockMap } from '@/lib/utils/notion.util'
 import { DynamicLayout } from '@/themes/theme'
@@ -57,7 +62,12 @@ export async function getStaticProps({ params: { page }, locale }) {
   props.page = page
 
   // 处理预览
-  if (siteConfig('POST_LIST_PREVIEW', false, props?.NOTION_CONFIG)) {
+  const postListPreview = siteConfig(
+    'POST_LIST_PREVIEW',
+    false,
+    props?.NOTION_CONFIG
+  )
+  if (postListPreview) {
     for (const i in props.posts) {
       const post = props.posts[i]
       if (post.password && post.password !== '') {
@@ -69,9 +79,12 @@ export async function getStaticProps({ params: { page }, locale }) {
         post.blockMap.block = formatNotionBlock(post.blockMap.block)
       }
     }
+  } else {
+    props.posts = cleanPostSummaries(props.posts)
   }
 
   delete props.allPages
+  prunePagePropsForRoute(props, { route: 'page' })
   return {
     props,
     revalidate: process.env.EXPORT
