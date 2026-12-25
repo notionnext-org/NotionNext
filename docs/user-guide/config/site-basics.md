@@ -114,7 +114,7 @@ LANG: 'zh-CN', // e.g 'zh-CN','en-US'  see /lib/lang.js for more.
 ```
 
 ::: tip 提示
-目前已支持的语言有 en-US、zh-CN、zh-HK、zh-TW、fr-FR、tr-TR、ja-JP；您也可以随时向项目发起PR、提交或完善更多的语言翻译。
+目前已支持的语言有 en-US、zh-CN、zh-HK、zh-TW、fr-FR、tr-TR、ja-JP、pt-BR；您也可以随时向项目发起PR、提交或完善更多的语言翻译。
 您也可以直接在站点链接后拼接语言参数，在线体验多语言：
 例如： [https://preview.tangly1024.com/?lang=en-US](https://preview.tangly1024.com/?lang=en-US)
 :::
