@@ -2,16 +2,17 @@ import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { useEffect, useRef, useState } from 'react'
+import CONFIG from '../config'
 import MenuList from './MenuList'
 import MobileNav from './MobileNav'
 import ThemeColorSwitch from './ThemeColorSwitch'
 
-const Header = ({ locale, customNav, customMenu, searchModal }) => {
+const Header = ({ locale, customNav, customMenu, searchModal, rootRef }) => {
   const { isDarkMode, toggleDarkMode } = useGlobal()
   const [showPalette, setShowPalette] = useState(false)
   const panelRef = useRef(null)
   const algoliaEnabled = Boolean(siteConfig('ALGOLIA_APP_ID'))
-  const paletteFixed = siteConfig('FUWARI_THEME_COLOR_FIXED', false)
+  const paletteFixed = siteConfig('FUWARI_THEME_COLOR_FIXED', false, CONFIG)
 
   const handleSearch = () => {
     if (algoliaEnabled) {
@@ -75,7 +76,9 @@ const Header = ({ locale, customNav, customMenu, searchModal }) => {
           </button>
           <MobileNav locale={locale} customNav={customNav} customMenu={customMenu} />
         </div>
-        <ThemeColorSwitch panelRef={panelRef} visible={showPalette && !paletteFixed} />
+        {!paletteFixed && (
+          <ThemeColorSwitch panelRef={panelRef} visible={showPalette} rootRef={rootRef} />
+        )}
       </div>
     </header>
   )
