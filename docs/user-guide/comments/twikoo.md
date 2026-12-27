@@ -21,22 +21,63 @@ Twikoo支持一键导入valine评论数据，您可以很方便地迁移评论�
 
 ### 快速配置
 
-在最新版本中 NotionNext已经 支持该评论插件，配置 方法很简单：
+首次使用 Twikoo，请先按[官方部署指南](https://twikoo.js.org/backend.html)部署后端。已有站点准备升级时，请先阅读[升级到 Twikoo 2.x](#升级到-twikoo-2-x)。
 
-在Vercel后台添加一个环境变量 `NEXT_PUBLIC_COMMENT_ENV_ID` ; 值为您部署好的`twikoo`后台地址。以我的举例：
+在 Vercel 中打开 **NotionNext 博客项目**，进入 **Settings → Environment Variables**，为目标环境（如 Production）添加 `NEXT_PUBLIC_COMMENT_ENV_ID`。如果 Twikoo 也部署在 Vercel，填写后端的完整地址，如 `https://twikoo.example.com`。使用腾讯云开发时填写环境 ID。
 
 ![Untitled](/legacy/35d635ccc0a23f75.png)
 
-配置好redeploy您的项目即可获得如下配置
+按下文核对前端版本，保存配置并重新部署 NotionNext。打开一篇启用了评论的文章，即可看到评论区。
 
 ![Untitled](/legacy/ab22544ca490ee83.png)
 
-::: tip 提示
-问题来了，twikoo的后台地址怎么获得呢？
+## 前端 CDN 配置
+
+NotionNext 从 CDN 加载 Twikoo 前端脚本。升级后端不会自动更新这个脚本。要指定版本或切换 CDN，无需修改源码。
+
+在 **NotionNext 博客项目**中添加环境变量，**Key** 填写 `NEXT_PUBLIC_COMMENT_TWIKOO_CDN_URL`，**Value** 填写完整的脚本地址。以下示例适用于部署在 Vercel 的 Twikoo `2.0.22`，请将版本号换成实际的后端版本。
+
+```text
+https://s4.zstatic.net/npm/twikoo@2.0.22/dist/twikoo.min.js
+```
+
+**只切换 CDN 时，保持脚本版本和后端地址不变。** 例如，要从上面的地址切换到 jsDelivr，将 **Value** 替换为下方地址，保存后重新部署博客。
+
+```text
+https://cdn.jsdelivr.net/npm/twikoo@2.0.22/dist/twikoo.min.js
+```
+
+其他可用地址见 [Twikoo 前端部署文档](https://twikoo.js.org/frontend.html)。腾讯云开发需要使用包含云开发 SDK 的 `twikoo.all.min.js`。
+
+::: warning 只填写公开信息
+`NEXT_PUBLIC_` 开头的变量会在浏览器中使用。数据库连接串 `MONGODB_URI` 只配置在 Twikoo 后端项目中，切勿填入博客的公开变量。
 :::
 
-借助vercel，您可以非常快速地部署自己的twikoo后台，用于储存评论数据。
+## 升级到 Twikoo 2.x
 
+升级前，备份评论数据库，妥善保存 Twikoo 管理面板配置和后端环境变量。记录当前前后端版本、脚本地址和两个项目的可用部署，方便回退。
+
+### 1. 更新 Twikoo 后端
+
+以 Vercel 为例，先查看后端项目 `package.json` 中的 `twikoo-vercel` 依赖。其他平台请参阅 [Twikoo 版本更新指南](https://twikoo.js.org/update.html)。
+
+- 使用官方一键模板且版本为 `latest` 时，进入 **Twikoo 后端项目 → Deployments**，选择 **Redeploy**，取消勾选 **Use existing Build Cache** 后重新部署。
+- 如果依赖固定在旧版本，先将其更新到目标版本再部署。仅重新部署仍会安装原来的版本。
+
+部署完成后，在浏览器中打开 Twikoo 后端地址，确认云函数运行正常，记下返回结果中的 `version`。
+
+### 2. 同步 NotionNext 前端
+
+按[前端 CDN 配置](#前端-cdn-配置)将脚本版本固定为上一步返回的 `version`，重新部署 **NotionNext 博客项目**。后端地址未变时，无需修改 `NEXT_PUBLIC_COMMENT_ENV_ID`。
+
+### 3. 验证与回退
+
+在一篇有历史评论的文章中打开浏览器开发者工具，切换到 **网络（Network）** 面板，刷新页面并滚动到评论区。
+
+1. 搜索 `twikoo`，确认脚本加载成功，地址中的版本号与云函数版本一致。
+2. 检查旧评论能否显示。在测试页面提交一条评论和一条回复，刷新确认后删除测试内容。
+
+如果仍显示旧版本或加载失败，请先查看[常见问题](#faq)。需要回退时，将两个项目恢复到升级前配套的部署，并核对数据库连接。回退部署不会恢复数据库。如需恢复数据库备份，先保存升级后新增的评论，避免覆盖。
 
 ## Twikoo部署步骤
 
@@ -160,7 +201,7 @@ Create Git Repository To ensure you can easily update your project after deployi
 
 ## 配置在NotionNext
 
-将您的twikoo后台地址配置在NotionNext的后台，并redeploy即可。
+取得后端地址后，按[快速配置](#快速配置)填写后端地址和前端脚本地址，重新部署 NotionNext。
 
 ![Untitled](/legacy/1699a663f2cd5e46.png)
 
@@ -202,6 +243,14 @@ twikoo曾经支持在博客列表直接显示文章评论数，但是比较消�
 COMMENT_TWIKOO_COUNT_ENABLE:
     process.env.NEXT_PUBLIC_COMMENT_TWIKOO_COUNT_ENABLE || false, // 博客列表是否显示评论数
 ```
+
+#### 为什么升级后仍显示旧版本？
+
+若浏览器仍请求旧脚本，请检查博客项目的环境变量是否应用到了当前部署环境，以及 Notion 配置表中的 `COMMENT_TWIKOO_CDN_URL` 是否覆盖了环境变量。若云函数仍是旧版，请检查后端项目的依赖版本和构建缓存。
+
+#### 前端脚本加载失败怎么办？
+
+在浏览器中直接打开脚本地址，检查版本号和文件名。若当前网络无法访问该 CDN，按[前端 CDN 配置](#前端-cdn-配置)切换来源。若脚本已加载但评论请求失败，请检查后端地址能否正常访问，以及 Notion 配置表中的 `COMMENT_TWIKOO_ENV_ID` 是否覆盖了 `NEXT_PUBLIC_COMMENT_ENV_ID`。
 
 ## 原文链接
 
