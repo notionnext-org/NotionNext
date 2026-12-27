@@ -21,14 +21,14 @@ Highlights:
 
 The server reads `.env.local` / `.env` / `.env.mcp.local` from the project root (or set `NOTIONNEXT_MCP_ENV_FILE`). Minimum:
 
-```env
+```dotenv
 NOTION_API_TOKEN=            # Notion integration token (create at https://www.notion.so/my-integrations and share your databases with it)
 NOTION_PAGE_ID=              # the page / database id your NotionNext site already uses
 ```
 
 Optional per-type data source ids (unregistered databases are untouchable by default):
 
-```env
+```dotenv
 NOTION_POSTS_DATA_SOURCE_ID=
 NOTION_PAGES_DATA_SOURCE_ID=
 NOTION_RECORDS_DATA_SOURCE_ID=
@@ -39,7 +39,7 @@ NOTION_CONTENT_DATA_SOURCE_ID=   # generic fallback
 
 Optional property-name overrides (defaults match the standard NotionNext template):
 
-```env
+```dotenv
 NOTION_CONTENT_PROP_TITLE=title
 NOTION_CONTENT_PROP_TYPE=type
 NOTION_CONTENT_PROP_STATUS=status

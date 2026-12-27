@@ -6,7 +6,7 @@ NotionNext 默认通过 `CAN_COPY` 控制全站是否允许复制正文。适合
 
 保持默认配置即可：
 
-```env
+```dotenv
 NEXT_PUBLIC_CAN_COPY=true
 ```
 
@@ -37,7 +37,7 @@ false
 
 如果你的站点大部分内容都不希望被复制，可以把全站配置设为：
 
-```env
+```dotenv
 NEXT_PUBLIC_CAN_COPY=false
 ```
 

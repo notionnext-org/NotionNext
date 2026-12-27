@@ -21,14 +21,14 @@ NotionNext Content MCP 是一个内置的 Model Context Protocol（MCP）服务�
 
 MCP 服务器会自动读取项目根目录的 `.env.local` / `.env` / `.env.mcp.local`（也可用 `NOTIONNEXT_MCP_ENV_FILE` 指定任意路径）。最少需要：
 
-```env
+```dotenv
 NOTION_API_TOKEN=            # Notion Integration Token（https://www.notion.so/my-integrations 创建，Internal Integration 并授权给你的数据库）
 NOTION_PAGE_ID=              # NotionNext 站点已使用的页面 / 数据库 ID
 ```
 
 可选：为不同内容类型登记专属 data source（未登记时 AI 无法触碰对应库，这是默认安全边界）：
 
-```env
+```dotenv
 NOTION_POSTS_DATA_SOURCE_ID=
 NOTION_PAGES_DATA_SOURCE_ID=
 NOTION_RECORDS_DATA_SOURCE_ID=
@@ -39,7 +39,7 @@ NOTION_CONTENT_DATA_SOURCE_ID=   # 通用兜底
 
 可选：属性名映射（默认与 NotionNext 标准模板一致，一般无需配置）：
 
-```env
+```dotenv
 NOTION_CONTENT_PROP_TITLE=title
 NOTION_CONTENT_PROP_TYPE=type
 NOTION_CONTENT_PROP_STATUS=status
