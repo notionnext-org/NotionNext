@@ -43,15 +43,8 @@ const Comment = ({ frontMatter, className }) => {
       })
     })
 
-    if (commentRef.current) {
-      observer.observe(commentRef.current)
-    }
-
-    return () => {
-      if (commentRef.current) {
-        observer.unobserve(commentRef.current)
-      }
-    }
+    if (commentRef.current) observer.observe(commentRef.current)
+    return () => observer.disconnect()
   }, [frontMatter])
 
   useEffect(() => {
@@ -63,22 +56,21 @@ const Comment = ({ frontMatter, className }) => {
     if (!hasGiscus && !scrollComment) {
       return
     }
-    if (scrollComment && !hasGiscus) {
-      const cleanPath = stripTransientQueryParamsFromAsPath(router.asPath)
-      window.history.replaceState(window.history.state, '', cleanPath)
-      router
-        .replace(cleanPath, undefined, { scroll: false, shallow: true })
-        .catch(() => {})
-    }
-    if (scrollComment || hasGiscus) {
-      const t = window.setTimeout(() => {
-        document
-          ?.getElementById('comment')
-          ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-      }, 400)
-      return () => window.clearTimeout(t)
-    }
-  }, [router.isReady, router.asPath, router.query])
+    // 点击评论数时提前加载，避免滚动只能到达页面底部的占位符。
+    if (scrollComment && !hasGiscus) setShouldLoad(true)
+    const timer = window.setTimeout(() => {
+      commentRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      // 先定位再清理参数，否则浅路由更新会触发 effect 清理并取消滚动。
+      if (scrollComment && !hasGiscus) {
+        const cleanPath = stripTransientQueryParamsFromAsPath(router.asPath)
+        window.history.replaceState(window.history.state, '', cleanPath)
+        router
+          .replace(cleanPath, undefined, { scroll: false, shallow: true })
+          .catch(() => {})
+      }
+    }, 400)
+    return () => window.clearTimeout(timer)
+  }, [router])
 
   if (!frontMatter || !hasEnabledComments(siteConfig)) {
     return null

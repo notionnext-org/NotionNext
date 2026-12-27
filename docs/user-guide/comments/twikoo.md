@@ -196,9 +196,13 @@ Valine和Waline都是 基于LeanCloud 的 快速、简洁的评论系统，理�
 
 ### FAQ
 
-twikoo曾经支持在博客列表直接显示文章评论数，但是比较消耗性能，我就关闭了，目前暂不支持此功能.
+#### 如何在文章列表中显示评论数？
 
-```SQL
+配置好 Twikoo 后，在博客项目中将环境变量 `NEXT_PUBLIC_COMMENT_TWIKOO_COUNT_ENABLE` 设为 `true` 并重新部署。此功能默认关闭，开启后，支持评论计数的主题（如 `simple`）会额外请求列表中文章的评论数，统计结果包含回复。
+
+点击评论数可直接跳转到该文章的评论区。开启伪静态时，评论数查询和跳转链接都会保留文章路径中的 `.html` 后缀。
+
+```js
 COMMENT_TWIKOO_COUNT_ENABLE:
     process.env.NEXT_PUBLIC_COMMENT_TWIKOO_COUNT_ENABLE || false, // 博客列表是否显示评论数
 ```
