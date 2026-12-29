@@ -1,7 +1,7 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
-import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
-import { getTaxonomySlugs, resolveTaxonomyName } from '@/lib/utils/taxonomySlug'
+import { cleanPostSummaries, fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { DynamicLayout } from '@/themes/theme'
 
 /**
@@ -43,8 +43,10 @@ export async function getStaticProps({ params: { tag }, locale }) {
     )
   }
 
-  props.tag = tagName
+  props.posts = cleanPostSummaries(props.posts)
+  props.tag = tag
   delete props.allPages
+  prunePagePropsForRoute(props, { route: 'tag' })
   return {
     props,
     revalidate: process.env.EXPORT
