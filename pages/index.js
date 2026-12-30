@@ -6,6 +6,7 @@ import {
   fetchGlobalAllData,
   getPostBlocks
 } from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { formatNotionBlock } from '@/lib/db/notion/getPostBlocks'
 import { generateRobotsTxt } from '@/lib/utils/robots.txt'
 import { generateRss, shouldGenerateRssForLocale } from '@/lib/utils/rss'
@@ -16,12 +17,23 @@ import { checkDataFromAlgolia } from '@/lib/plugins/algolia'
 import pLimit from 'p-limit'
 import { adapterNotionBlockMap } from '@/lib/utils/notion.util'
 
+import dynamic from 'next/dynamic'
+const SeoGeoLabHome = dynamic(() => import('@/components/SeoGeoLab/SeoGeoLabHome'), { ssr: true })
+const LaunchpadHome = dynamic(() => import('@/components/Launchpad/LaunchpadHome'), { ssr: true })
+
 /**
  * 首页布局
  * @param {*} props
  * @returns
  */
 const Index = props => {
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+  if (siteMode === 'seo') {
+    return <SeoGeoLabHome {...props} />
+  }
+  if (siteMode === 'starter') {
+    return <LaunchpadHome {...props} />
+  }
   const theme = siteConfig('THEME', BLOG.THEME, props.NOTION_CONFIG)
   return <DynamicLayout theme={theme} layoutName='LayoutIndex' {...props} />
 }
@@ -131,6 +143,7 @@ export async function getStaticProps(req) {
   }
   props.latestPosts = cleanPostSummaries(props.latestPosts)
   delete props.allPages
+  prunePagePropsForRoute(props, { route: 'index' })
 
   return {
     props,

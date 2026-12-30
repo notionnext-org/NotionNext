@@ -8,9 +8,14 @@ import '@/styles/notion.css' //  重写部分notion样式
 
 import useAdjustStyle from '@/hooks/useAdjustStyle'
 import { GlobalContextProvider } from '@/lib/global'
-import { getBaseLayoutByTheme } from '@/themes/theme'
+import {
+  getBaseLayoutByTheme,
+  isThemeQueryAllowed,
+  resolveActiveTheme
+} from '@/themes/theme'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import { getQueryParam } from '../lib/utils'
 import ErrorHandler from '@/lib/utils/errorHandler'
 
@@ -43,12 +48,18 @@ const MyApp = ({ Component, pageProps }) => {
   useAdjustStyle()
 
   const route = useRouter()
-  const queryTheme = getQueryParam(route.asPath, 'theme')
+  const rawQueryTheme = getQueryParam(route.asPath, 'theme')
+  const allowThemeQuery = isThemeQueryAllowed(pageProps?.NOTION_CONFIG)
+  const queryTheme = allowThemeQuery ? rawQueryTheme : null
   const notionTheme = pageProps?.NOTION_CONFIG?.THEME
   const configTheme = BLOG.THEME
   const theme = useMemo(() => {
-    return queryTheme || notionTheme || configTheme
-  }, [queryTheme, notionTheme, configTheme])
+    return resolveActiveTheme({
+      asPath: route.asPath,
+      notionConfig: pageProps?.NOTION_CONFIG,
+      fallbackTheme: configTheme
+    })
+  }, [route.asPath, pageProps?.NOTION_CONFIG, configTheme])
 
   useEffect(() => {
     const source = queryTheme
@@ -73,23 +84,40 @@ const MyApp = ({ Component, pageProps }) => {
     )
   }, [configTheme, notionTheme, queryTheme, theme])
 
-  // 整体布局
-  const GLayout = useCallback(
-    props => {
-      const Layout = getBaseLayoutByTheme(theme)
-      return <Layout {...props} />
-    },
-    [theme]
-  )
+  // 整体布局（稳定组件引用，防止无谓整树 remount）
+  const BaseLayout = useMemo(() => getBaseLayoutByTheme(theme), [theme])
 
   const enableClerk = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+  const showMatrixBar =
+    process.env.NEXT_PUBLIC_TANGLY_MATRIX_BAR === 'true' ||
+    ['blog', 'seo', 'starter'].includes(process.env.NEXT_PUBLIC_SITE_MODE) ||
+    pageProps?.NOTION_CONFIG?.TANGLY_MATRIX_BAR === true ||
+    pageProps?.NOTION_CONFIG?.TANGLY_MATRIX_BAR === 'true'
+  const isCustomCommercialShell =
+    ['seo', 'starter'].includes(process.env.NEXT_PUBLIC_SITE_MODE) &&
+    (route.route === '/' ||
+      route.route?.startsWith('/playbook') ||
+      route.route?.startsWith('/orders'))
+  const shouldWrapClerk = Boolean(enableClerk && !isCustomCommercialShell)
+
   const content = (
     <AppErrorBoundary>
-      <GlobalContextProvider {...pageProps}>
-        <GLayout {...pageProps}>
-          <SEO {...pageProps} />
-          <Component {...pageProps} />
-        </GLayout>
+      <GlobalContextProvider
+        {...pageProps}
+        activeTheme={theme}
+        enableSyncThemeConfig={!isCustomCommercialShell}
+        clerkEnabled={shouldWrapClerk}>
+        {isCustomCommercialShell ? (
+          <>
+            <SEO {...pageProps} />
+            <Component {...pageProps} />
+          </>
+        ) : (
+          <BaseLayout {...pageProps}>
+            <SEO {...pageProps} />
+            <Component {...pageProps} />
+          </BaseLayout>
+        )}
         <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
         <ExternalPlugins {...pageProps} />
       </GlobalContextProvider>
@@ -97,7 +125,8 @@ const MyApp = ({ Component, pageProps }) => {
   )
   return (
     <>
-      {enableClerk ? (
+      {showMatrixBar && !isCustomCommercialShell && <TanglyMatrixBar />}
+      {shouldWrapClerk ? (
         <ClerkProvider localization={zhCN}>{content}</ClerkProvider>
       ) : (
         content

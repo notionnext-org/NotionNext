@@ -1,0 +1,43 @@
+name: tangly-matrix-release
+version: 1
+description: Tangly 三站矩阵（blog / seo / starter）与 Lemon Squeezy 自动化测试、洗库、三站构建、部署及 6 项端到端验收标准流程
+default_channel: api
+roles:
+  qa:
+    model: gemini-2.5-pro
+    provider: api
+    description: 执行单元测试、三站本地 yarn export 产物体检与 SSRF/Webhook 回归检验
+  deployer:
+    model: gemini-2.5-pro
+    provider: api
+    description: 执行 Notion 洗库、Product 01 脱敏打包、CF Pages 部署同步与线上 6 项端到端验收
+steps:
+  - id: preflight-and-tests
+    role: qa
+    run: |
+      node scripts/matrix/manage.mjs plan
+      node --test scripts/matrix/manage.test.mjs
+      npx jest __tests__/matrix/
+  - id: notion-sync-and-package
+    role: deployer
+    needs: [preflight-and-tests]
+    run: |
+      node scripts/rebuild-seo-notion.js --authorized=yes
+      node scripts/clean-starter-notion.js --authorized=yes
+      node scripts/matrix/manage.mjs package-product01 --authorized=yes --upload-kv=yes
+      node scripts/setup-lemonsqueezy-webhook.js --authorized=yes
+  - id: export-matrix-builds
+    role: qa
+    needs: [notion-sync-and-package]
+    run: |
+      NEXT_PUBLIC_SITE_MODE=seo yarn export
+      NEXT_PUBLIC_SITE_MODE=starter yarn export
+      NEXT_PUBLIC_SITE_MODE=blog yarn export
+  - id: deploy-and-verify
+    role: deployer
+    needs: [export-matrix-builds]
+    run: |
+      node scripts/copilot/manage.mjs sync --authorized=yes
+      node scripts/matrix/manage.mjs deploy --authorized=yes
+      node scripts/matrix/manage.mjs deploy-status --projects=seo,starter
+      node scripts/matrix/manage.mjs verify --target=live --authorized=yes --screenshots

@@ -5,13 +5,15 @@ jest.mock('@/lib/config', () => ({
   siteConfig: jest.fn()
 }))
 
+let mockGlobalState = {
+  locale: {
+    NAV: { ARCHIVE: 'Archive', SEARCH: 'Search', PAGE_NOT_FOUND: 'Not Found' },
+    COMMON: { CATEGORY: 'Category', TAGS: 'Tags' }
+  }
+}
+
 jest.mock('@/lib/global', () => ({
-  useGlobal: () => ({
-    locale: {
-      NAV: { ARCHIVE: 'Archive', SEARCH: 'Search', PAGE_NOT_FOUND: 'Not Found' },
-      COMMON: { CATEGORY: 'Category', TAGS: 'Tags' }
-    }
-  })
+  useGlobal: () => mockGlobalState
 }))
 
 const { siteConfig } = require('@/lib/config')
@@ -214,5 +216,177 @@ describe('font config defaults', () => {
     const fontConfig = require('@/conf/font.config')
 
     expect(fontConfig.FONT_URL).toBe(process.env.NEXT_PUBLIC_FONT_URL)
+  })
+})
+
+describe('SEO PWA viewport and dynamic theme chrome', () => {
+  afterEach(() => {
+    mockGlobalState = {
+      locale: {
+        NAV: { ARCHIVE: 'Archive', SEARCH: 'Search', PAGE_NOT_FOUND: 'Not Found' },
+        COMMON: { CATEGORY: 'Category', TAGS: 'Tags' }
+      }
+    }
+  })
+
+  it('includes viewport-fit=cover and switches theme-color/color-scheme with isDarkMode', () => {
+    siteConfig.mockImplementation((key, defaultVal) => {
+      if (key === 'PWA_ENABLE') return true
+      if (key === 'PWA_THEME_COLOR') return ''
+      if (key === 'PWA_BACKGROUND_COLOR') return '#ffffff'
+      if (key === 'BACKGROUND_DARK') return '#0d0f11'
+      return Object.prototype.hasOwnProperty.call(baseSiteConfig, key)
+        ? baseSiteConfig[key]
+        : defaultVal
+    })
+
+    mockGlobalState = {
+      ...mockGlobalState,
+      isDarkMode: false,
+      theme: 'editorial'
+    }
+
+    const { container, rerender } = render(
+      <SEO
+        siteInfo={{
+          title: 'Example Blog',
+          description: 'Example description',
+          icon: '/logo.png',
+          pageCover: '/cover.png',
+          link: 'https://example.com'
+        }}
+      />
+    )
+
+    expect(container.querySelector('meta[name="viewport"]')).toHaveAttribute(
+      'content',
+      expect.stringContaining('viewport-fit=cover')
+    )
+    expect(container.querySelector('meta[name="theme-color"]')).toHaveAttribute(
+      'content',
+      '#ffffff'
+    )
+    expect(container.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'light'
+    )
+    expect(
+      container.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+    ).toHaveAttribute('content', 'default')
+
+    mockGlobalState = {
+      ...mockGlobalState,
+      isDarkMode: true,
+      theme: 'editorial'
+    }
+    rerender(
+      <SEO
+        siteInfo={{
+          title: 'Example Blog',
+          description: 'Example description',
+          icon: '/logo.png',
+          pageCover: '/cover.png',
+          link: 'https://example.com'
+        }}
+      />
+    )
+
+    expect(container.querySelector('meta[name="theme-color"]')).toHaveAttribute(
+      'content',
+      '#07070a'
+    )
+    expect(container.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    )
+    expect(
+      container.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+    ).toHaveAttribute('content', 'black')
+  })
+})
+
+describe('SEO standalone commercial modes', () => {
+  const originalSiteMode = process.env.NEXT_PUBLIC_SITE_MODE
+  const nextRouter = require('next/router')
+  let useRouterSpy
+
+  beforeEach(() => {
+    useRouterSpy = jest.spyOn(nextRouter, 'useRouter').mockReturnValue({
+      route: '/404',
+      asPath: '/404',
+      query: {},
+      locale: 'zh-CN'
+    })
+  })
+
+  afterEach(() => {
+    useRouterSpy.mockRestore()
+    if (originalSiteMode === undefined) {
+      delete process.env.NEXT_PUBLIC_SITE_MODE
+    } else {
+      process.env.NEXT_PUBLIC_SITE_MODE = originalSiteMode
+    }
+  })
+
+  it('uses siteInfo.title on /404 and keeps RSS in default open-source mode', () => {
+    delete process.env.NEXT_PUBLIC_SITE_MODE
+    siteConfig.mockImplementation((key, defaultVal) =>
+      Object.prototype.hasOwnProperty.call(baseSiteConfig, key)
+        ? baseSiteConfig[key]
+        : defaultVal
+    )
+    const { container } = render(
+      <SEO
+        siteInfo={{
+          title: 'Example Blog',
+          description: 'Example description',
+          link: 'https://example.com'
+        }}
+      />
+    )
+    expect(container.querySelector('title')?.textContent).toBe(
+      'Example Blog | Not Found'
+    )
+    expect(
+      container.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['starter', 'Tangly Launchpad · 一人公司商业工场'],
+    ['seo', 'Tangly SEO & GEO Lab']
+  ])('omits RSS and brands /404 with noindex in %s mode', (mode, brandTitle) => {
+    process.env.NEXT_PUBLIC_SITE_MODE = mode
+    siteConfig.mockImplementation((key, defaultVal) =>
+      Object.prototype.hasOwnProperty.call(baseSiteConfig, key)
+        ? baseSiteConfig[key]
+        : defaultVal
+    )
+    const { container } = render(
+      <SEO
+        siteInfo={{
+          title: 'NotionNext BLOG',
+          description: 'Fallback',
+          link: 'https://example.com'
+        }}
+      />
+    )
+    expect(container.querySelector('title')?.textContent).toBe(
+      `${brandTitle} | Not Found`
+    )
+    expect(container.querySelector('title')?.textContent).not.toContain(
+      'NotionNext BLOG'
+    )
+    expect(
+      container.querySelector('meta[property="og:site_name"]')
+    ).toHaveAttribute('content', brandTitle)
+    expect(container.querySelector('link[rel="canonical"]')).not.toBeInTheDocument()
+    expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow'
+    )
+    expect(
+      container.querySelector('link[type="application/rss+xml"]')
+    ).not.toBeInTheDocument()
   })
 })

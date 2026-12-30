@@ -5,7 +5,7 @@ import PostItemCardWide from './PostItemCardWide'
 /**
  * 杂志风严格等高双栏首屏：中缝 1px 竖线 + 底边对齐
  */
-const Hero = ({ topPosts = [], subPosts = [] }) => {
+const Hero = ({ topPosts = [], subPosts = [], pillarCounts = {}, totalPosts = 0 }) => {
   const postTop = topPosts[0]
 
   return (
@@ -22,7 +22,7 @@ const Hero = ({ topPosts = [], subPosts = [] }) => {
 
         {/* 右侧 5 列：等高拉伸，确保顶部导语与下方次条底边与左栏齐平 */}
         <div className='flex flex-col justify-between gap-6 lg:col-span-5 lg:pl-10'>
-          <BannerItem />
+          <BannerItem pillarCounts={pillarCounts} totalPosts={totalPosts} />
 
           {subPosts.length > 0 && (
             <div className='flex flex-1 flex-col'>
