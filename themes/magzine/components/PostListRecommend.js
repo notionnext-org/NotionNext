@@ -58,8 +58,8 @@ export function getTopPosts({ latestPosts, allNavPages }) {
   // 排序方式
   if (siteConfig('MAGZINE_RECOMMEND_POST_SORT_BY_UPDATE_TIME', false, CONFIG)) {
     sortPosts = [...allNavPages].sort((a, b) => {
-      const dateA = new Date(a?.lastEditedDate)
-      const dateB = new Date(b?.lastEditedDate)
+      const dateA = new Date(a?.lastEditedDate || 0)
+      const dateB = new Date(b?.lastEditedDate || 0)
       return dateB - dateA
     })
   } else {

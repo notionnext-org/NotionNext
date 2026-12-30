@@ -634,7 +634,7 @@ export function CopilotProvider({ children, post = null }) {
 
   if (!enabled) {
     return (
-      <CopilotContext.Provider value={{ enabled: false }}>
+      <CopilotContext.Provider value={{ enabled: false, messages: [] }}>
         {children}
       </CopilotContext.Provider>
     )
@@ -715,5 +715,5 @@ export function CopilotProvider({ children, post = null }) {
 
 export function useCopilot() {
   const ctx = useContext(CopilotContext)
-  return ctx || { enabled: false }
+  return ctx || { enabled: false, messages: [] }
 }

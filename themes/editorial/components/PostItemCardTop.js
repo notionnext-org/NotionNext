@@ -48,7 +48,7 @@ const PostItemCardTop = ({ post, showSummary }) => {
         </div>
 
         <SmartLink href={href} className='mt-3 block'>
-          <h2
+          <h1
             className='ed-serif font-bold tracking-tight transition-colors group-hover:text-[var(--ed-accent)]'
             style={{
               fontSize: 'clamp(1.7rem, 2.7vw, 2.35rem)',
@@ -57,7 +57,7 @@ const PostItemCardTop = ({ post, showSummary }) => {
             }}>
             {showIcon && <NotionIcon icon={post?.pageIcon} />}
             {post?.title}
-          </h2>
+          </h1>
         </SmartLink>
 
         {(!showPreview || showSummary) && post?.summary && (

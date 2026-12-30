@@ -30,7 +30,7 @@
 ## Tangly 双翼商业化矩阵（`blog` + `seo` + `starter` + Lemon Squeezy）(`scripts/matrix/manage.mjs`)
 
 - **唯一主入口**：`scripts/matrix/manage.mjs`（`yarn matrix:manage`，支持 `plan | backup | rebuild-seo | clean-starter | package-product01 | setup-webhook | deploy | deploy-status | cancel-queued | verify | verify-local-ui | rollback`）
-- **导出隔离后处理钩子**：`scripts/matrix/prepare-site-export.mjs`（挂载于 `yarn export` 末尾，依据 `NEXT_PUBLIC_SITE_MODE=blog|seo|starter|docs` 自动生成隔离的 `out/robots.txt`、`out/llms.txt`（`starter` 已同步 6 款商业 SKU 含 `$149` All-In 与 `$19/月` 订阅）、`out/sitemap.xml` 与纯 ASCII 301 `out/_redirects`，并支持 opt-in 的 `EXPORT_SECURITY_HEADERS` / `EXPORT_CSP_POLICY` / `EXPORT_CUSTOM_REDIRECTS`）
+- **导出隔离后处理钩子**：`scripts/matrix/prepare-site-export.mjs`（挂载于 `yarn export` 末尾，**严格 opt-in**：仅在显式配置 `NEXT_PUBLIC_SITE_MODE=home|blog|seo|starter|docs` 或 `EXPORT_SECURITY_HEADERS` / `EXPORT_CUSTOM_REDIRECTS` / `EXPORT_ADS_TXT` 时执行，开源默认 `yarn export` 直接跳过零污染；启用 `mode` 后生成隔离的 `out/robots.txt`、`out/llms.txt`（`home` 独立主站说明；`starter` 同步 6 款商业 SKU、`/diagnosis` 与 `/ai-tools` 301 重定向及尾斜杠合规页 sitemap），可选通过 `EXPORT_ADS_TXT` 注入 `out/ads.txt`；配套单测：`node --test scripts/matrix/prepare-site-export.test.mjs`）
 - **快捷包装入口**：
   - `node scripts/rebuild-seo-notion.js --authorized=yes`：幂等创建/复用 `Tangly SEO & GEO Lab · 12 讲实战手册` Notion 库、锁定 `Config` 表并写入 12 讲完整正文，回写 `SEO_NOTION_DB_ID` 至 `.env.copilot.local`
   - `node scripts/clean-starter-notion.js --authorized=yes`：清理旧 `Starter` / `LP-xxx` 残留并统一 `www` (`apps/home`) 与 `starter` 描述口径为 `Tangly Launchpad · 一人公司商业工场`
@@ -43,3 +43,14 @@
   - `node scripts/matrix/manage.mjs verify --target=live --authorized=yes [--screenshots]`：验证 6 项线上端到端断言（Starter 清零、5+ 条旧中文 URL 301、SSRF 拦截与 `<5s` 体检、MVP 沙盒 L0 `X-Cache: HIT`、Webhook 401/200 HMAC 验真+CRM 入账自动归档、`/orders/lookup` 找回与三站 `TanglyMatrixBar` + `?theme=` 封堵），并在 `--screenshots` 模式下采集桌面 `1280×820` 与移动端 `390×844` 截图至 `results/matrix/screenshots/`，含移动端顶栏 28px 单行防折行与页面密度门禁校验
   - `node scripts/matrix/manage.mjs verify-local-ui --seo-dir=.tmp-out-seo --starter-dir=.tmp-out-starter --authorized=yes`：本地静态产物挂载预览服务器并运行无头 Chromium 桌面/移动截图（输出至 `results/matrix/screenshots/local-preview/`）与视觉密度防呆检查，证据落盘 `results/matrix/verify-local-ui-latest.json`
 - **配套单元测试**：`node --test scripts/matrix/manage.test.mjs`（校验 Git 防呆拦截、`deploy-status` 状态判定与 CLI 参数解析）与 `node ./node_modules/jest/bin/jest.js __tests__/matrix/`（覆盖 `ssrf-audit-billing.test.js` 与 `ui-density.test.js` 静态密度门禁）
+
+## 页面数据载荷与 SSR 真直出防回归门禁 (`scripts/check-page-data-budget.js`)
+
+- **唯一主入口**：`node scripts/check-page-data-budget.js`（npm/yarn 快捷命令：`yarn perf:page-data`）
+- **常用参数**：
+  - `--dir=<path>`：指定扫描的 page-data JSON 目录（默认 `.next/server/pages`），生成 `.perf/page-data-budget.json` 并输出最大页面顶层字段字节分布（仅跑 `--check-registry`/`--check-ssr` 时不覆写旧报告，如需同时出报告加 `--budget`）
+  - `--fail`（或 `PERF_PAGE_DATA_FAIL=true`）：任一页面超过 `PERF_PAGE_DATA_WARN_KB`（默认 `128`）时以退出码 `1` 拦截
+  - `--check-registry`：校验 `themes/` 目录与 `themes/themeRegistry.js` 全部 4 组静态注册表 1:1 对齐，且拦截动态模板 `import(\`@/themes/` 与 `themes/theme.js` 运行期 `next/dynamic()`
+  - `--check-ssr [--html-dir=<path>] [--expect-theme=<name>] [--require-home-h1]`：校验构建产物 HTML（兼容根 `/` 与 `i18n` 默认语言首页如 `/zh-CN`、`/en`）不含 `data-loading-theme=` 骨架屏、首页含 `<h1`/`<h2`（传 `--require-home-h1` 时强制要求 `<h1>`）、正文非空、`__NEXT_DATA__.dynamicIds` 非空；传 `--expect-theme` 时仅匹配 `themeRegistry.js -> @/themes/<name>` 防止共享组件（如 `GoogleAdsense`）误报，断言仅含预期激活主题
+- **退出码**：`0=全部通过`，`1=存在超预算/注册表漂移/SSR 假直出或缺少构建产物`
+- **配套单元测试**：`__tests__/themes/themeRegistry.test.js`、`__tests__/lib/db/pagePropsPruner.test.js`

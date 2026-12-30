@@ -1,6 +1,7 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { DynamicLayout } from '@/themes/theme'
 
 /**
@@ -18,6 +19,7 @@ export async function getStaticProps(req) {
 
   const props = (await fetchGlobalAllData({ from: '404', locale })) || {}
   delete props.allPages
+  prunePagePropsForRoute(props, { route: '404' })
   return { props }
 }
 

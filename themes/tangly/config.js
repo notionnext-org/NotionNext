@@ -2,6 +2,33 @@ const CONFIG = {
   // 顶栏与基础信息
   TANGLY_NAME: 'Tangly1024', // 顶栏品牌名
   TANGLY_STATUS_TEXT: '公开实验中', // 顶栏状态标签
+  TANGLY_PALETTE: 'editorial', // 预设配色：'editorial'(纸墨编辑) | 'graphite'(石墨钛黑) | 'forest'(深松古铜) | 'swiss'(极简白)
+  TANGLY_SHOW_PALETTE_SWITCHER: true, // 是否在顶栏展示 4 色快速切换圆点
+  TANGLY_HERO_PROOF_LINE: 'NotionNext 开源作者 · 独立博客 · AI 公开实验',
+  TANGLY_MOTION_LEVEL: 'full', // 动效档位：'full' | 'subtle' | 'off'
+  TANGLY_MARQUEE_ITEMS:
+    'AI PRODUCT,PUBLIC LAB,CODE & SYSTEMS,STORY & CONTENT,TRADING RESEARCH,AGENT WORKFLOW',
+  TANGLY_IDENTITY_ROLE: '独立开发者 · AI 实践者',
+  TANGLY_NOW_UPDATED: '2026-12',
+  // 此刻在做（格式：标题|状态|说明，英文逗号分隔）
+  TANGLY_NOW_ITEMS:
+    'AI 产品与工作流|进行中|用任务单与自动化工具推进独立产品迭代,长文写作与复盘|持续|在博客沉淀方法论、踩坑与观察,游戏与短剧原型|实验中|测试 AI 辅助内容创作的最小闭环,交易系统与研究|长期|记录策略观察、风险边界与纪律复盘',
+  TANGLY_TOOLKIT_ITEMS:
+    'Codex,Claude Code,Next.js,React,Tailwind CSS,Notion API,Cloudflare,Vercel',
+  TANGLY_FLAGSHIP_TITLE: 'NotionNext',
+  TANGLY_FLAGSHIP_DESC:
+    '开源免费的 Notion 建站与博客工具，帮助创作者把笔记直接发布为独立网站。',
+  TANGLY_FLAGSHIP_URL: 'https://github.com/notionnext-org/NotionNext',
+  TANGLY_FLAGSHIP_SITE_URL: 'https://notionnext.tangly1024.com',
+  TANGLY_FLAGSHIP_TAGS: '开源项目,Next.js,Notion API,多主题',
+  TANGLY_DOCS_URL: 'https://docs.tangly1024.com',
+  TANGLY_RSS_URL: 'https://blog.tangly1024.com/rss/feed.xml',
+  TANGLY_GITHUB_URL: 'https://github.com/tangly1024',
+  TANGLY_EMAIL: 'mail@tangly1024.com',
+
+  // 第 2 屏：AI 为中心的工作方式（3 幕粘性滚动星座图）
+  TANGLY_PARADIGM_KICKER: '01 / PARADIGM · AI 为中心的新工作方式',
+  TANGLY_PARADIGM_NODES: '', // 可选覆盖（格式：名称|AI接管|人来拍板，英文逗号分隔）
 
   // 第 1 屏：暗色电影感海报首屏
   TANGLY_POSTER_KICKER: 'TANGLY · PUBLIC LAB · 2026',
@@ -24,7 +51,7 @@ const CONFIG = {
     '每一篇都是一次真实的尝试，成了就写方法，没成就写教训。',
 
   // 第 4 屏：最近的思考（实时读取博客 RSS）
-  TANGLY_POSTER_WRITING_KICKER: '03 / WRITING · 来自博客',
+  TANGLY_POSTER_WRITING_KICKER: '05 / WRITING · 来自博客',
   TANGLY_POSTER_WRITING_TITLE: '最近的思考',
   TANGLY_POSTER_BLOG_RSS: 'https://blog.tangly1024.com/rss/feed.xml',
   TANGLY_POSTER_BLOG_URL: 'https://blog.tangly1024.com',
