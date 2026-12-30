@@ -119,7 +119,12 @@ const LayoutBase = props => {
 
       <Footer />
 
-      <div className='fixed bottom-4 right-4 z-10'>
+      <div
+        className='fixed bottom-4 right-4 z-10'
+        style={{
+          bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+          right: 'calc(1rem + env(safe-area-inset-right, 0px))'
+        }}>
         <button
           type='button'
           title={locale.POST.TOP}

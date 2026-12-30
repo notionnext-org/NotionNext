@@ -255,12 +255,42 @@ const nextConfig = {
   redirects: process.env.EXPORT
     ? undefined
     : () => {
+      const rawDir = process.cwd()
+      const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+      const legacyRedirectsPath = path.join(rawDir, 'data', 'seo-legacy-redirects.json')
+      let seoLegacyRedirects = []
+      if (siteMode === 'seo' && fs.existsSync(legacyRedirectsPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(legacyRedirectsPath, 'utf8'))
+          seoLegacyRedirects = (parsed.rules || [])
+            .filter(r => r?.source && r?.destination && /^\/[^\s*?:]+/.test(r.source))
+            .map(r => ({
+              source: r.source,
+              destination: r.destination,
+              permanent: true
+            }))
+        } catch {
+          seoLegacyRedirects = []
+        }
+      }
+      const starterLegacyRedirects =
+        siteMode === 'starter'
+          ? [
+              { source: '/project-center', destination: '/', permanent: true },
+              { source: '/project-center/:path*', destination: '/', permanent: true },
+              { source: '/offers/:path*', destination: '/#shelf', permanent: true },
+              { source: '/startup-assistant', destination: '/#sandbox', permanent: true },
+              { source: '/startup-assistant/:path*', destination: '/#sandbox', permanent: true }
+            ]
+          : []
       return [
         {
           source: '/feed',
           destination: '/rss/feed.xml',
           permanent: true
-        }
+        },
+        ...seoLegacyRedirects,
+        ...starterLegacyRedirects
       ]
     },
   // 重写url

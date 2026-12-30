@@ -1,0 +1,427 @@
+{
+  "generatedAt": "2026-12-12T15:37:45.556Z",
+  "totalRules": 70,
+  "legacyPostCount": 23,
+  "rules": [
+    {
+      "source": "/一、SEO概念入门/what-is-google-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "1.为什么要学SEO"
+    },
+    {
+      "source": "/%E4%B8%80%E3%80%81SEO%E6%A6%82%E5%BF%B5%E5%85%A5%E9%97%A8/what-is-google-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "1.为什么要学SEO (encoded)"
+    },
+    {
+      "source": "/what-is-google-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "1.为什么要学SEO (flat)"
+    },
+    {
+      "source": "/一、SEO概念入门/how-to-learn-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "2.新手要如何学习SEO"
+    },
+    {
+      "source": "/%E4%B8%80%E3%80%81SEO%E6%A6%82%E5%BF%B5%E5%85%A5%E9%97%A8/how-to-learn-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "2.新手要如何学习SEO (encoded)"
+    },
+    {
+      "source": "/how-to-learn-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "2.新手要如何学习SEO (flat)"
+    },
+    {
+      "source": "/一、SEO概念入门/why-google-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "3.选择谷歌SEO的理由"
+    },
+    {
+      "source": "/%E4%B8%80%E3%80%81SEO%E6%A6%82%E5%BF%B5%E5%85%A5%E9%97%A8/why-google-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "3.选择谷歌SEO的理由 (encoded)"
+    },
+    {
+      "source": "/why-google-seo",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "3.选择谷歌SEO的理由 (flat)"
+    },
+    {
+      "source": "/一、SEO概念入门/seo-vs-sem",
+      "destination": "/playbook/high-intent-longtail-matrix",
+      "permanent": true,
+      "note": "4.SEO对比SEM的区别"
+    },
+    {
+      "source": "/%E4%B8%80%E3%80%81SEO%E6%A6%82%E5%BF%B5%E5%85%A5%E9%97%A8/seo-vs-sem",
+      "destination": "/playbook/high-intent-longtail-matrix",
+      "permanent": true,
+      "note": "4.SEO对比SEM的区别 (encoded)"
+    },
+    {
+      "source": "/seo-vs-sem",
+      "destination": "/playbook/high-intent-longtail-matrix",
+      "permanent": true,
+      "note": "4.SEO对比SEM的区别 (flat)"
+    },
+    {
+      "source": "/一、SEO概念入门/explanation-of-seo-related-terminology",
+      "destination": "/playbook/llms-txt-and-machine-readable-authority",
+      "permanent": true,
+      "note": "5.SEO常用名词汇总"
+    },
+    {
+      "source": "/%E4%B8%80%E3%80%81SEO%E6%A6%82%E5%BF%B5%E5%85%A5%E9%97%A8/explanation-of-seo-related-terminology",
+      "destination": "/playbook/llms-txt-and-machine-readable-authority",
+      "permanent": true,
+      "note": "5.SEO常用名词汇总 (encoded)"
+    },
+    {
+      "source": "/explanation-of-seo-related-terminology",
+      "destination": "/playbook/llms-txt-and-machine-readable-authority",
+      "permanent": true,
+      "note": "5.SEO常用名词汇总 (flat)"
+    },
+    {
+      "source": "/二、搜索引擎原理/google-engine-introdution",
+      "destination": "/playbook/technical-seo-stop-bleeding",
+      "permanent": true,
+      "note": "1.搜索引擎基础概念"
+    },
+    {
+      "source": "/%E4%BA%8C%E3%80%81%E6%90%9C%E7%B4%A2%E5%BC%95%E6%93%8E%E5%8E%9F%E7%90%86/google-engine-introdution",
+      "destination": "/playbook/technical-seo-stop-bleeding",
+      "permanent": true,
+      "note": "1.搜索引擎基础概念 (encoded)"
+    },
+    {
+      "source": "/google-engine-introdution",
+      "destination": "/playbook/technical-seo-stop-bleeding",
+      "permanent": true,
+      "note": "1.搜索引擎基础概念 (flat)"
+    },
+    {
+      "source": "/二、搜索引擎原理/search-engine-history",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "2.搜索引擎发展历史"
+    },
+    {
+      "source": "/%E4%BA%8C%E3%80%81%E6%90%9C%E7%B4%A2%E5%BC%95%E6%93%8E%E5%8E%9F%E7%90%86/search-engine-history",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "2.搜索引擎发展历史 (encoded)"
+    },
+    {
+      "source": "/search-engine-history",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "2.搜索引擎发展历史 (flat)"
+    },
+    {
+      "source": "/二、搜索引擎原理/search-engine-how-to-index",
+      "destination": "/playbook/nextjs-notionnext-seo-architecture",
+      "permanent": true,
+      "note": "3.搜索引擎如何建立索引"
+    },
+    {
+      "source": "/%E4%BA%8C%E3%80%81%E6%90%9C%E7%B4%A2%E5%BC%95%E6%93%8E%E5%8E%9F%E7%90%86/search-engine-how-to-index",
+      "destination": "/playbook/nextjs-notionnext-seo-architecture",
+      "permanent": true,
+      "note": "3.搜索引擎如何建立索引 (encoded)"
+    },
+    {
+      "source": "/search-engine-how-to-index",
+      "destination": "/playbook/nextjs-notionnext-seo-architecture",
+      "permanent": true,
+      "note": "3.搜索引擎如何建立索引 (flat)"
+    },
+    {
+      "source": "/二、搜索引擎原理/search-engine-rank",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "4.搜索引擎如何排名"
+    },
+    {
+      "source": "/%E4%BA%8C%E3%80%81%E6%90%9C%E7%B4%A2%E5%BC%95%E6%93%8E%E5%8E%9F%E7%90%86/search-engine-rank",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "4.搜索引擎如何排名 (encoded)"
+    },
+    {
+      "source": "/search-engine-rank",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "4.搜索引擎如何排名 (flat)"
+    },
+    {
+      "source": "/二、搜索引擎原理/seo-backlinks",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "5.什么是反向链接Backlink？"
+    },
+    {
+      "source": "/%E4%BA%8C%E3%80%81%E6%90%9C%E7%B4%A2%E5%BC%95%E6%93%8E%E5%8E%9F%E7%90%86/seo-backlinks",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "5.什么是反向链接Backlink？ (encoded)"
+    },
+    {
+      "source": "/seo-backlinks",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "5.什么是反向链接Backlink？ (flat)"
+    },
+    {
+      "source": "/二、搜索引擎原理/search-result-personalized",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "6.搜索结果个性化"
+    },
+    {
+      "source": "/%E4%BA%8C%E3%80%81%E6%90%9C%E7%B4%A2%E5%BC%95%E6%93%8E%E5%8E%9F%E7%90%86/search-result-personalized",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "6.搜索结果个性化 (encoded)"
+    },
+    {
+      "source": "/search-result-personalized",
+      "destination": "/playbook/geo-vs-seo-2026-paradigm",
+      "permanent": true,
+      "note": "6.搜索结果个性化 (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-basics-framework",
+      "destination": "/playbook/nextjs-notionnext-seo-architecture",
+      "permanent": true,
+      "note": "1.SEO基础框架搭建"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-basics-framework",
+      "destination": "/playbook/nextjs-notionnext-seo-architecture",
+      "permanent": true,
+      "note": "1.SEO基础框架搭建 (encoded)"
+    },
+    {
+      "source": "/seo-basics-framework",
+      "destination": "/playbook/nextjs-notionnext-seo-architecture",
+      "permanent": true,
+      "note": "1.SEO基础框架搭建 (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-site-content",
+      "destination": "/playbook/image-schema-and-core-vitals",
+      "permanent": true,
+      "note": "2.内容建设基础"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-site-content",
+      "destination": "/playbook/image-schema-and-core-vitals",
+      "permanent": true,
+      "note": "2.内容建设基础 (encoded)"
+    },
+    {
+      "source": "/seo-site-content",
+      "destination": "/playbook/image-schema-and-core-vitals",
+      "permanent": true,
+      "note": "2.内容建设基础 (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-keyword",
+      "destination": "/playbook/high-intent-longtail-matrix",
+      "permanent": true,
+      "note": "3.选择方向：关键词研究SOP"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-keyword",
+      "destination": "/playbook/high-intent-longtail-matrix",
+      "permanent": true,
+      "note": "3.选择方向：关键词研究SOP (encoded)"
+    },
+    {
+      "source": "/seo-keyword",
+      "destination": "/playbook/high-intent-longtail-matrix",
+      "permanent": true,
+      "note": "3.选择方向：关键词研究SOP (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-optimized-writing",
+      "destination": "/playbook/zero-hallucination-citation-writing",
+      "permanent": true,
+      "note": "4.强化细节：内容写作SOP"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-optimized-writing",
+      "destination": "/playbook/zero-hallucination-citation-writing",
+      "permanent": true,
+      "note": "4.强化细节：内容写作SOP (encoded)"
+    },
+    {
+      "source": "/seo-optimized-writing",
+      "destination": "/playbook/zero-hallucination-citation-writing",
+      "permanent": true,
+      "note": "4.强化细节：内容写作SOP (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/cold-start",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "5.从0到1：内容冷启动的技巧"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/cold-start",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "5.从0到1：内容冷启动的技巧 (encoded)"
+    },
+    {
+      "source": "/cold-start",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "5.从0到1：内容冷启动的技巧 (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-continuous-content-optimization",
+      "destination": "/playbook/four-pillar-ia-no-cannibalization",
+      "permanent": true,
+      "note": "6.根据数据反馈，持续优化"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-continuous-content-optimization",
+      "destination": "/playbook/four-pillar-ia-no-cannibalization",
+      "permanent": true,
+      "note": "6.根据数据反馈，持续优化 (encoded)"
+    },
+    {
+      "source": "/seo-continuous-content-optimization",
+      "destination": "/playbook/four-pillar-ia-no-cannibalization",
+      "permanent": true,
+      "note": "6.根据数据反馈，持续优化 (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-backlinks",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "7.链接建设-概念"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-backlinks",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "7.链接建设-概念 (encoded)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-how-to-build-backlinks",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "8.链接建设-基础操作"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-how-to-build-backlinks",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "8.链接建设-基础操作 (encoded)"
+    },
+    {
+      "source": "/seo-how-to-build-backlinks",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "8.链接建设-基础操作 (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-backlinks-strategy",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "8.外链建设-进阶策略"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-backlinks-strategy",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "8.外链建设-进阶策略 (encoded)"
+    },
+    {
+      "source": "/seo-backlinks-strategy",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "8.外链建设-进阶策略 (flat)"
+    },
+    {
+      "source": "/三、SEO实战技巧/seo-technology",
+      "destination": "/playbook/technical-seo-stop-bleeding",
+      "permanent": true,
+      "note": "9.技术优化"
+    },
+    {
+      "source": "/%E4%B8%89%E3%80%81SEO%E5%AE%9E%E6%88%98%E6%8A%80%E5%B7%A7/seo-technology",
+      "destination": "/playbook/technical-seo-stop-bleeding",
+      "permanent": true,
+      "note": "9.技术优化 (encoded)"
+    },
+    {
+      "source": "/seo-technology",
+      "destination": "/playbook/technical-seo-stop-bleeding",
+      "permanent": true,
+      "note": "9.技术优化 (flat)"
+    },
+    {
+      "source": "/四、SEO优化工具/seo-backlink-tool",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "1.外链检查工具"
+    },
+    {
+      "source": "/%E5%9B%9B%E3%80%81SEO%E4%BC%98%E5%8C%96%E5%B7%A5%E5%85%B7/seo-backlink-tool",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "1.外链检查工具 (encoded)"
+    },
+    {
+      "source": "/seo-backlink-tool",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "1.外链检查工具 (flat)"
+    },
+    {
+      "source": "/四、SEO优化工具/seo-tool",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "2.其他SEO相关工具"
+    },
+    {
+      "source": "/%E5%9B%9B%E3%80%81SEO%E4%BC%98%E5%8C%96%E5%B7%A5%E5%85%B7/seo-tool",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "2.其他SEO相关工具 (encoded)"
+    },
+    {
+      "source": "/seo-tool",
+      "destination": "/playbook/programmatic-seo-micro-tools",
+      "permanent": true,
+      "note": "2.其他SEO相关工具 (flat)"
+    },
+    {
+      "source": "/price",
+      "destination": "/#pricing",
+      "permanent": true,
+      "note": "Legacy price page"
+    },
+    {
+      "source": "/about",
+      "destination": "/playbook/entity-moat-for-personal-ip",
+      "permanent": true,
+      "note": "Legacy about page"
+    }
+  ]
+}
