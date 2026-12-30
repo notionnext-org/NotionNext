@@ -15,26 +15,35 @@ const Fireworks = () => {
   const fireworksColor = siteConfig('FIREWORKS_COLOR')
 
   useEffect(() => {
+    let cancelled = false
+
     // 异步加载
     function loadFireworks() {
-      loadExternalResource(
-        'https://cdnjs.snrat.com/ajax/libs/animejs/3.2.1/anime.min.js',
-        'js'
-      ).then(() => {
-        loadExternalResource('/js/fireworks.js', 'js').then(() => {
-          if (window.anime && window.createFireworks) {
+      Promise.resolve(
+        loadExternalResource(
+          'https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js',
+          'js'
+        )
+      )
+        .then(() => {
+          if (cancelled) return
+          return loadExternalResource('/js/fireworks.js', 'js')
+        })
+        .then(() => {
+          if (!cancelled && window.anime && window.createFireworks) {
             window.createFireworks({
               config: { colors: fireworksColor },
               anime: window.anime
             })
           }
         })
-      })
+        .catch(() => {})
     }
 
     loadFireworks()
 
     return () => {
+      cancelled = true
       // 在组件卸载时清理资源
       const fireworksElements = document.getElementsByClassName('fireworks')
       while (fireworksElements.length > 0) {

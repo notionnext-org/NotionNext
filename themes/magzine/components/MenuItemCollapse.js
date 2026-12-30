@@ -80,7 +80,7 @@ export const MenuItemCollapse = props => {
           {link?.subMenus?.map(sLink => {
             return (
               <div
-                key={sLink.id}
+                key={sLink.id || sLink.href || sLink.title}
                 className='
               not:last-child:border-b-0 border-b dark:border-gray-800 py-2 pl-12 cursor-pointer hover:bg-gray-100 dark:text-gray-200
               dark:bg-black text-left justify-start text-gray-600 bg-gray-50 dark:hover:bg-gray-900 tracking-widest transition-all duration-200'>

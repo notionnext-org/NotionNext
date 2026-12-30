@@ -35,7 +35,15 @@ const CONFIG = {
   // 首页区块配置（延续 Magazine 杂志分区骨架）
   EDITORIAL_HERO_SUB_POST_COUNT: 2,
   EDITORIAL_LATEST_POST_COUNT: 4,
-  EDITORIAL_HOME_HIDDEN_CATEGORY: '分享杂文',
+  EDITORIAL_HOME_HIDDEN_CATEGORY: '技术归档,技术工具',
+  EDITORIAL_HOME_HIDDEN_CATEGORIES: ['技术归档', '技术工具'],
+  EDITORIAL_HOME_PILLARS: [
+    'AI 协作与工程',
+    '交易与风险认知',
+    '思维认知与随笔',
+    '一人公司与建站'
+  ],
+  EDITORIAL_AGED_POST_MONTHS: 24,
 
   // 推荐文章区块
   EDITORIAL_RECOMMEND_POST_TAG: '推荐',
@@ -45,6 +53,7 @@ const CONFIG = {
 
   // 列表与详情显示控制
   EDITORIAL_POST_LIST_COVER: true,
+  EDITORIAL_COVER_FIT_MODE: 'auto', // 可选: 'auto'（智能防裁切） | 'contain'（全不裁切） | 'cover'（传统满幅裁切）
   EDITORIAL_POST_LIST_PREVIEW: false,
   EDITORIAL_POST_LIST_CATEGORY: true,
   EDITORIAL_POST_LIST_TAG: true,

@@ -1,1 +1,2 @@
-google.com, pub-2708419466378217, DIRECT, f08c47fec0942fa0
+# Optional: replace with your own Google AdSense ads.txt record, or set EXPORT_ADS_TXT when running static export.
+# Example: google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

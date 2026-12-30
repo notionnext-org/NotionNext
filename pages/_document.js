@@ -1,39 +1,74 @@
 // eslint-disable-next-line @next/next/no-document-import-in-page
 import BLOG from '@/blog.config'
+import { resolvePwaThemeColors } from '@/lib/pwa'
 import Document, { Head, Html, Main, NextScript } from 'next/document'
 
 const isLocalFontAwesome = BLOG.FONT_AWESOME?.startsWith(
   '/vendor/fontawesome/'
 )
 
+const initialChromeColors = resolvePwaThemeColors({
+  themeId: BLOG.THEME,
+  notionConfig: BLOG,
+  fallbackLight: '#ffffff',
+  fallbackDark: BLOG.BACKGROUND_DARK || '#000000'
+})
+
 // 预先设置深色模式的脚本内容
 const darkModeScript = `
 (function() {
-  const darkMode = localStorage.getItem('darkMode')
+  var darkMode = null
+  try {
+    darkMode = localStorage.getItem('darkMode')
+  } catch (e) {}
 
-  const prefersDark =
+  var prefersDark =
     window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
 
-  const defaultAppearance = '${BLOG.APPEARANCE || 'auto'}'
+  var defaultAppearance = '${BLOG.APPEARANCE || 'auto'}'
 
-  let shouldBeDark = darkMode === 'true' || darkMode === 'dark'
+  var shouldBeDark = darkMode === 'true' || darkMode === 'dark'
 
   if (darkMode === null) {
     if (defaultAppearance === 'dark') {
       shouldBeDark = true
     } else if (defaultAppearance === 'auto') {
       // 检查是否在深色模式时间范围内
-      const date = new Date()
-      const hours = date.getHours()
-      const darkTimeStart = ${BLOG.APPEARANCE_DARK_TIME ? BLOG.APPEARANCE_DARK_TIME[0] : 18}
-      const darkTimeEnd = ${BLOG.APPEARANCE_DARK_TIME ? BLOG.APPEARANCE_DARK_TIME[1] : 6}
-      
+      var date = new Date()
+      var hours = date.getHours()
+      var darkTimeStart = ${BLOG.APPEARANCE_DARK_TIME ? BLOG.APPEARANCE_DARK_TIME[0] : 18}
+      var darkTimeEnd = ${BLOG.APPEARANCE_DARK_TIME ? BLOG.APPEARANCE_DARK_TIME[1] : 6}
+
       shouldBeDark = prefersDark || (hours >= darkTimeStart || hours < darkTimeEnd)
     }
   }
-  
-  // 立即设置 html 元素的类
-  document.documentElement.classList.add(shouldBeDark ? 'dark' : 'light')
+
+  var mode = shouldBeDark ? 'dark' : 'light'
+  var bgColor = shouldBeDark ? '${initialChromeColors.dark}' : '${initialChromeColors.light}'
+  var root = document.documentElement
+
+  // 立即设置 html 元素的类与色板，防止首屏白闪
+  root.classList.remove(shouldBeDark ? 'light' : 'dark')
+  root.classList.add(mode)
+  root.style.colorScheme = mode
+  root.style.backgroundColor = bgColor
+
+  var syncHeadMeta = function(name, content) {
+    if (!document.head) return
+    var meta = document.head.querySelector('meta[name="' + name + '"]')
+    if (!meta) {
+      meta = document.createElement('meta')
+      meta.setAttribute('name', name)
+      document.head.appendChild(meta)
+    }
+    if (meta.hasAttribute('media')) {
+      meta.removeAttribute('media')
+    }
+    meta.setAttribute('content', content)
+  }
+
+  syncHeadMeta('theme-color', bgColor)
+  syncHeadMeta('color-scheme', mode)
 })()
 `
 
