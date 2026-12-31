@@ -225,9 +225,8 @@ function LaunchpadWorkspace() {
               开箱即收款与 AI 问答
             </span>
           </h1>
-          <p className='mx-auto mt-3.5 max-w-xl text-sm leading-relaxed text-[#9a968d] sm:text-base'>
-            开源版永久免费。Pro 套件替你省掉主题打磨、AI
-            问答、线索与收款的搭建时间。
+          <p className='mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-[#9a968d] sm:text-base'>
+            开源版永久免费；Pro 套件帮你省下主题打磨、AI 问答与收款搭建时间。
           </p>
           <div className='mt-6 flex flex-wrap justify-center gap-3'>
             <a

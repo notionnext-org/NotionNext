@@ -2012,82 +2012,158 @@ async function captureMatrixScreenshots(urls = [], options = {}) {
     { stdio: 'ignore' }
   )
 
-  const DENSITY_HELPER_JS = `
+  function browserInspectPage(siteKey, isMobile) {
     function measureH1Metrics() {
-      const h1 = document.querySelector('h1');
-      if (!h1) return { lines: 0, minLineChars: 0, lastLineChars: 0 };
-      const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
-      const charRects = [];
-      let node;
+      const h1 = document.querySelector('h1')
+      if (!h1) return { lines: 0, minLineChars: 0, lastLineChars: 0 }
+      const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT)
+      const charRects = []
+      let node
       while ((node = walker.nextNode())) {
-        const text = node.textContent || '';
+        const text = node.textContent || ''
         for (let i = 0; i < text.length; i++) {
-          if (!/\\S/.test(text[i])) continue;
-          const range = document.createRange();
-          range.setStart(node, i);
-          range.setEnd(node, i + 1);
-          const rect = range.getClientRects()[0];
+          if (!/\S/.test(text[i])) continue
+          const range = document.createRange()
+          range.setStart(node, i)
+          range.setEnd(node, i + 1)
+          const rect = range.getClientRects()[0]
           if (rect && rect.width > 0 && rect.height > 0) {
-            charRects.push(rect);
+            charRects.push(rect)
           }
         }
       }
-      if (charRects.length === 0) return { lines: 0, minLineChars: 0, lastLineChars: 0 };
-      const lines = [];
+      if (charRects.length === 0) {
+        return { lines: 0, minLineChars: 0, lastLineChars: 0 }
+      }
+      const lines = []
       for (const rect of charRects) {
-        const existing = lines.find(l => Math.abs(l.top - rect.top) <= 6);
+        const existing = lines.find(l => Math.abs(l.top - rect.top) <= 6)
         if (existing) {
-          existing.count += 1;
+          existing.count += 1
         } else {
-          lines.push({ top: rect.top, count: 1 });
+          lines.push({ top: rect.top, count: 1 })
         }
       }
-      const counts = lines.map(l => l.count);
+      const counts = lines.map(l => l.count)
       return {
         lines: lines.length,
         minLineChars: Math.min(...counts),
         lastLineChars: counts[counts.length - 1] || 0
-      };
+      }
     }
-    function measureDensity(siteKey, isMobile) {
-      const h1Metrics = measureH1Metrics();
-      const visibleInputs = Array.from(document.querySelectorAll('input[type="text"]')).filter(el => el.offsetParent !== null);
+
+    function measureDensity(key, mobile) {
+      const h1Metrics = measureH1Metrics()
+      const visibleInputs = Array.from(
+        document.querySelectorAll('input[type="text"]')
+      ).filter(el => el.offsetParent !== null)
       const truncatedInputs = visibleInputs
         .filter(el => el.value && el.scrollWidth > el.clientWidth + 2)
-        .map(el => ({ placeholder: el.placeholder, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+        .map(el => ({
+          placeholder: el.placeholder,
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth
+        }))
       const coreButtons = Array.from(
-        document.querySelectorAll('[data-testid="seo-audit-submit"], [data-testid="mvp-sandbox-submit"], [data-testid="starter-shelf-card"] button')
-      ).filter(el => el.offsetParent !== null);
+        document.querySelectorAll(
+          '[data-testid="seo-audit-submit"], [data-testid="mvp-sandbox-submit"], [data-testid="starter-shelf-card"] button'
+        )
+      ).filter(el => el.offsetParent !== null)
       const longButtons = coreButtons
-        .map(el => el.innerText.replace(/\\s+/g, ' ').trim())
-        .filter(txt => txt.length > 18);
+        .map(el => el.innerText.replace(/\s+/g, ' ').trim())
+        .filter(txt => txt.length > 18)
 
-      const extra = {};
-      if (siteKey === 'seo-home') {
-        const visibleCards = Array.from(document.querySelectorAll('[data-testid="seo-playbook-card"]')).filter(el => el.offsetParent !== null);
-        const cardLengths = visibleCards.map(el => el.innerText.replace(/\\s+/g, ' ').trim().length);
-        extra.visibleCardCount = visibleCards.length;
-        extra.maxCardChars = cardLengths.length ? Math.max(...cardLengths) : 0;
-        extra.totalPlaybookLinks = document.querySelectorAll('a[href*="/playbook/"]').length;
-      } else if (siteKey === 'starter-home') {
-        const shelfCards = Array.from(document.querySelectorAll('[data-testid="starter-shelf-card"]'));
-        const shelfLengths = shelfCards.map(el => el.innerText.replace(/\\s+/g, ' ').trim().length);
-        const presets = Array.from(document.querySelectorAll('[data-testid^="preset-"]')).filter(el => el.offsetParent !== null);
-        const tops = presets.map(el => el.getBoundingClientRect().top);
-        extra.shelfCardCount = shelfCards.length;
-        extra.maxShelfChars = shelfLengths.length ? Math.max(...shelfLengths) : 0;
-        extra.presetTopSpan = tops.length ? Math.round(Math.max(...tops) - Math.min(...tops)) : 0;
-      } else if (siteKey === 'seo-playbook') {
-        const widget = document.querySelector('[data-testid="micro-audit-widget"]');
-        const bg = widget ? getComputedStyle(widget).backgroundColor : '';
-        const m = bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/i);
-        const rgb = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [255, 255, 255];
-        extra.widgetBg = bg;
-        extra.widgetIsDark = rgb[0] < 60 && rgb[1] < 60 && rgb[2] < 60;
+      const extra = {}
+      if (key === 'seo-home') {
+        const visibleCards = Array.from(
+          document.querySelectorAll('[data-testid="seo-playbook-card"]')
+        ).filter(el => el.offsetParent !== null)
+        const cardLengths = visibleCards.map(
+          el => el.innerText.replace(/\s+/g, ' ').trim().length
+        )
+        extra.visibleCardCount = visibleCards.length
+        extra.maxCardChars = cardLengths.length ? Math.max(...cardLengths) : 0
+        extra.totalPlaybookLinks = document.querySelectorAll(
+          'a[href*="/playbook/"]'
+        ).length
+      } else if (key === 'starter-home') {
+        const shelfCards = Array.from(
+          document.querySelectorAll('[data-testid="starter-shelf-card"]')
+        )
+        const shelfLengths = shelfCards.map(
+          el => el.innerText.replace(/\s+/g, ' ').trim().length
+        )
+        const presets = Array.from(
+          document.querySelectorAll('[data-testid^="preset-"]')
+        ).filter(el => el.offsetParent !== null)
+        const tops = presets.map(el => el.getBoundingClientRect().top)
+        extra.shelfCardCount = shelfCards.length
+        extra.maxShelfChars = shelfLengths.length
+          ? Math.max(...shelfLengths)
+          : 0
+        extra.presetTopSpan = tops.length
+          ? Math.round(Math.max(...tops) - Math.min(...tops))
+          : 0
+      } else if (key === 'seo-playbook') {
+        const widget = document.querySelector(
+          '[data-testid="micro-audit-widget"]'
+        )
+        const bg = widget ? getComputedStyle(widget).backgroundColor : ''
+        const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i)
+        const rgb = m
+          ? [Number(m[1]), Number(m[2]), Number(m[3])]
+          : [255, 255, 255]
+        extra.widgetBg = bg
+        extra.widgetIsDark = rgb[0] < 60 && rgb[1] < 60 && rgb[2] < 60
       }
-      return { h1Metrics, truncatedInputs, longButtons, isMobile, ...extra };
+      return {
+        h1Metrics,
+        truncatedInputs,
+        longButtons,
+        isMobile: mobile,
+        ...extra
+      }
     }
-  `
+
+    const bar = document.querySelector('[data-testid="tangly-matrix-bar"]')
+    const density = measureDensity(siteKey, isMobile)
+    if (!isMobile) {
+      return {
+        title: document.title,
+        hasMatrixBar: Boolean(bar),
+        barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+        overflowDesktop:
+          document.documentElement.scrollWidth > window.innerWidth + 2,
+        density
+      }
+    }
+    const barRect = bar ? bar.getBoundingClientRect() : null
+    const links = bar ? Array.from(bar.querySelectorAll('nav a')) : []
+    const firstTop = links[0] ? links[0].getBoundingClientRect().top : 0
+    const mobileNavSingleLine =
+      Boolean(barRect) &&
+      links.length >= 3 &&
+      links.every(el => {
+        const r = el.getBoundingClientRect()
+        return Math.abs(r.top - firstTop) <= 2 && r.bottom <= barRect.bottom + 1
+      })
+    return {
+      overflowMobile:
+        document.documentElement.scrollWidth > window.innerWidth + 2,
+      mobileBarHeight: barRect ? Math.round(barRect.height) : 0,
+      mobileNavSingleLine,
+      density
+    }
+  }
+
+  function browserScrollIntoView(selector) {
+    const el = selector ? document.querySelector(selector) : null
+    if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' })
+  }
+
+  function browserScrollToTop() {
+    window.scrollTo(0, 0)
+  }
 
   const results = []
   try {
@@ -2132,13 +2208,25 @@ async function captureMatrixScreenshots(urls = [], options = {}) {
         pending.set(id, { resolve, reject })
         ws.send(JSON.stringify({ id, method, params }))
       })
-    const evalJs = async expr => {
-      const r = await send('Runtime.evaluate', {
-        expression: `(async()=>{${expr}})()`,
-        awaitPromise: true,
-        returnByValue: true
+    const callPageFn = async (fn, ...fnArgs) => {
+      const globalEval = await send('Runtime.evaluate', {
+        expression: 'globalThis',
+        returnByValue: false
       })
-      return r?.result?.value
+      const objectId = globalEval?.result?.objectId
+      if (!objectId) return undefined
+      try {
+        const r = await send('Runtime.callFunctionOn', {
+          objectId,
+          functionDeclaration: fn.toString(),
+          arguments: fnArgs.map(value => ({ value })),
+          awaitPromise: true,
+          returnByValue: true
+        })
+        return r?.result?.value
+      } finally {
+        await send('Runtime.releaseObject', { objectId }).catch(() => {})
+      }
     }
     await send('Page.enable')
     await send('Runtime.enable')
@@ -2152,17 +2240,11 @@ async function captureMatrixScreenshots(urls = [], options = {}) {
       })
       await send('Page.navigate', { url: target.url })
       await new Promise(r => setTimeout(r, 1800))
-      const desktopInspect = await evalJs(`
-        ${DENSITY_HELPER_JS}
-        const bar = document.querySelector('[data-testid="tangly-matrix-bar"]');
-        return {
-          title: document.title,
-          hasMatrixBar: Boolean(bar),
-          barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
-          overflowDesktop: document.documentElement.scrollWidth > window.innerWidth + 2,
-          density: measureDensity(${JSON.stringify(target.key)}, false)
-        };
-      `)
+      const desktopInspect = await callPageFn(
+        browserInspectPage,
+        target.key,
+        false
+      )
       const desktopShot = await send('Page.captureScreenshot', {
         format: 'png'
       })
@@ -2171,10 +2253,7 @@ async function captureMatrixScreenshots(urls = [], options = {}) {
 
       let lowerDesktopScreenshot = ''
       if (target.lowerSelector) {
-        await evalJs(`
-          const el = document.querySelector(${JSON.stringify(target.lowerSelector)});
-          if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' });
-        `)
+        await callPageFn(browserScrollIntoView, target.lowerSelector)
         await new Promise(r => setTimeout(r, 350))
         const lowerShot = await send('Page.captureScreenshot', {
           format: 'png'
@@ -2182,7 +2261,7 @@ async function captureMatrixScreenshots(urls = [], options = {}) {
         const lPath = path.join(shotDir, `${target.key}-lower-desktop.png`)
         fs.writeFileSync(lPath, Buffer.from(lowerShot.data, 'base64'))
         lowerDesktopScreenshot = `${shotRelDir}/${target.key}-lower-desktop.png`
-        await evalJs(`window.scrollTo(0, 0);`)
+        await callPageFn(browserScrollToTop)
       }
 
       await send('Emulation.setDeviceMetricsOverride', {
@@ -2192,26 +2271,11 @@ async function captureMatrixScreenshots(urls = [], options = {}) {
         mobile: true
       })
       await new Promise(r => setTimeout(r, 700))
-      const mobileInspect = await evalJs(`
-        ${DENSITY_HELPER_JS}
-        const bar = document.querySelector('[data-testid="tangly-matrix-bar"]');
-        const barRect = bar ? bar.getBoundingClientRect() : null;
-        const links = bar ? Array.from(bar.querySelectorAll('nav a')) : [];
-        const firstTop = links[0] ? links[0].getBoundingClientRect().top : 0;
-        const mobileNavSingleLine =
-          Boolean(barRect) &&
-          links.length >= 3 &&
-          links.every(el => {
-            const r = el.getBoundingClientRect();
-            return Math.abs(r.top - firstTop) <= 2 && r.bottom <= barRect.bottom + 1;
-          });
-        return {
-          overflowMobile: document.documentElement.scrollWidth > window.innerWidth + 2,
-          mobileBarHeight: barRect ? Math.round(barRect.height) : 0,
-          mobileNavSingleLine,
-          density: measureDensity(${JSON.stringify(target.key)}, true)
-        };
-      `)
+      const mobileInspect = await callPageFn(
+        browserInspectPage,
+        target.key,
+        true
+      )
       const mobileShot = await send('Page.captureScreenshot', { format: 'png' })
       const mPath = path.join(shotDir, `${target.key}-mobile.png`)
       fs.writeFileSync(mPath, Buffer.from(mobileShot.data, 'base64'))
