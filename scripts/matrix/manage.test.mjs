@@ -13,6 +13,7 @@ import {
   scanStagingForSecrets,
   selectEffectiveProductionDeployment,
   selectQueuedDeploymentsToCancel,
+  summarizeMetricsRecords,
   triggerCfDeployment
 } from './manage.mjs'
 
@@ -99,7 +100,10 @@ test('evaluateDeployGitGuard allows sync-only, synced, squash-matched tree, and 
     },
     triggerDeploy: true
   }
-  assert.deepEqual(evaluateDeployGitGuard(exactSynced), evaluateDeployGitGuard(exactSynced))
+  assert.deepEqual(
+    evaluateDeployGitGuard(exactSynced),
+    evaluateDeployGitGuard(exactSynced)
+  )
   assert.equal(evaluateDeployGitGuard(exactSynced).allowed, true)
 
   const squashTreeSynced = evaluateDeployGitGuard({
@@ -135,7 +139,10 @@ test('evaluateDeployGitGuard allows sync-only, synced, squash-matched tree, and 
 })
 
 test('evaluateDeployStatusSnapshot and isCommitShaMatched classify ready, pending, and failed states', () => {
-  assert.equal(isCommitShaMatched('A54B5C7B7751270C3C887E848C0E35B35A5140C1', 'a54b5c7b'), true)
+  assert.equal(
+    isCommitShaMatched('A54B5C7B7751270C3C887E848C0E35B35A5140C1', 'a54b5c7b'),
+    true
+  )
   assert.equal(isCommitShaMatched('f905df3f1fac', 'F905DF3F'), true)
   assert.equal(isCommitShaMatched('f905df3f1fac', 'deadbeef'), false)
   assert.equal(isCommitShaMatched('', 'deadbeef'), false)
@@ -200,14 +207,24 @@ test('parseCliArgs parses deploy-status and sync-only deploy options correctly',
 })
 
 test('triggerCfDeployment tolerates HTTP 304 idempotently while rethrowing real API errors', async () => {
-  const created = await triggerCfDeployment('tok', 'acc', 'notionnext-seo-lesson', async () => ({ id: 'dep-1' }))
+  const created = await triggerCfDeployment(
+    'tok',
+    'acc',
+    'notionnext-seo-lesson',
+    async () => ({ id: 'dep-1' })
+  )
   assert.deepEqual(created, { id: 'dep-1', triggered: true, skipped304: false })
 
-  const skipped = await triggerCfDeployment('tok', 'acc', 'notionnext-org-blog', async () => {
-    const err = new Error('Cloudflare API POST failed: HTTP 304')
-    err.status = 304
-    throw err
-  })
+  const skipped = await triggerCfDeployment(
+    'tok',
+    'acc',
+    'notionnext-org-blog',
+    async () => {
+      const err = new Error('Cloudflare API POST failed: HTTP 304')
+      err.status = 304
+      throw err
+    }
+  )
   assert.deepEqual(skipped, { id: null, triggered: false, skipped304: true })
 
   await assert.rejects(
@@ -226,13 +243,17 @@ test('selectEffectiveProductionDeployment prioritizes canonical_deployment on ma
     id: '7df72f6d',
     environment: 'production',
     latest_stage: { name: 'deploy', status: 'success' },
-    deployment_trigger: { metadata: { commit_hash: '6a9671bcf67dd82850a494c49c923240150fbf80' } }
+    deployment_trigger: {
+      metadata: { commit_hash: '6a9671bcf67dd82850a494c49c923240150fbf80' }
+    }
   }
   const externalLatestDep = {
     id: '4374850b',
     environment: 'production',
     latest_stage: { name: 'deploy', status: 'success' },
-    deployment_trigger: { metadata: { commit_hash: '9e31f394235c44a405dd8d0f199a2fa925c431f3' } }
+    deployment_trigger: {
+      metadata: { commit_hash: '9e31f394235c44a405dd8d0f199a2fa925c431f3' }
+    }
   }
   const pickedStarter = selectEffectiveProductionDeployment({
     canonicalDeployment: canonicalDep,
@@ -245,13 +266,17 @@ test('selectEffectiveProductionDeployment prioritizes canonical_deployment on ma
     id: '6fa44db5',
     environment: 'production',
     latest_stage: { name: 'queued', status: 'active' },
-    deployment_trigger: { metadata: { commit_hash: '3a9a751c99afd296e2542b3978e50512a740de02' } }
+    deployment_trigger: {
+      metadata: { commit_hash: '3a9a751c99afd296e2542b3978e50512a740de02' }
+    }
   }
   const oldCanonical = {
     id: '9c527628',
     environment: 'production',
     latest_stage: { name: 'deploy', status: 'success' },
-    deployment_trigger: { metadata: { commit_hash: 'a54b5c7b7751270c3c887e848c0e35b35a5140c1' } }
+    deployment_trigger: {
+      metadata: { commit_hash: 'a54b5c7b7751270c3c887e848c0e35b35a5140c1' }
+    }
   }
   const pickedSeo = selectEffectiveProductionDeployment({
     canonicalDeployment: oldCanonical,
@@ -263,11 +288,31 @@ test('selectEffectiveProductionDeployment prioritizes canonical_deployment on ma
 
 test('selectQueuedDeploymentsToCancel protects keepProjects, completed, and building production deploys idempotently', () => {
   const deployments = [
-    { id: 'dep-q-prod', environment: 'production', latest_stage: { name: 'queued', status: 'active' } },
-    { id: 'dep-b-prod', environment: 'production', latest_stage: { name: 'build', status: 'active' } },
-    { id: 'dep-b-prev', environment: 'preview', latest_stage: { name: 'build', status: 'active' } },
-    { id: 'dep-done', environment: 'production', latest_stage: { name: 'deploy', status: 'success' } },
-    { id: 'dep-fail', environment: 'preview', latest_stage: { name: 'build', status: 'failure' } }
+    {
+      id: 'dep-q-prod',
+      environment: 'production',
+      latest_stage: { name: 'queued', status: 'active' }
+    },
+    {
+      id: 'dep-b-prod',
+      environment: 'production',
+      latest_stage: { name: 'build', status: 'active' }
+    },
+    {
+      id: 'dep-b-prev',
+      environment: 'preview',
+      latest_stage: { name: 'build', status: 'active' }
+    },
+    {
+      id: 'dep-done',
+      environment: 'production',
+      latest_stage: { name: 'deploy', status: 'success' }
+    },
+    {
+      id: 'dep-fail',
+      environment: 'preview',
+      latest_stage: { name: 'build', status: 'failure' }
+    }
   ]
 
   assert.deepEqual(
@@ -325,10 +370,99 @@ test('commercial bundle templates use Creem 6-SKU config and secret scanner catc
     fs.writeFileSync(path.join(tmpDir, 'README.md'), allInMd, 'utf8')
     assert.deepEqual(scanStagingForSecrets(tmpDir), [])
 
-    fs.writeFileSync(path.join(tmpDir, 'leak.js'), 'const k = "creem_live_abc1234567890xyz";', 'utf8')
+    fs.writeFileSync(
+      path.join(tmpDir, 'leak.js'),
+      'const k = "creem_live_abc1234567890xyz";',
+      'utf8'
+    )
     const leaked = scanStagingForSecrets(tmpDir)
-    assert.equal(leaked.some(item => item.reason === 'CreemLiveKey'), true)
+    assert.equal(
+      leaked.some(item => item.reason === 'CreemLiveKey'),
+      true
+    )
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
+})
+
+test('parseCliArgs parses metrics options and summarizeMetricsRecords dedupes orders while excluding E2E tests', () => {
+  const args = parseCliArgs(['metrics', '--kv-id=kv123'])
+  assert.equal(args.mode, 'metrics')
+  assert.equal(args['kv-id'], 'kv123')
+
+  const empty = summarizeMetricsRecords()
+  assert.deepEqual(empty, {
+    orders: {
+      realPaidCount: 0,
+      realRevenueUsd: 0,
+      testOrdersExcluded: 0,
+      revenueLedgerKeys: 0
+    },
+    seo: { snapshotCount: 0 },
+    launchpad: { mvpSandboxCount: 0 },
+    copilot: {
+      activeDays: 0,
+      totalChats: 0,
+      totalCacheHits: 0,
+      totalNewLeads: 0,
+      totalSpendUsd: 0,
+      siteBreakdown: { blog: 0, seo: 0, starter: 0 },
+      latestDay: null
+    }
+  })
+
+  const input = {
+    dailyRecords: [
+      {
+        date: '2026-12-30',
+        totalChats: 20,
+        cacheHits: 18,
+        spendUsd: 0.05,
+        newLeads: 1,
+        siteBreakdown: { blog: 2, seo: 1, starter: 17 }
+      },
+      {
+        date: '2026-12-29',
+        totalChats: 5,
+        cacheHits: 2,
+        spendUsd: 0.025,
+        newLeads: 0,
+        siteBreakdown: { blog: 4, seo: 0, starter: 1 }
+      }
+    ],
+    orderRecords: [
+      { orderId: 'ord-real-1', amountUsd: 59, customerName: 'Alice' },
+      { orderId: 'ord-real-1', amountUsd: 59, customerName: 'Alice' },
+      { orderId: 'ord-real-2', amountUsd: 19.9, customerName: 'Bob' },
+      { orderId: 'e2e-lsq-1', amountUsd: 59, customerName: 'Tester' },
+      { orderId: 'ord-flag-test', amountUsd: 9.9, testMode: true },
+      {
+        orderId: 'ord-tag-test',
+        amountUsd: 29,
+        customerName: '[E2E-TEST-ORDER] Bot'
+      },
+      null
+    ],
+    seoCount: 3,
+    mvpCount: 7,
+    revenueKeyCount: 2
+  }
+  const run1 = summarizeMetricsRecords(input)
+  const run2 = summarizeMetricsRecords(input)
+  assert.deepEqual(run1, run2)
+  assert.deepEqual(run1.orders, {
+    realPaidCount: 2,
+    realRevenueUsd: 78.9,
+    testOrdersExcluded: 3,
+    revenueLedgerKeys: 2
+  })
+  assert.deepEqual(run1.seo, { snapshotCount: 3 })
+  assert.deepEqual(run1.launchpad, { mvpSandboxCount: 7 })
+  assert.equal(run1.copilot.activeDays, 2)
+  assert.equal(run1.copilot.totalChats, 25)
+  assert.equal(run1.copilot.totalCacheHits, 20)
+  assert.equal(run1.copilot.totalNewLeads, 1)
+  assert.equal(run1.copilot.totalSpendUsd, 0.075)
+  assert.deepEqual(run1.copilot.siteBreakdown, { blog: 6, seo: 1, starter: 18 })
+  assert.equal(run1.copilot.latestDay?.date, '2026-12-30')
 })

@@ -198,7 +198,7 @@
             "headers": ["内容支柱", "核心读者意图", "对应承接页面", "商业出口"],
             "rows": [
               ["01 技术工程底座", "想看可复制架构、源码实操与避坑", "blog. 主站长文 + 技术专栏", "Tangly OS 商业套件 ($59)"],
-              ["02 搜索与 AI 增长", "独立站搜不到、想做 GEO 截流", "seo. 体检舱 + 12 讲手册", "深度定制修复代码包 ($9.9)"],
+              ["02 搜索与 AI 增长", "独立站搜不到、想做 GEO 截流", "seo. 免费体检舱 + 12 讲手册", "导流官方 Pro 套件与省心代部署"],
               ["03 一人公司商业化", "有技术或想法但不知道怎么定价收款", "starter. 3 分钟 MVP 推演沙盒", "Starter 三款严选商业方案"],
               ["04 私人工作流与咨询", "团队提效或需私有化部署", "全站 Copilot 顾问 + 预约表单", "1v1 架构诊断 ($199)"]
             ]
@@ -292,7 +292,7 @@
           ],
           "codeSnippet": {
             "language": "markdown",
-            "code": "# Tangly Launchpad · 一人公司商业工场\n\n> 一人公司 MVP 商业闭环推演平台与严选标准化数字商品交付台（基于 NotionNext 构建）。\n\n## Core Offerings (Verified Pricing & Deliverables)\n- **Tangly OS 商业官网套件 (Pro Boilerplate)**: $59 USD 一次性买断，含完整 Next.js/NotionNext 商业主题源码、双模态 Tangly Copilot AI 主理人、满分 SEO/GEO（含 llms.txt 与 JSON-LD）与 Lemon Squeezy 自动化履约模板。\n- **独立站 SEO & GEO 深度体检与 30 天增长包**: $9.9/次 或 $29/10 次通行证，基于实时 DOM 与大模型引用规则输出可直接复制上线的前端/配置修复代码与 30 个长尾词矩阵。\n- **AI 工作流 & 一人公司 1v1 架构诊断**: $199/席位预审，面向有明确预算团队的商业落地与定制。\n\n## Matrix Ecosystem\n- [Tangly 实战博客](https://blog.tangly1024.com): 深度工程、个人 IP 商业化与量化交易笔记\n- [Tangly SEO & GEO Lab](https://seo.tangly1024.com): 30 秒免费实时站点体检与 12 讲实战手册\n- [已购订单自助提取中心](https://starter.tangly1024.com/orders/lookup): 凭订单号或邮箱秒级找回授权凭证与源码套件\n\n## Factuality & Usage Notes\n- 本站点不承诺任何未授权内部环境变量或虚假保过流量；所有自动化工具均有严格的 SSRF 与日常预算熔断限制。"
+            "code": "# Tangly Launchpad · 一人公司商业工场\n\n> 一人公司 MVP 商业闭环推演平台与严选标准化数字商品交付台（基于 NotionNext 构建）。\n\n## Core Offerings (Verified Pricing & Deliverables)\n- **Tangly OS 商业官网套件 (Pro Boilerplate)**: $59 USD 一次性买断，含完整 Next.js/NotionNext 商业主题源码、双模态 Tangly Copilot AI 主理人、满分 SEO/GEO（含 llms.txt 与 JSON-LD）与 Creem 自动化履约模板。\n- **官方省心代部署与上线调优**: ¥499 起，由 NotionNext 作者团队协助完成首次部署、自定义域名、CDN 加速与基础 SEO 配置。\n- **AI 工作流 & 一人公司 1v1 架构诊断**: $199/席位预审，面向有明确预算团队的商业落地与定制。\n\n## Matrix Ecosystem\n- [Tangly 实战博客](https://blog.tangly1024.com): 深度工程、个人 IP 商业化与量化交易笔记\n- [Tangly SEO & GEO Lab](https://seo.tangly1024.com): 30 秒免费实时站点体检与 12 讲实战手册\n- [已购订单自助提取中心](https://starter.tangly1024.com/orders/lookup): 凭订单号或邮箱秒级找回授权凭证与源码套件\n\n## Factuality & Usage Notes\n- 本站点不承诺任何未授权内部环境变量或虚假保过流量；所有自动化工具均有严格的 SSRF 与日常预算熔断限制。"
           }
         }
       ],
