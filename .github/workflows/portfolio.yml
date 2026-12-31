@@ -1,0 +1,25 @@
+name: Publish portfolio
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/portfolio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp public/images/qianzhu-avatar.jpg public/images/qianzhu-evidence/changsha-hackathon.webp site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
