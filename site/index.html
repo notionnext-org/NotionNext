@@ -1,0 +1,122 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>千逐 Qianzhu · AI 产品与开发者社区</title>
+<meta name="description" content="千逐的个人网站。记录长沙 AI 极客松、洋来社与 NotionNext 开源协作中的产品和社区实践。"><style>*{box-sizing:border-box}
+html{background:#141513;color:#f5f3eb;--accent:#e4fe64;--rule:1px solid #40413b}
+body{width:min(1120px,89%);margin:auto;font:16px Arial,'PingFang SC',sans-serif}
+a{color:inherit;text-decoration:none}
+header,nav,.brand,footer,.hero{display:flex;align-items:center;justify-content:space-between}
+header,footer{padding:24px 0;font-size:14px}
+header{border-bottom:var(--rule)}
+nav{gap:32px}
+.brand{font:bold 21px Arial;gap:10px;letter-spacing:-1px}
+.brand img{border-radius:50%;filter:grayscale(1)}
+.hero{padding:55px 0 72px}
+.hero svg{width:47%;height:auto}
+small,footer{font:12px monospace;color:#b1b2a8;letter-spacing:.05em}
+i{display:inline-block;width:8px;height:8px;border-radius:100%;background:var(--accent);margin-right:6px}
+h1{font-size:clamp(90px,10vw,150px);letter-spacing:-.08em;margin:26px 0;line-height:1.06}
+span,article a,summary:after,a:hover,summary:hover{color:var(--accent)}
+h2{font-size:26px;margin:0}
+p{line-height:1.9;color:#bebfb6;text-wrap:pretty}
+.cta{display:inline-block;background:var(--accent);color:#141513;border-radius:30px;font-size:14px;font-weight:bold;padding:14px 21px;margin-top:12px}
+.cta:hover{background:white;color:black}
+section[id]>h2{border-top:1px solid #aaa;padding:28px 0;display:flex;align-items:center;gap:18px}
+details,footer{border-top:var(--rule)}
+summary{display:grid;grid-template-columns:20% 1fr auto 40px;align-items:center;gap:12px;padding:28px 0;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';font-size:25px;text-align:right}
+details[open] summary:after{content:'−'}
+strong{font-size:clamp(21px,3vw,38px);letter-spacing:-.03em}
+article{margin-left:calc(20% + 12px);max-width:640px;padding-bottom:52px}
+h3{margin:0;font-size:21px}
+#about{margin-top:42px}
+article a{display:inline-block;padding:8px 0;border-bottom:1px solid}
+
+@media(max-width:760px){nav{gap:16px}
+.brand{font-size:17px}
+header{padding:16px 0}
+.hero{display:block;position:relative;padding:54px 0}
+.hero svg{position:absolute;width:38%;right:0;top:48px;z-index:-1}
+h1{font-size:21vw}
+h2{font-size:21px}
+p{font-size:15px}
+summary{grid-template-columns:1fr auto 20px;gap:8px}
+summary small:first-child{grid-column:1/-1}
+article{margin:0}
+h3{font-size:18px}
+small{font-size:10px}
+}
+
+</style><link rel="icon" href="qianzhu-avatar.jpg">
+<header><a href="#" class="brand"><img src="qianzhu-avatar.jpg" width="36" height="36" alt="">Qianzhu</a><nav><a href="#work">项目</a><a href="#about">关于</a><a href="mailto:2729478828@qq.com">联系 ↗</a></nav></header>
+<main><section class="hero"><div><small><i></i> CHANGSHA, CN &nbsp; / &nbsp; 长沙</small><h1>千逐<span>.</span></h1><h2>AI 产品运营与开发者社区</h2><p>我在长沙组织开发者活动，参与开源协作。<br>我最关心的是，活动结束后，谁还在一起做东西？</p><a class="cta" href="#work">看我的项目　↓</a></div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 460" fill="none"><g stroke="#d7d6cc" stroke-width=".85">
+<ellipse cx="250" cy="220" rx="197" ry="67.0" transform="rotate(-55.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="68.25" transform="rotate(-52.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="69.5" transform="rotate(-49.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="70.75" transform="rotate(-46.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="72.0" transform="rotate(-44.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="73.25" transform="rotate(-41.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="74.5" transform="rotate(-38.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="75.75" transform="rotate(-35.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="77.0" transform="rotate(-33.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="78.25" transform="rotate(-30.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="79.5" transform="rotate(-27.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="80.75" transform="rotate(-24.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="82.0" transform="rotate(-22.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="83.25" transform="rotate(-19.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="84.5" transform="rotate(-16.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="85.75" transform="rotate(-13.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="87.0" transform="rotate(-11.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="88.25" transform="rotate(-8.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="89.5" transform="rotate(-5.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="90.75" transform="rotate(-2.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="92.0" transform="rotate(0.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="93.25" transform="rotate(2.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="94.5" transform="rotate(5.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="95.75" transform="rotate(8.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="97.0" transform="rotate(11.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="98.25" transform="rotate(13.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="99.5" transform="rotate(16.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="100.75" transform="rotate(19.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="102.0" transform="rotate(22.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="103.25" transform="rotate(24.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="104.5" transform="rotate(27.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="105.75" transform="rotate(30.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="107.0" transform="rotate(33.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="108.25" transform="rotate(35.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="109.5" transform="rotate(38.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="110.75" transform="rotate(41.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="112.0" transform="rotate(44.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="113.25" transform="rotate(46.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="114.5" transform="rotate(49.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="115.75" transform="rotate(52.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="117.0" transform="rotate(55.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="118.25" transform="rotate(57.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="119.5" transform="rotate(60.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="120.75" transform="rotate(63.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="122.0" transform="rotate(66.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="123.25" transform="rotate(68.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="124.5" transform="rotate(71.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="125.75" transform="rotate(74.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="127.0" transform="rotate(77.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="128.25" transform="rotate(79.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="129.5" transform="rotate(82.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="130.75" transform="rotate(85.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="132.0" transform="rotate(88.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="133.25" transform="rotate(90.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="134.5" transform="rotate(93.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="135.75" transform="rotate(96.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="137.0" transform="rotate(99.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="138.25" transform="rotate(101.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="139.5" transform="rotate(104.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="140.75" transform="rotate(107.25 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="142.0" transform="rotate(110.0 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="143.25" transform="rotate(112.75 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="144.5" transform="rotate(115.5 250 220)"/>
+<ellipse cx="250" cy="220" rx="197" ry="145.75" transform="rotate(118.25 250 220)"/>
+</g><path stroke="#e4fe64" stroke-width="17" d="M320 294l126 126"/><circle cx="250" cy="220" r="10" fill="#e4fe64"/></svg>
+</section>
+<section id="work"><h2>项目手记 <small>SELECTED WORK</small></h2>
+<details open><summary><small>01 / 活动</small><strong>长沙 AI 极客松</strong><small>2025</small></summary><article><h3>从报名群到十个上台展示的项目</h3><p>有人带着想法来，缺一个写代码的搭档。也有人会开发，却还没找到想解决的问题。我参与了活动推广、规则答疑、组队和现场展示，协助三个报名群里的约 400 人了解活动安排。</p><p>活动征集到 20 多个项目和创意，其中 10 个进入开发与展示。回头看，我最想给每个 Demo 补上一行字，写清楚团队接下来还需要什么帮助。这样，台下的人才知道散场后能怎么加入。</p><a href="changsha-hackathon.webp">查看活动记录 ↗</a></article></details>
+<details><summary><small>02 / 社区</small><strong>IGNAI 洋来社</strong><small>长沙</small></summary><article><h3>下一次见面，可以一起做什么？</h3><p>我负责洋来社的社区运营。高校学生、开发者和创作者在长沙的 AI 活动里反复碰面，慢慢有了这个社区。</p><p>我会留意新人第一次试用工具时卡在哪一步，把反复出现的问题整理成 FAQ。比起群里有多少人，我更想跟踪的是，有多少人能从第一次提问走到第一次展示作品。</p></article></details>
+<details><summary><small>03 / 开源</small><strong>NotionNext</strong><small>GitHub</small></summary><article><h3>让社区成员也能更新网站</h3><p>我最初用 NotionNext 写博客，后来参与了文档、Issue 讨论和 PR 协作。做社区网站时，我开始从编辑的角度看发布流程。一次活动结束，组织者能否自己把项目和现场故事发出来？</p><p>这也是我把内容放在 Notion 里维护的原因。写作者可以继续用熟悉的编辑器，开发者负责页面和发布流程。</p><a href="https://github.com/qianzhu18/qianzhu_blog">查看博客源码 ↗</a></article></details></section>
+<section id="about"><h2>关于我 <small>ABOUT</small></h2><article><h3>你好，我是张锦鸿，也叫千逐。</h3><p>我有计算机科学与技术背景，参与过 Way to AGI 湖南高校共建。如果你正在做 AI 开发者工具，想找一批人试用，或想在长沙办一场能做出作品的活动，欢迎写信聊聊。</p><a href="mailto:2729478828@qq.com">发邮件 ↗</a>　　 <a href="https://github.com/qianzhu18">GitHub ↗</a></article></section></main><footer>© Qianzhu <a href="#">回到顶部 ↑</a></footer></html>
