@@ -192,6 +192,7 @@ export default defineConfig({
       { text: '参与维护', link: '/user-guide/maintain-docs' },
       { text: '致谢', link: '/user-guide/acknowledgements' },
       { text: '旧版手册', link: '/user-guide/help/legacy-docs' },
+      { text: '官方服务', link: '/user-guide/help/support' },
       {
         text: 'GitHub',
         link: 'https://github.com/notionnext-org/NotionNext/tree/main/docs'

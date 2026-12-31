@@ -1,24 +1,13 @@
-import { useState } from 'react'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import MicroAuditWidget from '@/components/SeoGeoLab/MicroAuditWidget'
-import LemonOverlayModal from '@/components/Billing/LemonOverlay'
 import {
   CopilotDynamicIsland,
   CopilotProvider,
   CopilotWorkspace
 } from '@/components/TanglyCopilot'
-import { PRODUCT_SKUS } from '@/lib/lemonsqueezy/catalog'
 import playbookData from '@/data/seo-playbook-12.json'
 
 function PlaybookLessonContent({ lesson, allLessons }) {
-  const [checkoutOpen, setCheckoutOpen] = useState(false)
-  const [selectedSkuKey, setSelectedSkuKey] = useState('seo-audit-single')
-  const [checkoutTarget, setCheckoutTarget] = useState('')
-  const openCheckout = (skuKey = 'seo-audit-single', url = '') => {
-    setSelectedSkuKey(skuKey)
-    if (url) setCheckoutTarget(url)
-    setCheckoutOpen(true)
-  }
   const currentIdx = allLessons.findIndex(l => l.slug === lesson.slug)
   const sameModuleLessons = allLessons.filter(l => l.module === lesson.module)
 
@@ -28,14 +17,19 @@ function PlaybookLessonContent({ lesson, allLessons }) {
 
       <div className='mx-auto max-w-6xl px-4 py-10 sm:px-6'>
         {/* Breadcrumb */}
-        <nav aria-label='面包屑' className='mb-6 flex flex-wrap items-center gap-2 font-mono text-xs text-[#9a968d]'>
+        <nav
+          aria-label='面包屑'
+          className='mb-6 flex flex-wrap items-center gap-2 font-mono text-xs text-[#9a968d]'
+        >
           <a href='/' className='hover:text-[#ff8a5b]'>
             🔍 SEO &amp; GEO 体检舱
           </a>
           <span>/</span>
           <span>{lesson.moduleTitle}</span>
           <span>/</span>
-          <span className='text-[#f2f0eb]'>第 {String(lesson.order).padStart(2, '0')} 讲</span>
+          <span className='text-[#f2f0eb]'>
+            第 {String(lesson.order).padStart(2, '0')} 讲
+          </span>
         </nav>
 
         <div className='grid grid-cols-1 gap-8 lg:grid-cols-12'>
@@ -59,21 +53,22 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                 {lesson.oneLiner || lesson.summary}
               </p>
 
-              {Array.isArray(lesson.keyTakeaways) && lesson.keyTakeaways.length > 0 && (
-                <details className='mt-4 rounded-2xl border border-white/10 bg-[#07070a]/70 px-4 py-3 text-xs text-[#d6d3cb]'>
-                  <summary className='cursor-pointer select-none font-mono font-semibold text-[#f2f0eb] hover:text-[#ff8a5b]'>
-                    展开本讲 {lesson.keyTakeaways.length} 条要点
-                  </summary>
-                  <ul className='mt-3 space-y-1.5 border-t border-white/10 pt-3 text-sm leading-relaxed text-[#d6d3cb]'>
-                    {lesson.keyTakeaways.map((t, i) => (
-                      <li key={i} className='flex gap-2'>
-                        <span className='text-[#ff5a1f]'>•</span>
-                        <span>{t}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+              {Array.isArray(lesson.keyTakeaways) &&
+                lesson.keyTakeaways.length > 0 && (
+                  <details className='mt-4 rounded-2xl border border-white/10 bg-[#07070a]/70 px-4 py-3 text-xs text-[#d6d3cb]'>
+                    <summary className='cursor-pointer select-none font-mono font-semibold text-[#f2f0eb] hover:text-[#ff8a5b]'>
+                      展开本讲 {lesson.keyTakeaways.length} 条要点
+                    </summary>
+                    <ul className='mt-3 space-y-1.5 border-t border-white/10 pt-3 text-sm leading-relaxed text-[#d6d3cb]'>
+                      {lesson.keyTakeaways.map((t, i) => (
+                        <li key={i} className='flex gap-2'>
+                          <span className='text-[#ff5a1f]'>•</span>
+                          <span>{t}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
 
               <div className='mt-8 space-y-8'>
                 {(lesson.sections || []).map((sec, sIdx) => (
@@ -82,7 +77,10 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                       {sec.heading}
                     </h2>
                     {(sec.paragraphs || []).map((p, pIdx) => (
-                      <p key={pIdx} className='text-[15px] leading-8 text-[#d6d3cb]'>
+                      <p
+                        key={pIdx}
+                        className='text-[15px] leading-8 text-[#d6d3cb]'
+                      >
                         {p}
                       </p>
                     ))}
@@ -97,7 +95,10 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                           <thead className='bg-white/5 font-mono text-[#d6d3cb]'>
                             <tr>
                               {(sec.table.headers || []).map((h, hi) => (
-                                <th key={hi} className='border-b border-white/10 px-3.5 py-2.5'>
+                                <th
+                                  key={hi}
+                                  className='border-b border-white/10 px-3.5 py-2.5'
+                                >
                                   {h}
                                 </th>
                               ))}
@@ -105,9 +106,15 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                           </thead>
                           <tbody>
                             {(sec.table.rows || []).map((row, ri) => (
-                              <tr key={ri} className='border-b border-white/5 last:border-b-0'>
+                              <tr
+                                key={ri}
+                                className='border-b border-white/5 last:border-b-0'
+                              >
                                 {row.map((cell, ci) => (
-                                  <td key={ci} className='px-3.5 py-2.5 text-[#d6d3cb]'>
+                                  <td
+                                    key={ci}
+                                    className='px-3.5 py-2.5 text-[#d6d3cb]'
+                                  >
                                     {cell}
                                   </td>
                                 ))}
@@ -132,19 +139,22 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                 ))}
               </div>
 
-              {Array.isArray(lesson.checklist) && lesson.checklist.length > 0 && (
-                <div className='mt-10 rounded-2xl border border-white/10 bg-[#14161f] p-5'>
-                  <h3 className='text-base font-bold text-[#f2f0eb]'>✅ 上线前自查清单</h3>
-                  <ul className='mt-3 space-y-2 text-sm text-[#d6d3cb]'>
-                    {lesson.checklist.map((item, idx) => (
-                      <li key={idx} className='flex items-start gap-2'>
-                        <span className='font-mono text-[#ff8a5b]'>[ ]</span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              {Array.isArray(lesson.checklist) &&
+                lesson.checklist.length > 0 && (
+                  <div className='mt-10 rounded-2xl border border-white/10 bg-[#14161f] p-5'>
+                    <h3 className='text-base font-bold text-[#f2f0eb]'>
+                      ✅ 上线前自查清单
+                    </h3>
+                    <ul className='mt-3 space-y-2 text-sm text-[#d6d3cb]'>
+                      {lesson.checklist.map((item, idx) => (
+                        <li key={idx} className='flex items-start gap-2'>
+                          <span className='font-mono text-[#ff8a5b]'>[ ]</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
               {/* 商业闭环转换卡片 */}
               <div className='mt-10 rounded-2xl border border-[#ff5a1f]/35 bg-gradient-to-br from-[#1a100c] to-[#0e0f14] p-6'>
@@ -152,34 +162,23 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                   把本讲规范落到你的站点
                 </div>
                 <p className='mt-1.5 text-xs leading-relaxed text-[#d6d3cb]'>
-                  右侧「边学边测」可免费抓包，也可用 <strong className='text-[#ff8a5b]'>$9.9 单次</strong>、<strong className='text-[#ffb08f]'>$29 十次通行证</strong> 或 <strong className='text-[#f2f0eb]'>$19/月 连续监测</strong> 生成定制修复代码包，或直接采用 <strong className='text-amber-300'>Tangly OS ($59)</strong>。
+                  右侧「边学边测」可永久免费抓包自查；若想省去手工改代码时间，可直接采用内置满分
+                  SEO/GEO 与 AI 客服的官方商业套件，或预约官方代部署。
                 </p>
                 <div className='mt-4 flex flex-wrap gap-2.5'>
-                  <button
-                    type='button'
-                    data-testid='playbook-buy-single'
-                    onClick={() => openCheckout('seo-audit-single')}
-                    className='rounded-xl bg-[#ff5a1f] px-4 py-2 text-xs font-bold text-[#07070a] hover:bg-[#ff703a]'>
-                    🔓 $9.9 单次解锁
-                  </button>
-                  <button
-                    type='button'
-                    data-testid='playbook-buy-pass'
-                    onClick={() => openCheckout('seo-audit-pass')}
-                    className='rounded-xl border border-[#ff5a1f]/45 bg-[#ff5a1f]/15 px-4 py-2 text-xs font-bold text-[#ffb08f] hover:bg-[#ff5a1f]/25'>
-                    ⚡ $29 十次通行证
-                  </button>
-                  <button
-                    type='button'
-                    data-testid='playbook-buy-monthly'
-                    onClick={() => openCheckout('seo-geo-monitor-monthly')}
-                    className='rounded-xl border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-bold text-[#f2f0eb] hover:border-[#ff5a1f]/50 hover:text-[#ff8a5b]'>
-                    🔄 $19/月 连续监测
-                  </button>
                   <a
-                    href='https://starter.tangly1024.com'
-                    className='rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-[#f2f0eb] hover:bg-white/10'>
-                    查看 Tangly OS ($59) →
+                    data-testid='playbook-upgrade-pro'
+                    href='https://starter.tangly1024.com/#shelf'
+                    className='inline-flex items-center rounded-xl bg-[#ff5a1f] px-4 py-2 text-xs font-bold text-[#07070a] transition hover:bg-[#ff703a]'
+                  >
+                    查看官方 Pro 套件 ($59) →
+                  </a>
+                  <a
+                    data-testid='playbook-book-deploy'
+                    href='https://starter.tangly1024.com/#deploy-service'
+                    className='inline-flex items-center rounded-xl border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#f2f0eb] transition hover:border-[#ff5a1f]/50 hover:text-[#ff8a5b]'
+                  >
+                    预约省心代部署 (¥499起) →
                   </a>
                 </div>
               </div>
@@ -192,7 +191,6 @@ function PlaybookLessonContent({ lesson, allLessons }) {
               <MicroAuditWidget
                 focus={lesson.auditFocus}
                 defaultPrompt={lesson.microAuditPrompt}
-                onUnlockPro={url => openCheckout('seo-audit-single', url)}
               />
 
               <div className='rounded-2xl border border-white/10 bg-[#0e0f14] p-5'>
@@ -210,8 +208,10 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                           active
                             ? 'bg-[#ff5a1f]/15 font-bold text-[#ff8a5b] ring-1 ring-[#ff5a1f]/35'
                             : 'text-[#9a968d] hover:bg-white/5 hover:text-[#f2f0eb]'
-                        }`}>
-                        {String(item.order).padStart(2, '0')}. {item.shortTitle || item.title}
+                        }`}
+                      >
+                        {String(item.order).padStart(2, '0')}.{' '}
+                        {item.shortTitle || item.title}
                       </a>
                     )
                   })}
@@ -220,8 +220,14 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                   {currentIdx > 0 ? (
                     <a
                       href={`/playbook/${allLessons[currentIdx - 1].slug}`}
-                      className='text-[#9a968d] hover:text-[#ff8a5b]'>
-                      ← 第 {String(allLessons[currentIdx - 1].order).padStart(2, '0')} 讲
+                      className='text-[#9a968d] hover:text-[#ff8a5b]'
+                    >
+                      ← 第{' '}
+                      {String(allLessons[currentIdx - 1].order).padStart(
+                        2,
+                        '0'
+                      )}{' '}
+                      讲
                     </a>
                   ) : (
                     <span />
@@ -229,7 +235,8 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                   {currentIdx < allLessons.length - 1 ? (
                     <a
                       href={`/playbook/${allLessons[currentIdx + 1].slug}`}
-                      className='text-[#ff8a5b] hover:text-[#ff5a1f]'>
+                      className='text-[#ff8a5b] hover:text-[#ff5a1f]'
+                    >
                       下一讲 →
                     </a>
                   ) : (
@@ -243,14 +250,6 @@ function PlaybookLessonContent({ lesson, allLessons }) {
           </aside>
         </div>
       </div>
-
-      <LemonOverlayModal
-        isOpen={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
-        skuConfig={PRODUCT_SKUS[selectedSkuKey] || PRODUCT_SKUS['seo-audit-single']}
-        sourceSite='seo'
-        targetUrl={checkoutTarget}
-      />
 
       <CopilotDynamicIsland />
       <CopilotWorkspace />
@@ -283,7 +282,9 @@ export function getStaticPaths() {
       fallback: false
     }
   }
-  const lessons = Array.isArray(playbookData?.lessons) ? playbookData.lessons : []
+  const lessons = Array.isArray(playbookData?.lessons)
+    ? playbookData.lessons
+    : []
   return {
     paths: lessons.map(l => ({ params: { slug: l.slug } })),
     fallback: false
@@ -291,7 +292,9 @@ export function getStaticPaths() {
 }
 
 export function getStaticProps({ params }) {
-  const lessons = Array.isArray(playbookData?.lessons) ? playbookData.lessons : []
+  const lessons = Array.isArray(playbookData?.lessons)
+    ? playbookData.lessons
+    : []
   const lesson = lessons.find(l => l.slug === params?.slug) || null
   if (!lesson) {
     return { notFound: true }
