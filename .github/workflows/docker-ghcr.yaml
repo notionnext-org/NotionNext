@@ -21,6 +21,10 @@ env:
 
 jobs:
   build:
+    if: >-
+      !github.event.repository.fork ||
+      github.event_name == 'pull_request' ||
+      vars.ENABLE_DOCKER_GHCR == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
