@@ -24,6 +24,10 @@ concurrency:
 
 jobs:
   deploy:
+    if: >-
+      !github.event.repository.fork ||
+      github.event_name == 'workflow_dispatch' ||
+      vars.CLOUDFLARE_PAGES_PROJECT_NAME != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read

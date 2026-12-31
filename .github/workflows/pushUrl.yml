@@ -1,12 +1,12 @@
-## 利用GitHub Actions每天定时给百度推送链接，提高收录率 ##
+## 利用GitHub Actions给百度/必应推送链接，提高收录率（按需手动运行，或自行取消注释 schedule 开启每日定时） ##
 
 name: pushUrl
 
-# 两种触发方式：一、push代码，二、每天国际标准时间23点（北京时间+8即早上7点）运行
+# 默认仅保留手动触发，避免未配置 Secrets 的 Fork 仓库每日定时误跑或发送报错邮件。
+# 如需每天定时推送（UTC 23:00 / 北京时间次日 07:00），请配好 Secrets 后取消下方 schedule 注释：
 on:
-  push:
-  schedule:
-    - cron: '0 23 * * *' # https://help.github.com/en/actions/automating-your-workflow-with-github-actions/events-that-trigger-workflows#scheduled-events-schedule
+  # schedule:
+  #   - cron: '0 23 * * *'
   workflow_dispatch:
     inputs:
       unconditional-invoking:
@@ -15,22 +15,16 @@ on:
         required: true
         default: true
 
-# on:
-  # schedule:
-  #   - cron: '*/5 * * * *' # 每5分钟一次，测试用
-
 jobs:
   bot:
-    runs-on: ubuntu-latest # 运行环境为最新版的Ubuntu
+    runs-on: ubuntu-latest
     steps:
-      - name: 'Checkout codes' # 步骤一，获取仓库代码
+      - name: 'Checkout codes'
         uses: actions/checkout@v7
-      # - name: 'Run baiduPush' # 步骤二，执行sh命令文件
-      #   run: npm install && npm run baiduPush # 运行目录是仓库根目录
-      - name: Set up Python 3.8
+      - name: Set up Python 3.12
         uses: actions/setup-python@v7
         with:
-          python-version: 3.8
+          python-version: '3.12'
 
       - name: Install requests
         run: pip install requests
@@ -43,13 +37,13 @@ jobs:
         run: |
           if [ -n "$URL" ]; then
             if [ -n "$BAIDU_TOKEN" ]; then
-              python pushUrl.py --url $URL --baidu_token $BAIDU_TOKEN
+              python pushUrl.py --url "$URL" --baidu_token "$BAIDU_TOKEN"
             else
               echo "请前往 Github Action Secrets 配置 BAIDU_TOKEN:"
               echo "详情参见: 'https://www.ghlcode.cn/fe032806-5362-4d82-b746-a0b26ce8b9d9'"
             fi
             if [ -n "$BING_API_KEY" ]; then
-              python pushUrl.py --url $URL --bing_api_key $BING_API_KEY
+              python pushUrl.py --url "$URL" --bing_api_key "$BING_API_KEY"
             else
               echo "请前往 Github Action Secrets 配置 BING_API_KEY:"
               echo "详情参见: 'https://www.ghlcode.cn/fe032806-5362-4d82-b746-a0b26ce8b9d9'"
@@ -58,4 +52,3 @@ jobs:
             echo "请前往 Github Action Secrets 配置 URL:"
             echo "详情参见: 'https://www.ghlcode.cn/fe032806-5362-4d82-b746-a0b26ce8b9d9'"
           fi
-      

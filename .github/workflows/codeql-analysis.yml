@@ -22,6 +22,10 @@ on:
 jobs:
   analyze:
     name: Analyze
+    if: >-
+      !github.event.repository.fork ||
+      github.event_name == 'pull_request' ||
+      vars.ENABLE_FORK_CODEQL == 'true'
     # Runner size impacts CodeQL analysis time. To learn more, please see:
     #   - https://gh.io/recommended-hardware-resources-for-running-codeql
     #   - https://gh.io/supported-runners-and-hardware-resources
