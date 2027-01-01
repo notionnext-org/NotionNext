@@ -3,7 +3,9 @@ import { convertInnerUrl } from '@/lib/db/notion/convertInnerUrl'
 import { isBrowser, loadExternalResource } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
+import { useBrowserIdle } from '@/hooks/useBrowserIdle'
+import MusicPlayerGate from './MusicPlayerGate'
 import { GlobalStyle } from './GlobalStyle'
 import { initGoogleAdsense } from './GoogleAdsense'
 
@@ -23,7 +25,6 @@ const ExternalPlugin = props => {
   // 读取自Notion的配置
   const { NOTION_CONFIG } = props
   const { lang } = useGlobal()
-  const [pluginsIdle, setPluginsIdle] = useState(false)
   const innerLinkPages = props?.allLinkPages || props?.allNavPages
   const DISABLE_PLUGIN = siteConfig('DISABLE_PLUGIN', null, NOTION_CONFIG)
   const THEME_SWITCH = siteConfig('THEME_SWITCH', null, NOTION_CONFIG)
@@ -258,17 +259,7 @@ const ExternalPlugin = props => {
     }
   }, [GLOBAL_JS])
 
-  useEffect(() => {
-    if (!isBrowser) return
-    if (window.requestIdleCallback) {
-      const id = window.requestIdleCallback(() => setPluginsIdle(true), {
-        timeout: 3000
-      })
-      return () => window.cancelIdleCallback(id)
-    }
-    const id = window.setTimeout(() => setPluginsIdle(true), 2000)
-    return () => window.clearTimeout(id)
-  }, [])
+  const pluginsIdle = useBrowserIdle()
 
   if (DISABLE_PLUGIN) {
     return null
@@ -290,7 +281,11 @@ const ExternalPlugin = props => {
       {FIREWORKS && <Fireworks />}
       {SAKURA && <Sakura />}
       {STARRY_SKY && <StarrySky />}
-      {MUSIC_PLAYER && <MusicPlayer />}
+      {MUSIC_PLAYER && (
+        <MusicPlayerGate notionConfig={NOTION_CONFIG} pluginsIdle={pluginsIdle}>
+          <MusicPlayer />
+        </MusicPlayerGate>
+      )}
       {NEST && <Nest />}
       {FLUTTERINGRIBBON && <FlutteringRibbon />}
       {COMMENT_TWIKOO_COUNT_ENABLE && <TwikooCommentCounter {...props} />}

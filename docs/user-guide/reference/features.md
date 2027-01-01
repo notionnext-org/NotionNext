@@ -100,6 +100,7 @@
 | 键 | 说明 |
 | --- | --- |
 | `THEME_SWITCH` | 在线切换主题面板 |
+| `MUSIC_PLAYER_LOAD_STRATEGY` | [音乐播放器加载时机](../plugins/music-player.md#选择加载时机)，可选 `immediate`（默认）、`idle`、`interaction` |
 | `MUSIC_PLAYER_*` | APlayer / Meting，见 [plugins/music-player.md](../plugins/music-player.md) |
 | `WIDGET_PET` / `WIDGET_PET_LINK` | Live2D 宠物 |
 | `CHATBASE_ID` | Chatbase |

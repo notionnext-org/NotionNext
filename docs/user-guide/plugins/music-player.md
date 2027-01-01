@@ -6,11 +6,40 @@
 
 ## 开启方式
 
-后台添加环境变量 `NEXT_PUBLIC_MUSIC_PLAYER`  值为 `true`，即可打开音乐播放器功能。
+音乐播放器（`MUSIC_PLAYER`）默认关闭。要开启播放器，在博客项目中将环境变量 `NEXT_PUBLIC_MUSIC_PLAYER` 设为 `true` 并重新部署。
 
-更多关于播放器配置说明，可以参考APlayer官网
+## 选择加载时机
 
-[APlayer](https://aplayer.js.org/)
+播放器初始化时会加载 APlayer 脚本和样式，还可能请求歌单、封面和音频。即使关闭自动播放，初始化时仍会产生请求。使用网易云音乐时，访客的网络环境和第三方服务的可用性也会影响加载速度和播放效果。
+
+通过环境变量 `NEXT_PUBLIC_MUSIC_PLAYER_LOAD_STRATEGY` 设置加载时机，也可以在 Notion 配置表中设置 `MUSIC_PLAYER_LOAD_STRATEGY`。配置表中的值优先。
+
+| 值 | 何时加载 | 适用场景 |
+| --- | --- | --- |
+| `immediate`（默认） | 打开页面后立即加载。未设置或填写无效值时沿用此行为 | 希望尽早显示播放器或尝试自动播放 |
+| `idle` | 等待浏览器空闲，回调超时设为 3 秒。不支持 `requestIdleCallback` 时使用 2 秒定时器 | 希望延后请求，访客无需点击 |
+| `interaction` | 访客点击加载按钮后才初始化播放器 | 希望未使用播放器的访客免去相关请求 |
+
+例如，要让访客自行决定是否加载和播放音乐，可以设置以下环境变量并重新部署。
+
+```dotenv
+NEXT_PUBLIC_MUSIC_PLAYER=true
+NEXT_PUBLIC_MUSIC_PLAYER_VISIBLE=true
+NEXT_PUBLIC_MUSIC_PLAYER_LOAD_STRATEGY=interaction
+NEXT_PUBLIC_MUSIC_PLAYER_AUTO_PLAY=false
+```
+
+按上例配置，点击左下角「加载音乐播放器」（小屏幕上为音符图标）后，再点击播放。即使开启自动播放，浏览器也可能阻止播放。
+
+若将 `NEXT_PUBLIC_MUSIC_PLAYER_VISIBLE` 设为 `false`，全局播放器没有可点击的入口，`interaction` 模式下不会加载。需要隐藏播放器并尝试播放背景音乐时，请选择 `immediate` 或 `idle`。
+
+Endspace 主题还有独立的导航栏播放器，也遵循上述加载策略。在 `interaction` 模式下，点击导航栏的音符只加载该播放器，不会同时加载全局播放器。
+
+验证时，打开浏览器开发者工具的「网络」面板，禁用缓存并刷新页面。在 `interaction` 模式下，点击加载按钮前应看不到播放器发起的 APlayer 请求。点击后应能看到脚本和样式请求。开启 Meting 时还可检查歌单请求。
+
+## 其他播放器配置
+
+以下为配置示例，当前配置以 `conf/widget.config.js` 为准。更多选项见 [APlayer 官网](https://aplayer.js.org/)。
 
 ```JavaScript
 // 音乐播放插件

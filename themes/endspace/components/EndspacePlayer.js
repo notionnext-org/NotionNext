@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { siteConfig } from '@/lib/config'
+import MusicPlayerGate from '@/components/MusicPlayerGate'
 import {
   IconPlayerPlay,
   IconPlayerPause,
@@ -217,23 +218,29 @@ const playSharedTrack = (index, shouldPlay = sharedState.isPlaying) => {
  * Has two states: expanded (full info) and collapsed (rotating cover when playing)
  * Tabler Icons for Futuristic Feel
  */
-export const EndspacePlayer = ({ isExpanded, embedded = false }) => {
+export const EndspacePlayer = props => {
+  const audioList = siteConfig('MUSIC_PLAYER_AUDIO_LIST')
+  if (!siteConfig('MUSIC_PLAYER') || !audioList?.length) return null
+
+  return (
+    <MusicPlayerGate inline>
+      <EndspacePlayerControls {...props} audioList={audioList} />
+    </MusicPlayerGate>
+  )
+}
+
+const EndspacePlayerControls = ({ isExpanded, embedded = false, audioList }) => {
   const [playerState, setPlayerState] = useState(sharedState)
   const [showPlaylist, setShowPlaylist] = useState(false)
 
   // Get configuration from widget.config.js
-  const musicPlayerEnabled = siteConfig('MUSIC_PLAYER')
   const autoPlay = parseBoolean(siteConfig('MUSIC_PLAYER_AUTO_PLAY'))
   const playOrder = siteConfig('MUSIC_PLAYER_ORDER')
-  const audioList = siteConfig('MUSIC_PLAYER_AUDIO_LIST') || []
 
   const { isPlaying, currentTrack, progress, currentTime } = playerState
   const currentAudio = audioList[currentTrack] || {}
 
   useEffect(() => {
-    if (!musicPlayerEnabled || audioList.length === 0) {
-      return undefined
-    }
     configureSharedPlayer(audioList, playOrder)
     const unsubscribe = subscribeSharedPlayer(setPlayerState)
     if (autoPlay && !hasTriedAutoPlay) {
@@ -241,7 +248,7 @@ export const EndspacePlayer = ({ isExpanded, embedded = false }) => {
       playSharedTrack(sharedState.currentTrack, true)
     }
     return unsubscribe
-  }, [audioList, playOrder, musicPlayerEnabled, autoPlay])
+  }, [audioList, playOrder, autoPlay])
 
   // Close playlist when sidebar collapses
   useEffect(() => {
@@ -249,11 +256,6 @@ export const EndspacePlayer = ({ isExpanded, embedded = false }) => {
       setShowPlaylist(false)
     }
   }, [isExpanded])
-
-  // Don't render if disabled or no audio
-  if (!musicPlayerEnabled || audioList.length === 0) {
-    return null
-  }
 
   const togglePlay = (e) => {
     e.stopPropagation()
