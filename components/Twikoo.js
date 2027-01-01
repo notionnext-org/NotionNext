@@ -51,7 +51,8 @@ const Twikoo = ({ isDarkMode }) => {
     }, 1000)
     return () => clearInterval(interval)
   }, [isDarkMode])
-  return <div id="twikoo"></div>
+  // 异步初始化时为评论区预留滚动空间，加载完成后由内容决定高度。
+  return <div id='twikoo' className='empty:min-h-[70vh]' />
 }
 
 export default Twikoo
