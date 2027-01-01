@@ -25,6 +25,7 @@ import PostListScroll from './components/PostListScroll'
 import RightFloatArea from './components/RightFloatArea'
 import SearchInput from './components/SearchInput'
 import SidePanel from './components/SidePanel'
+import { getThemeColorStyle } from './components/ThemeColorSwitch'
 import CONFIG from './config'
 import { Style } from './style'
 import { shouldShowFuwariComments } from './utils/commentEnabled'
@@ -44,6 +45,7 @@ const shouldShowSidePanel = props => !shouldHideFuwariSidebar(props?.post)
 
 const LayoutBase = props => {
   const { children } = props
+  const rootRef = useRef(null)
   const locale = getLocale()
   const searchModal = useRef(null)
   const router = useRouter()
@@ -56,9 +58,12 @@ const LayoutBase = props => {
   return (
     <div
       id='theme-fuwari'
+      ref={rootRef}
+      style={getThemeColorStyle()}
       className={`${siteConfig('FONT_STYLE')} fuwari-bg min-h-screen text-[var(--fuwari-text)]`}>
       <Style />
       <Header
+        rootRef={rootRef}
         locale={locale}
         customNav={props.customNav}
         customMenu={props.customMenu}

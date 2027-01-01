@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { siteConfig } from '@/lib/config'
 import CONFIG from '../config'
 
@@ -22,39 +22,47 @@ function normalizeHue(value, fallback) {
   return Math.min(360, Math.max(0, hue))
 }
 
-export function getInitialHue(storedHue, defaultHue, fixed) {
-  if (fixed || !storedHue) return defaultHue
-  return normalizeHue(storedHue, defaultHue)
+function getDefaultHue() {
+  return normalizeHue(siteConfig('FUWARI_THEME_COLOR_HUE', 250, CONFIG), 250)
 }
 
-const ThemeColorSwitch = ({ panelRef, visible = true, onColorChange }) => {
-  const enabled = siteConfig('FUWARI_WIDGET_THEME_COLOR_SWITCHER', true, CONFIG)
-  const defaultHue = normalizeHue(siteConfig('FUWARI_THEME_COLOR_HUE', 250, CONFIG), 250)
-  const fixed = siteConfig('FUWARI_THEME_COLOR_FIXED', false, CONFIG)
-  const [hue, setHue] = useState(defaultHue)
-  const color = useMemo(() => hslToHex(hue, 85, 62), [hue])
+function softColor(hue) {
+  return `hsla(${hue}, 85%, 62%, 0.14)`
+}
 
-  const applyColor = useCallback((nextColor, nextHue) => {
-    const root = document.getElementById('theme-fuwari')
-    if (!root) return
-    root.style.setProperty('--fuwari-primary', nextColor)
-    root.style.setProperty('--fuwari-primary-soft', `hsla(${nextHue}, 85%, 62%, 0.14)`)
-    root.style.setProperty('--fuwari-gradient', 'linear-gradient(135deg, var(--fuwari-primary) 0%, color-mix(in oklab, var(--fuwari-primary) 70%, #ffffff) 100%)')
-  }, [])
+export function getThemeColorStyle() {
+  const hue = getDefaultHue()
+  return {
+    '--fuwari-default-primary': hslToHex(hue, 85, 62),
+    '--fuwari-default-primary-soft': softColor(hue)
+  }
+}
+
+const ThemeColorSwitch = ({ panelRef, visible = true, rootRef }) => {
+  const enabled = siteConfig('FUWARI_WIDGET_THEME_COLOR_SWITCHER', true, CONFIG)
+  const defaultHue = getDefaultHue()
+  const [hue, setHue] = useState(defaultHue)
+  const color = hslToHex(hue, 85, 62)
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_HUE_KEY)
-    const initialHue = getInitialHue(stored, defaultHue, fixed)
-    setHue(initialHue)
-    applyColor(hslToHex(initialHue, 85, 62), initialHue)
-  }, [applyColor, defaultHue, fixed])
+    setHue(normalizeHue(stored, defaultHue))
+  }, [defaultHue])
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    root.style.setProperty('--fuwari-primary', color)
+    root.style.setProperty('--fuwari-primary-soft', softColor(hue))
+    return () => {
+      root.style.removeProperty('--fuwari-primary')
+      root.style.removeProperty('--fuwari-primary-soft')
+    }
+  }, [color, hue, rootRef])
 
   const handleSelect = nextHue => {
     setHue(nextHue)
     localStorage.setItem(STORAGE_HUE_KEY, String(nextHue))
-    const nextColor = hslToHex(nextHue, 85, 62)
-    applyColor(nextColor, nextHue)
-    onColorChange?.(nextColor)
   }
 
   if (!visible || !enabled) return null

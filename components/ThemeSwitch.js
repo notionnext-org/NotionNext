@@ -198,7 +198,6 @@ function ThemeConsole ({ meta, isOpen, onClose }) {
     writePreviewColor(root, item, previewValue)
     if (meta.id === 'fuwari' && item.cssVar === '--fuwari-primary') {
       root.style.setProperty('--fuwari-primary-soft', `color-mix(in oklab, ${previewValue} 14%, transparent)`)
-      root.style.setProperty('--fuwari-gradient', `linear-gradient(135deg, ${previewValue} 0%, color-mix(in oklab, ${previewValue} 70%, #ffffff) 100%)`)
     }
   }
 
