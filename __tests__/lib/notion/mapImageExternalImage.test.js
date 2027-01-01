@@ -2,7 +2,11 @@
  * @jest-environment node
  */
 
-import { compressImage, mapImgUrl } from '@/lib/db/notion/mapImage'
+import {
+  compressImage,
+  getRandomCoverUrl,
+  mapImgUrl
+} from '@/lib/db/notion/mapImage'
 import { siteConfig } from '@/lib/config'
 import BLOG from '@/blog.config'
 
@@ -282,5 +286,53 @@ describe('mapImgUrl 外链图片', () => {
         expect(mapImgUrl(image, imageBlock('builtin-image'))).toBe(image)
       }
     )
+  })
+
+  describe('getRandomCoverUrl 空封面随机图兜底', () => {
+    it('未配置 RANDOM_IMAGE_URL 时返回空字符串', () => {
+      BLOG.RANDOM_IMAGE_URL = ''
+
+      expect(getRandomCoverUrl({ id: 'post-1' })).toBe('')
+    })
+
+    it('配置无查询参数的 RANDOM_IMAGE_URL 时拼接 ?t=<id>', () => {
+      BLOG.RANDOM_IMAGE_URL = 'https://replacement.example/random'
+
+      expect(getRandomCoverUrl({ id: 'post-1' })).toBe(
+        'https://replacement.example/random?t=post-1'
+      )
+    })
+
+    it('配置带查询参数的 RANDOM_IMAGE_URL 时拼接 &t=<id>', () => {
+      BLOG.RANDOM_IMAGE_URL = 'https://replacement.example/random?category=tech'
+
+      expect(getRandomCoverUrl({ id: 'post-2' })).toBe(
+        'https://replacement.example/random?category=tech&t=post-2'
+      )
+    })
+
+    it('Unsplash 随机图地址在 needCompress=true 时应用 compressImage 参数', () => {
+      BLOG.RANDOM_IMAGE_URL = 'https://images.unsplash.com/photo-random'
+      const url = getRandomCoverUrl(
+        { id: 'post-3', format: { block_width: 800 } },
+        true
+      )
+      const parsed = new URL(url)
+
+      expect(parsed.searchParams.get('t')).toBe('post-3')
+      expect(parsed.searchParams.get('width')).toBe('800')
+      expect(parsed.searchParams.get('q')).toBe('50')
+      expect(parsed.searchParams.get('fmt')).toBe('webp')
+    })
+
+    it('needCompress=false 时不追加压缩参数', () => {
+      BLOG.RANDOM_IMAGE_URL = 'https://images.unsplash.com/photo-random'
+      const url = getRandomCoverUrl(
+        { id: 'post-4', format: { block_width: 800 } },
+        false
+      )
+
+      expect(url).toBe('https://images.unsplash.com/photo-random?t=post-4')
+    })
   })
 })
