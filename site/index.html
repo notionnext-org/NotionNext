@@ -46,9 +46,16 @@ h3{font-size:18px}
 small{font-size:10px}
 }
 
+#notes{margin-bottom:48px}
+#notes summary{grid-template-columns:20% 1fr 40px}
+#notes strong{font-size:clamp(20px,2.6vw,30px);line-height:1.5}
+#notes p{color:#dddcd4;line-height:2}
+#notes a,.profile{color:var(--accent)}
+@media(max-width:760px){#notes summary{grid-template-columns:1fr 24px}nav{gap:12px}#notes article{padding-bottom:24px}}
+@media(max-width:420px){nav a:last-child{display:none}}
 </style><link rel="icon" href="qianzhu-avatar.jpg">
-<header><a href="#" class="brand"><img src="qianzhu-avatar.jpg" width="36" height="36" alt="">Qianzhu</a><nav><a href="#work">项目</a><a href="#about">关于</a><a href="mailto:2729478828@qq.com">联系 ↗</a></nav></header>
-<main><section class="hero"><div><small><i></i> CHANGSHA, CN &nbsp; / &nbsp; 长沙</small><h1>千逐<span>.</span></h1><h2>AI 产品运营与开发者社区</h2><p>我在长沙组织开发者活动，参与开源协作。<br>我最关心的是，活动结束后，谁还在一起做东西？</p><a class="cta" href="#work">看我的项目　↓</a></div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 460" fill="none"><g stroke="#d7d6cc" stroke-width=".85">
+<header><a href="#" class="brand"><img src="qianzhu-avatar.jpg" width="36" height="36" alt="">Qianzhu</a><nav><a href="#notes">手记</a><a href="#work">项目</a><a href="#about">关于</a><a href="mailto:2729478828@qq.com">联系 ↗</a></nav></header>
+<main><section class="hero"><div><small><i></i> CHANGSHA, CN &nbsp; / &nbsp; 长沙</small><h1>千逐<span>.</span></h1><h2>IGNAI 洋来社创始人</h2><p>我在长沙和伙伴们办黑客松，也参与开源协作。<br>我最关心的是，活动结束后，谁还在一起做东西？</p><a class="cta" href="#notes">读我的手记　↓</a></div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 460" fill="none"><g stroke="#d7d6cc" stroke-width=".85">
 <ellipse cx="250" cy="220" rx="197" ry="67.0" transform="rotate(-55.0 250 220)"/>
 <ellipse cx="250" cy="220" rx="197" ry="68.25" transform="rotate(-52.25 250 220)"/>
 <ellipse cx="250" cy="220" rx="197" ry="69.5" transform="rotate(-49.5 250 220)"/>
@@ -115,8 +122,27 @@ small{font-size:10px}
 <ellipse cx="250" cy="220" rx="197" ry="145.75" transform="rotate(118.25 250 220)"/>
 </g><path stroke="#e4fe64" stroke-width="17" d="M320 294l126 126"/><circle cx="250" cy="220" r="10" fill="#e4fe64"/></svg>
 </section>
-<section id="work"><h2>项目手记 <small>SELECTED WORK</small></h2>
-<details open><summary><small>01 / 活动</small><strong>长沙 AI 极客松</strong><small>2025</small></summary><article><h3>从报名群到十个上台展示的项目</h3><p>有人带着想法来，缺一个写代码的搭档。也有人会开发，却还没找到想解决的问题。我参与了活动推广、规则答疑、组队和现场展示，协助三个报名群里的约 400 人了解活动安排。</p><p>活动征集到 20 多个项目和创意，其中 10 个进入开发与展示。回头看，我最想给每个 Demo 补上一行字，写清楚团队接下来还需要什么帮助。这样，台下的人才知道散场后能怎么加入。</p><a href="changsha-hackathon.webp">查看活动记录 ↗</a></article></details>
-<details><summary><small>02 / 社区</small><strong>IGNAI 洋来社</strong><small>长沙</small></summary><article><h3>下一次见面，可以一起做什么？</h3><p>我负责洋来社的社区运营。高校学生、开发者和创作者在长沙的 AI 活动里反复碰面，慢慢有了这个社区。</p><p>我会留意新人第一次试用工具时卡在哪一步，把反复出现的问题整理成 FAQ。比起群里有多少人，我更想跟踪的是，有多少人能从第一次提问走到第一次展示作品。</p></article></details>
+<!-- notes -->
+<section id="notes"><h2>个人手记 <small>FIELD NOTES</small></h2>
+<details id="changsha-first-meeting"><summary><small>01 / 社群总结</small><strong>长沙极客松那天，洋来社还没成立</strong></summary><article>
+<p>如果把长沙 AI 极客松写成洋来社办的第一场活动，就把顺序写反了。那时候还没有洋来社。</p>
+<p>我们先是一群互相认识、喜欢折腾东西的同学。我在早期记录里用了三个英文单词形容大家聚到一起的理由，just for fun。熟人之间约着做点东西很方便，遇到一个刚认识的人，事情就变得具体了。他有个点子，去哪儿找搭档？他会写代码，又能加入哪一队？</p>
+<p>那次我参与推广、解释规则、帮大家组队，也参与了现场展示。三个报名群里大约有 400 人。这个数字说的是活动报名群的规模，不能算成后来洋来社的成员数。</p>
+<p>极客松让我们一下子认识了很多新朋友。有人鼓励我们把这群人正式组织起来。活动之后，我们才成立了社区。最初的做法很简单，继续在长沙约线下见面。</p>
+<p>所以，刚认识的朋友如果问我，怎么加入洋来社，我也想先问问你，最近有没有什么东西，想带来给别人试一试？</p>
+<a href="https://yanglaishe.cn/records/geekathon-community-launch-node">看洋来社的现场记录 ↗</a></article></details>
+<details id="demo-afterwards"><summary><small>02 / 产品</small><strong>给 Demo 的最后一页补一行字</strong></summary><article>
+<p>长沙 AI 极客松征集到了二十多个项目和创意，其中十个进入开发和展示。回看这十个 Demo，我想改一个很小的地方。给每个项目的最后一页留一行字，写下团队下一步需要的帮助。</p>
+<p>比如，假设你做了一个能用照片生成 3D 场景的小工具。演示时，你挑好照片，点一下，镜头就能穿过房间。台下的人看明白了，也觉得有意思。然后呢？</p>
+<p>一种收尾是「欢迎体验，期待反馈」。换个写法试试。</p>
+<p>「想找三位没用过 3D 软件的朋友，拿自己的照片试一次。我不讲操作，只想看看你在哪一步停下来。」</p>
+<p>这句话让观众能当场判断自己帮不帮得上忙。对做产品的人来说，也多了一次机会，看看离开演示者的讲解，别人能不能独立走完第一遍。</p>
+<p>如果把这行字搬到活动记录里，我会在旁边放一个可以直接打开的作品链接。散场以后，迟了两天才读到文章的人，也能成为下一位试用者。</p>
+<a href="https://blush-transport-058.notion.site/Demo-448e45c4da1e819e93f7c4df4ae0af41">在 Notion 阅读 ↗</a></article></details>
+</section>
+<!-- endnotes -->
+<section id="work"><h2>项目实践 <small>SELECTED WORK</small></h2>
+<details open><summary><small>01 / 活动</small><strong>长沙 AI 极客松</strong><small>2025</small></summary><article><h3>从报名群到十个上台展示的项目</h3><p>有人带着想法来，缺一个写代码的搭档。也有人会开发，却还没找到想解决的问题。我参与了活动推广、规则答疑、组队和现场展示，协助三个报名群里的约 400 人了解活动安排。</p><p>活动征集到 20 多个项目和创意，其中 10 个进入开发与展示。回头看，我最想给每个 Demo 补上一行字，写清楚团队接下来还需要什么帮助。这样，台下的人才知道散场后能怎么加入。</p><a href="changsha-hackathon.webp">查看活动现场照片 ↗</a></article></details>
+<details><summary><small>02 / 社区</small><strong>IGNAI 洋来社</strong><small>长沙</small></summary><article><h3>下一次见面，可以一起做什么？</h3><p>我和伙伴们在长沙创办了 IGNAI 洋来社。高校学生、开发者和创作者在长沙的 AI 活动里反复碰面，慢慢有了这个社区。</p><p>我会留意新人第一次试用工具时卡在哪一步，把反复出现的问题整理成 FAQ。比起群里有多少人，我更想跟踪的是，有多少人能从第一次提问走到第一次展示作品。</p></article></details>
 <details><summary><small>03 / 开源</small><strong>NotionNext</strong><small>GitHub</small></summary><article><h3>让社区成员也能更新网站</h3><p>我最初用 NotionNext 写博客，后来参与了文档、Issue 讨论和 PR 协作。做社区网站时，我开始从编辑的角度看发布流程。一次活动结束，组织者能否自己把项目和现场故事发出来？</p><p>这也是我把内容放在 Notion 里维护的原因。写作者可以继续用熟悉的编辑器，开发者负责页面和发布流程。</p><a href="https://github.com/qianzhu18/qianzhu_blog">查看博客源码 ↗</a></article></details></section>
-<section id="about"><h2>关于我 <small>ABOUT</small></h2><article><h3>你好，我是张锦鸿，也叫千逐。</h3><p>我有计算机科学与技术背景，参与过 Way to AGI 湖南高校共建。如果你正在做 AI 开发者工具，想找一批人试用，或想在长沙办一场能做出作品的活动，欢迎写信聊聊。</p><a href="mailto:2729478828@qq.com">发邮件 ↗</a>　　 <a href="https://github.com/qianzhu18">GitHub ↗</a></article></section></main><footer>© Qianzhu <a href="#">回到顶部 ↑</a></footer></html>
+<section id="about"><h2>关于我 <small>ABOUT</small></h2><article><h3>你好，我是张锦鸿，也叫千逐。</h3><p><a class="profile" href="https://blush-transport-058.notion.site/448e45c4da1e81c2b9b6d9d658b744a6">文章与作品索引 ↗</a></p><p>我有计算机科学与技术背景，参与过 Way to AGI 湖南高校共建。如果你正在做 AI 开发者工具，想找一批人试用，或想在长沙办一场能做出作品的活动，欢迎写信聊聊。</p><a href="mailto:2729478828@qq.com">发邮件 ↗</a>　　 <a href="https://github.com/qianzhu18">GitHub ↗</a></article></section></main><footer>© Qianzhu <a href="#">回到顶部 ↑</a></footer></html>
