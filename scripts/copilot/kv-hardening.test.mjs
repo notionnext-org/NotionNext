@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { handleChatRequest } from './handlers/chat.js'
-import { handleLeadRequest } from './handlers/lead.js'
-import { decideRouting } from './router.js'
+import { handleChatRequest } from '../../lib/copilot/handlers/chat.js'
+import { handleLeadRequest } from '../../lib/copilot/handlers/lead.js'
+import { decideRouting } from '../../lib/copilot/router.js'
 import {
   consumeTurnQuota,
   getDailyMetrics,
@@ -13,9 +13,9 @@ import {
   resetMemStoreForTests,
   saveSemanticCache,
   unlockDeviceQuota
-} from './storage.js'
-import { handleAuditFreeRequest, runFreeAudit } from '../seo/auditFree.js'
-import { handleMvpArchitectRequest, PRESET_IDEAS } from '../launchpad/mvpArchitect.js'
+} from '../../lib/copilot/storage.js'
+import { handleAuditFreeRequest, runFreeAudit } from '../../lib/seo/auditFree.js'
+import { handleMvpArchitectRequest, PRESET_IDEAS } from '../../lib/launchpad/mvpArchitect.js'
 
 function createCountingKv({ failPutError = null } = {}) {
   const store = new Map()
@@ -128,7 +128,7 @@ test('L0 exact cache hit in handleChatRequest triggers 0 KV puts', async () => {
     headers: { 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' },
     body: JSON.stringify({ query: '你好啊测试问题', stream: false })
   })
-  const cryptoHash = await (await import('./env.js')).sha256Hex('你好啊测试问题')
+  const cryptoHash = await (await import('../../lib/copilot/env.js')).sha256Hex('你好啊测试问题')
   await saveSemanticCache(env, {
     normHash: cryptoHash,
     queryText: '你好啊测试问题',
@@ -150,7 +150,7 @@ test('lead.js rejects junk contacts, honeypot, and limits same IP to 1 unlock pe
   let notionCalls = 0
   const origFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
-    if (String(url).includes('api.notion.com')) {
+    if (new URL(String(url)).hostname === 'api.notion.com') {
       notionCalls += 1
       return new Response(JSON.stringify({ id: 'page_1', url: 'https://notion.so/page_1' }), {
         status: 200,
@@ -250,11 +250,11 @@ test('runFreeAudit triggers 0 KV puts on miss, hit, and external force=1, while 
   let htmlFetches = 0
   const origFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
-    const u = String(url)
-    if (u.startsWith('https://example.org')) {
-      if (u.endsWith('robots.txt')) return new Response('User-agent: *\nDisallow: /*?theme=\nSitemap: https://example.org/sitemap.xml', { status: 200 })
-      if (u.endsWith('sitemap.xml')) return new Response('<urlset><url><loc>https://example.org/</loc></url></urlset>', { status: 200 })
-      if (u.endsWith('llms.txt')) return new Response('# Example\nhttps://example.org/docs\nSome authoritative summary text.', { status: 200 })
+    const parsedUrl = new URL(String(url))
+    if (parsedUrl.origin === 'https://example.org') {
+      if (parsedUrl.pathname.endsWith('robots.txt')) return new Response('User-agent: *\nDisallow: /*?theme=\nSitemap: https://example.org/sitemap.xml', { status: 200 })
+      if (parsedUrl.pathname.endsWith('sitemap.xml')) return new Response('<urlset><url><loc>https://example.org/</loc></url></urlset>', { status: 200 })
+      if (parsedUrl.pathname.endsWith('llms.txt')) return new Response('# Example\nhttps://example.org/docs\nSome authoritative summary text.', { status: 200 })
       htmlFetches += 1
       return new Response('<html><head><title>Example Test Site Title</title><meta name="description" content="desc"><link rel="canonical" href="https://example.org/"></head><body><h1>Hello</h1></body></html>', {
         status: 200,
@@ -292,7 +292,7 @@ test('router trips soft budget breaker using in-memory live spend before stale K
   resetMemStoreForTests()
   const kv = createCountingKv()
   const env = { COPILOT_KV: kv }
-  await kv.put('copilot:metrics:' + (await import('./storage.js')).todayDateKey(), JSON.stringify({ spendUsd: 0.5 }))
+  await kv.put('copilot:metrics:' + (await import('../../lib/copilot/storage.js')).todayDateKey(), JSON.stringify({ spendUsd: 0.5 }))
 
   // 模拟高并发下刚产生 0.90 美元小额未落盘/刚累加支出，总计 1.40 >= 1.50 * 0.9 (1.35)
   await recordMetricsEvent(env, { chat: true, spendUsd: 0.9, sourceSite: 'seo' })
