@@ -49,7 +49,7 @@ Sending SIGTERM signal to Next.js build worker due to timeout of 300 seconds
 
 优先**关闭全量预热**，并**拉长单页超时**：
 
-```env
+```dotenv
 BUILD_PREFETCH_ENABLED=false
 STATIC_PAGE_GENERATION_TIMEOUT=600
 ```
@@ -58,7 +58,7 @@ STATIC_PAGE_GENERATION_TIMEOUT=600
 
 ### 仍希望预热，但整体放慢
 
-```env
+```dotenv
 BUILD_PREFETCH_ENABLED=true
 BUILD_PREFETCH_CONCURRENCY=2
 NOTION_BUILD_RATE_MAX_PER_MINUTE=30
@@ -70,7 +70,7 @@ STATIC_PAGE_GENERATION_TIMEOUT=600
 
 通常无需改动；若偶发超时，可先只调：
 
-```env
+```dotenv
 STATIC_PAGE_GENERATION_TIMEOUT=600
 ```
 

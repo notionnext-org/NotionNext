@@ -22,7 +22,7 @@ NotionNext 支持通过「按 ID 访问」的方式直接渲染一篇文章（�
 
 在 Vercel 环境变量或 `local.env` / `.env.local` 中添加：
 
-```env
+```dotenv
 # 可选：博客所在 Notion 工作区(space) id
 # 支持 32 位裸 id 或带连字符的 uuid，多工作区用英文逗号分隔
 NOTION_WORKSPACE_ID=22222222222222222222222222222222
